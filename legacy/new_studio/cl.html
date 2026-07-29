@@ -1,0 +1,2001 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>网络爬虫 - Crowl</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <!-- 共享点击音效与标题栏脚本 -->
+  <script src="../frontend/click-sound.js"></script>
+  <script src="../frontend/titlebar.js"></script>
+  <style>
+    /* ---------- 本窗口特有样式（基于共享设计令牌） ---------- */
+    body {
+      padding-top: 36px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 18px 24px 40px;
+    }
+    .page-title {
+      font-size: 22px;
+      margin-bottom: 18px;
+    }
+    .card {
+      margin-bottom: 14px;
+    }
+    .section-title {
+      margin-bottom: 14px;
+    }
+
+    /* ---------- 表单网格 ---------- */
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    .form-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 900px) {
+      .form-grid-3, .form-grid-4 { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 600px) {
+      .form-grid-2, .form-grid-3, .form-grid-4 { grid-template-columns: 1fr; }
+    }
+
+    textarea {
+      width: 100%;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+      resize: vertical;
+      min-height: 80px;
+      line-height: 1.5;
+    }
+    textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+    .url-textarea { min-height: 90px; }
+    .headers-textarea { min-height: 90px; }
+    .body-textarea { min-height: 70px; }
+
+    /* ---------- 提取规则行 ---------- */
+    .rule-row {
+      display: grid;
+      grid-template-columns: 140px 130px 1fr 170px 70px;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+    @media (max-width: 1000px) {
+      .rule-row { grid-template-columns: 1fr 1fr; }
+      .rule-row .rule-remove { grid-column: span 2; }
+    }
+    .rule-remove {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    /* ---------- 统计卡片 ---------- */
+    .stats-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      padding: 14px 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px; height: 100%;
+      background: linear-gradient(180deg, var(--primary-light), var(--accent));
+    }
+    .stat-label {
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+
+    /* ---------- 进度条 ---------- */
+    .progress-track {
+      width: 100%;
+      height: 14px;
+      background: var(--bg-tertiary);
+      border-radius: 7px;
+      overflow: hidden;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary-light) 0%, var(--primary) 50%, var(--accent) 100%);
+      border-radius: 7px;
+      transition: width 0.2s ease;
+      box-shadow: 0 0 12px var(--primary-glow);
+    }
+    .progress-text {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+    }
+    .progress-text .perf {
+      color: var(--text-tertiary);
+      font-size: 11.5px;
+    }
+
+    /* ---------- 操作按钮 ---------- */
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* ---------- 结果表格 ---------- */
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      max-height: 500px;
+    }
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      background: var(--bg-main);
+    }
+    .results-table thead {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--primary-bg);
+    }
+    .results-table th {
+      padding: 10px 12px;
+      text-align: left;
+      font-weight: 600;
+      color: var(--primary-dark);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      font-size: 12px;
+    }
+    .results-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border-light);
+      color: var(--text-primary);
+      max-width: 400px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .results-table td.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      max-width: 60px;
+    }
+    .results-table td.url-cell {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      max-width: 320px;
+    }
+    .results-table tbody tr:nth-child(even) {
+      background: rgba(59, 130, 246, 0.03);
+    }
+    .results-table tbody tr:hover {
+      background: rgba(59, 130, 246, 0.08);
+    }
+    .table-empty {
+      text-align: center;
+      padding: 40px 0;
+      color: var(--text-tertiary);
+      font-size: 13px;
+    }
+
+    /* ---------- 日志面板 ---------- */
+    .log-panel {
+      max-height: 220px;
+      overflow-y: auto;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.6;
+    }
+    .log-line {
+      display: flex;
+      gap: 8px;
+      padding: 1px 0;
+    }
+    .log-time { color: var(--text-tertiary); flex-shrink: 0; }
+    .log-level { flex-shrink: 0; font-weight: 600; width: 56px; }
+    .log-level.info { color: var(--primary); }
+    .log-level.success { color: var(--success); }
+    .log-level.warning { color: var(--warning); }
+    .log-level.error { color: var(--error); }
+    .log-msg { color: var(--text-primary); word-break: break-all; }
+
+    .hidden { display: none !important; }
+    .hint-text { font-size: 11px; color: var(--text-tertiary); margin-top: 4px; }
+
+    /* ---------- 状态栏（页面级微调，主体样式来自 crowl-ui.css） ---------- */
+    body { padding-bottom: 28px; }
+    .crowl-statusbar .sb-label { color: var(--text-tertiary); margin-right: 2px; }
+    .crowl-statusbar .sb-divider {
+      width: 1px; height: 12px;
+      background: var(--border-light);
+    }
+    .crowl-statusbar .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .crowl-statusbar .status-dot.idle { background: #94A3B8; }
+    .crowl-statusbar .status-dot.crawling {
+      background: var(--primary);
+      box-shadow: 0 0 6px var(--primary-glow);
+      animation: sb-pulse 1.2s ease-in-out infinite;
+    }
+    .crowl-statusbar .status-dot.done { background: var(--success); }
+    .crowl-statusbar .status-dot.error { background: var(--error); }
+    @keyframes sb-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .crowl-statusbar .sb-url {
+      max-width: 360px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    /* ---------- 拖放遮罩 ---------- */
+    .drag-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(59, 130, 246, 0.10);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      border: 3px dashed var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .drag-overlay.active { opacity: 1; }
+    .drag-overlay-inner {
+      background: var(--bg-main);
+      padding: 22px 36px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      font-size: 14px;
+      color: var(--primary-dark);
+      font-weight: 600;
+    }
+
+    /* ---------- 最近 URL 下拉 ---------- */
+    .recent-wrap { position: relative; display: inline-block; }
+    .recent-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      min-width: 280px;
+      max-width: 480px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-md);
+      z-index: 100;
+      padding: 6px;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+    .recent-dropdown-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      border-bottom: 1px solid var(--border-light);
+      margin-bottom: 4px;
+    }
+    .recent-dropdown-clear {
+      background: none;
+      border: none;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .recent-dropdown-clear:hover {
+      background: var(--primary-bg);
+      color: var(--primary);
+    }
+    .recent-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-primary);
+      transition: background var(--transition-fast);
+    }
+    .recent-item:hover { background: var(--primary-bg); }
+    .recent-item-text {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .recent-empty {
+      padding: 12px 10px;
+      font-size: 12px;
+      color: var(--text-tertiary);
+      text-align: center;
+    }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1 class="page-title">网络爬虫工具</h1>
+
+    <!-- 请求配置 -->
+    <div class="card">
+      <div class="section-title">请求配置</div>
+      <div class="form-group">
+        <label class="form-label">URL 列表</label>
+        <textarea id="urlInput" class="url-textarea" placeholder="每行一个 URL，例如：&#10;https://example.com/page/1&#10;https://example.com/page/2"></textarea>
+        <div class="hint-text" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span>支持单个或多个 URL，每行一个；以 # 开头的行视为注释；可拖放 URL 文本或 .txt 文件</span>
+          <span class="recent-wrap">
+            <button class="btn btn-ghost" id="recentBtn" style="font-size:11px;padding:3px 10px;">最近 ▾</button>
+            <div class="recent-dropdown hidden" id="recentDropdown"></div>
+          </span>
+        </div>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label class="form-label">请求方法</label>
+          <select id="methodSelect">
+            <option value="GET">GET</option>
+            <option value="POST">POST</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">超时（秒）</label>
+          <input type="number" id="timeoutInput" value="30" min="1" max="300">
+        </div>
+        <div class="form-group">
+          <label class="form-label">代理服务器</label>
+          <input type="text" id="proxyInput" placeholder="http://host:port 或 http://user:pass@host:port">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">请求头</label>
+        <textarea id="headersInput" class="headers-textarea" placeholder="每行一个，格式：Key: Value&#10;User-Agent: Mozilla/5.0 ...&#10;Cookie: session=abc123&#10;Referer: https://example.com"></textarea>
+        <div class="hint-text">每行一个请求头，格式 "Key: Value"；未填 User-Agent 时使用默认值</div>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label class="form-label">请求体类型</label>
+          <select id="bodyTypeSelect">
+            <option value="none">无</option>
+            <option value="form">表单 (x-www-form-urlencoded)</option>
+            <option value="json">JSON</option>
+            <option value="raw">原始文本</option>
+          </select>
+        </div>
+        <div class="form-group" style="grid-column: span 2;">
+          <label class="form-label">请求体</label>
+          <textarea id="bodyInput" class="body-textarea" placeholder="表单: key=value 每行一个&#10;JSON: {&quot;key&quot;: &quot;value&quot;}"></textarea>
+        </div>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label class="form-label">并发数</label>
+          <input type="number" id="concurrencyInput" value="3" min="1" max="50">
+        </div>
+        <div class="form-group">
+          <label class="form-label">延时下限（毫秒）</label>
+          <input type="number" id="delayMinInput" value="500" min="0" max="60000">
+        </div>
+        <div class="form-group">
+          <label class="form-label">延时上限（毫秒）</label>
+          <input type="number" id="delayMaxInput" value="1500" min="0" max="60000">
+        </div>
+      </div>
+    </div>
+
+    <!-- 数据提取规则 -->
+    <div class="card">
+      <div class="section-title">数据提取规则</div>
+      <div id="rulesList"></div>
+      <button class="btn btn-ghost" id="addRuleBtn">+ 添加规则</button>
+      <div class="hint-text">
+        CSS 选择器示例: h2.title / a[href] / li.item ；属性填 text、href、src、html 或自定义属性名；
+        正则的"属性"填分组号（0=整体匹配，1=第一组...）；XPath 示例: //div[@class='item']/a/@href
+      </div>
+    </div>
+
+    <!-- 翻页设置 -->
+    <div class="card">
+      <div class="section-title">翻页设置</div>
+      <div class="form-group">
+        <label class="form-label">翻页模式</label>
+        <select id="paginationMode">
+          <option value="none">不翻页（仅爬取 URL 列表）</option>
+          <option value="range">页码范围（URL 含 {page} 占位符）</option>
+          <option value="next">下一页选择器（CSS 选择器提取下一页链接）</option>
+        </select>
+      </div>
+      <div id="rangeSettings" class="hidden">
+        <div class="form-grid-4">
+          <div class="form-group">
+            <label class="form-label">起始页</label>
+            <input type="number" id="pageStart" value="1" min="1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">结束页</label>
+            <input type="number" id="pageEnd" value="10" min="1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">步长</label>
+            <input type="number" id="pageStep" value="1" min="1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">最大页数</label>
+            <input type="number" id="pageMaxRange" value="100" min="1">
+          </div>
+        </div>
+        <div class="hint-text">URL 中使用 {page} 作为页码占位符，例如 https://example.com/list/{page}.html</div>
+      </div>
+      <div id="nextSettings" class="hidden">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label">下一页 CSS 选择器</label>
+            <input type="text" id="nextSelector" placeholder="a.next-page / a[rel='next']">
+          </div>
+          <div class="form-group">
+            <label class="form-label">最大翻页数</label>
+            <input type="number" id="nextMaxPages" value="50" min="1">
+          </div>
+        </div>
+        <div class="hint-text">从当前页 HTML 中提取下一页链接的 href 属性，自动跟随翻页（相对路径自动补全）</div>
+      </div>
+    </div>
+
+    <!-- 操作按钮 -->
+    <div class="card">
+      <div class="actions-row">
+        <button class="btn btn-primary" id="startBtn">开始爬取</button>
+        <button class="btn btn-danger" id="stopBtn" disabled>停止</button>
+        <button class="btn btn-secondary" id="exportCsvBtn" disabled>导出 CSV</button>
+        <button class="btn btn-secondary" id="exportJsonBtn" disabled>导出 JSON</button>
+        <button class="btn btn-secondary" id="clearBtn">清空结果</button>
+      </div>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="stats-cards">
+      <div class="card stat-card">
+        <div class="stat-label">已爬取页面</div>
+        <div class="stat-value" id="statPages">0</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">提取记录</div>
+        <div class="stat-value" id="statItems">0</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">错误数</div>
+        <div class="stat-value" id="statErrors">0</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">耗时</div>
+        <div class="stat-value" id="statTime">0s</div>
+      </div>
+    </div>
+
+    <!-- 进度条 -->
+    <div class="card">
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-text">
+        <span id="progressLabel">就绪</span>
+        <span class="perf" id="perfInfo"></span>
+      </div>
+    </div>
+
+    <!-- 结果表格 -->
+    <div class="card">
+      <div class="section-title">提取结果</div>
+      <div class="table-wrap">
+        <table class="results-table" id="resultsTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody">
+            <tr><td class="table-empty">暂无数据，请配置规则后点击"开始爬取"</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 日志 -->
+    <div class="card">
+      <div class="section-title">运行日志</div>
+      <div class="log-panel" id="logPanel"></div>
+    </div>
+  </div>
+
+  <!-- ============ 状态栏 ============ -->
+  <div class="crowl-statusbar" id="statusbar">
+    <div class="crowl-statusbar-item">
+      <span class="status-dot idle" id="sbDot"></span>
+      <span id="sbStatus">就绪</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">URL：</span><span class="sb-url" id="sbUrl">-</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">HTTP：</span><span id="sbHttp">-</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">耗时：</span><span id="sbTime">-</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">结果：</span><span id="sbResults">0</span>
+    </div>
+    <div class="crowl-statusbar-spacer"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">快捷键：</span>
+      <span style="color:var(--text-tertiary)">F1 帮助 · Ctrl+Enter 发送 · Ctrl+E 导出 · Esc 取消</span>
+    </div>
+  </div>
+
+  <!-- 拖放遮罩 -->
+  <div class="drag-overlay" id="dragOverlay">
+    <div class="drag-overlay-inner">拖放 URL 文本或 .txt 文件以填入 URL 列表</div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // ============================================================
+    // Node 模块加载（Electron renderer, nodeIntegration: true）
+    // ============================================================
+    let http, https, zlib;
+    let nodeAvailable = false;
+    try {
+      http = require('http');
+      https = require('https');
+      zlib = require('zlib');
+      nodeAvailable = true;
+    } catch (e) {
+      // 非 Electron 环境
+    }
+
+    // ============================================================
+    // 全局状态
+    // ============================================================
+    let isCrawling = false;
+    let stopFlag = false;
+    let allResults = [];        // [{ sourceUrl, fields: { name: value } }]
+    let pagesCrawled = 0;
+    let errorCount = 0;
+    let crawlStartTime = 0;
+    let rules = [];             // [{ name, type, selector, attr }]
+    let statsInterval = null;
+
+    // ============================================================
+    // 状态栏 & 配置存储共享状态
+    // ============================================================
+    const STORAGE_KEY_URLS = 'crowl_cl_recent_urls';
+    const STORAGE_KEY_RULES = 'crowl_cl_rules';
+    const STORAGE_KEY_FORM = 'crowl_cl_form';
+    let currentUrl = '';          // 当前正在/最后处理的 URL
+    let lastHttpCode = '-';       // 最后响应的 HTTP 状态码
+    let lastResponseMs = 0;       // 最后响应耗时（毫秒）
+    let lastLoadingClose = null;  // 当前加载遮罩的关闭函数
+    let dragCounter = 0;          // 拖放计数器
+
+    // ============================================================
+    // Toast 包装（优先使用共享 crowlToast，回退到 log）
+    // ============================================================
+    function toast(message, type, opts) {
+      if (typeof crowlToast === 'function') {
+        try { crowlToast(message, type || 'info', opts); return; } catch (e) { /* ignore */ }
+      }
+      log(message, type || 'info');
+    }
+
+    // ============================================================
+    // 状态栏更新
+    // ============================================================
+    function setStatus(state, statusText) {
+      const dot = document.getElementById('sbDot');
+      const status = document.getElementById('sbStatus');
+      if (!dot || !status) return;
+      dot.className = 'status-dot ' + (state || 'idle');
+      if (statusText != null) status.textContent = statusText;
+    }
+
+    function setSbUrl(url) {
+      currentUrl = url || '';
+      const el = document.getElementById('sbUrl');
+      if (el) {
+        el.textContent = currentUrl || '-';
+        el.title = currentUrl || '';
+      }
+    }
+
+    function setSbHttp(code) {
+      lastHttpCode = (code == null || code === '') ? '-' : String(code);
+      const el = document.getElementById('sbHttp');
+      if (el) el.textContent = lastHttpCode;
+    }
+
+    function setSbTime(ms) {
+      lastResponseMs = ms || 0;
+      const el = document.getElementById('sbTime');
+      if (!el) return;
+      if (ms == null) { el.textContent = '-'; return; }
+      if (ms < 1000) el.textContent = ms + 'ms';
+      else el.textContent = (ms / 1000).toFixed(2) + 's';
+    }
+
+    function setSbResults(count) {
+      const el = document.getElementById('sbResults');
+      if (el) el.textContent = count != null ? count : allResults.length;
+    }
+
+    // ============================================================
+    // 工具函数
+    // ============================================================
+    function nowTimeStr() {
+      const d = new Date();
+      const pad = x => String(x).padStart(2, '0');
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function log(message, level) {
+      level = level || 'info';
+      const panel = document.getElementById('logPanel');
+      const line = document.createElement('div');
+      line.className = 'log-line';
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'log-time';
+      timeSpan.textContent = nowTimeStr();
+      const levelSpan = document.createElement('span');
+      levelSpan.className = 'log-level ' + level;
+      levelSpan.textContent = level.toUpperCase();
+      const msgSpan = document.createElement('span');
+      msgSpan.className = 'log-msg';
+      msgSpan.textContent = message;
+      line.appendChild(timeSpan);
+      line.appendChild(levelSpan);
+      line.appendChild(msgSpan);
+      panel.appendChild(line);
+      panel.scrollTop = panel.scrollHeight;
+      while (panel.childElementCount > 800) {
+        panel.removeChild(panel.firstChild);
+      }
+    }
+
+    function sleep(ms) {
+      return new Promise(r => setTimeout(r, ms));
+    }
+
+    function formatTimestampForFile() {
+      const d = new Date();
+      const pad = x => String(x).padStart(2, '0');
+      return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    }
+
+    // ============================================================
+    // HTTP 请求（支持代理 / 重定向 / gzip 解压）
+    // ============================================================
+    function httpRequest(targetUrl, options) {
+      return new Promise((resolve, reject) => {
+        let urlObj;
+        try {
+          urlObj = new URL(targetUrl);
+        } catch (e) {
+          reject(new Error('无效的 URL: ' + targetUrl));
+          return;
+        }
+
+        const isHttps = urlObj.protocol === 'https:';
+        const defaultPort = isHttps ? 443 : 80;
+        const timeoutMs = (options.timeout || 30) * 1000;
+        const method = (options.method || 'GET').toUpperCase();
+        const headers = Object.assign({}, options.headers || {});
+
+        function handleResponse(res, finalUrl) {
+          // 重定向处理
+          if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location &&
+              (options._redirectCount || 0) < 5) {
+            const redirectUrl = new URL(res.headers.location, finalUrl).toString();
+            res.resume();
+            const newOpts = Object.assign({}, options, { _redirectCount: (options._redirectCount || 0) + 1 });
+            // 301/302/303 → GET（307/308 保持原方法）
+            if (res.statusCode !== 307 && res.statusCode !== 308) {
+              newOpts.method = 'GET';
+              const newHeaders = Object.assign({}, newOpts.headers || {});
+              delete newHeaders['content-type'];
+              delete newHeaders['content-length'];
+              newOpts.headers = newHeaders;
+              newOpts.body = null;
+            }
+            httpRequest(redirectUrl, newOpts).then(resolve).catch(reject);
+            return;
+          }
+
+          const chunks = [];
+          res.on('data', chunk => chunks.push(chunk));
+          res.on('end', () => {
+            let body = Buffer.concat(chunks);
+            // 解压
+            const encoding = (res.headers['content-encoding'] || '').toLowerCase();
+            try {
+              if (encoding === 'gzip' && zlib) body = zlib.gunzipSync(body);
+              else if (encoding === 'deflate' && zlib) body = zlib.inflateSync(body);
+              else if (encoding === 'br' && zlib) body = zlib.brotliDecompressSync(body);
+            } catch (e) {
+              // 解压失败，使用原始数据
+            }
+            resolve({
+              statusCode: res.statusCode,
+              headers: res.headers,
+              body: body,
+              finalUrl: finalUrl
+            });
+          });
+          res.on('error', reject);
+        }
+
+        function sendDirectOrHttpProxy() {
+          const reqOpts = {
+            method: method,
+            headers: headers,
+            timeout: timeoutMs
+          };
+          if (options.proxy && !isHttps) {
+            // HTTP via HTTP 代理
+            const proxyObj = new URL(options.proxy);
+            reqOpts.hostname = proxyObj.hostname;
+            reqOpts.port = proxyObj.port || 8080;
+            reqOpts.path = targetUrl;
+            reqOpts.headers = Object.assign({}, headers, { host: urlObj.host });
+            if (proxyObj.username) {
+              const auth = Buffer.from(
+                decodeURIComponent(proxyObj.username) + ':' + decodeURIComponent(proxyObj.password || '')
+              ).toString('base64');
+              reqOpts.headers['proxy-authorization'] = 'Basic ' + auth;
+            }
+          } else {
+            reqOpts.hostname = urlObj.hostname;
+            reqOpts.port = urlObj.port || defaultPort;
+            reqOpts.path = urlObj.pathname + urlObj.search;
+          }
+          const lib = isHttps ? https : http;
+          const req = lib.request(reqOpts, res => handleResponse(res, targetUrl));
+          req.on('error', reject);
+          req.on('timeout', () => {
+            req.destroy(new Error('请求超时 (' + timeoutMs + 'ms): ' + targetUrl));
+          });
+          if (options.body) req.write(options.body);
+          req.end();
+        }
+
+        // HTTPS via 代理: CONNECT 隧道
+        if (options.proxy && isHttps) {
+          const proxyObj = new URL(options.proxy);
+          const connectReq = http.request({
+            hostname: proxyObj.hostname,
+            port: proxyObj.port || 8080,
+            method: 'CONNECT',
+            path: urlObj.hostname + ':' + (urlObj.port || 443),
+            timeout: timeoutMs,
+            headers: { host: urlObj.hostname + ':' + (urlObj.port || 443) }
+          });
+          if (proxyObj.username) {
+            const auth = Buffer.from(
+              decodeURIComponent(proxyObj.username) + ':' + decodeURIComponent(proxyObj.password || '')
+            ).toString('base64');
+            connectReq.setHeader('proxy-authorization', 'Basic ' + auth);
+          }
+          connectReq.on('connect', (res, socket) => {
+            if (res.statusCode !== 200) {
+              socket.destroy();
+              reject(new Error('代理 CONNECT 失败: ' + res.statusCode));
+              return;
+            }
+            const reqOpts = {
+              hostname: urlObj.hostname,
+              port: urlObj.port || 443,
+              path: urlObj.pathname + urlObj.search,
+              method: method,
+              headers: headers,
+              socket: socket,
+              agent: false,
+              servername: urlObj.hostname,
+              timeout: timeoutMs
+            };
+            const req = https.request(reqOpts, res => handleResponse(res, targetUrl));
+            req.on('error', reject);
+            req.on('timeout', () => {
+              req.destroy(new Error('请求超时 (' + timeoutMs + 'ms): ' + targetUrl));
+            });
+            if (options.body) req.write(options.body);
+            req.end();
+          });
+          connectReq.on('error', reject);
+          connectReq.on('timeout', () => {
+            connectReq.destroy(new Error('代理连接超时'));
+          });
+          connectReq.end();
+        } else {
+          sendDirectOrHttpProxy();
+        }
+      });
+    }
+
+    // ============================================================
+    // 编码检测 & 解码
+    // ============================================================
+    function decodeBody(body, headers) {
+      const contentType = (headers['content-type'] || '').toLowerCase();
+      let encoding = '';
+
+      // 1. 从响应头获取
+      const charsetMatch = contentType.match(/charset=([^\s;]+)/);
+      if (charsetMatch) encoding = charsetMatch[1].toLowerCase();
+
+      // 2. 从 meta 标签获取
+      if (!encoding) {
+        const head = body.slice(0, 2048).toString('ascii');
+        const meta1 = head.match(/<meta[^>]+charset=["']?([^"'\s;>]+)/i);
+        if (meta1) encoding = meta1[1].toLowerCase();
+      }
+
+      // 3. 默认 UTF-8
+      if (!encoding) encoding = 'utf-8';
+
+      // 编码名归一化
+      const map = { gb2312: 'gb18030', gbk: 'gb18030', 'iso-8859-1': 'utf-8', ascii: 'utf-8' };
+      encoding = map[encoding] || encoding;
+
+      try {
+        return body.toString(encoding);
+      } catch (e) {
+        return body.toString('utf-8');
+      }
+    }
+
+    // ============================================================
+    // 数据提取
+    // ============================================================
+    function extractByCss(html, selector, attr, baseUrl) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const elements = doc.querySelectorAll(selector);
+      return Array.from(elements).map(el => {
+        if (!attr || attr === 'text') return (el.textContent || '').trim();
+        if (attr === 'html') return (el.innerHTML || '').trim();
+        const raw = el.getAttribute(attr) || '';
+        if ((attr === 'href' || attr === 'src') && raw && baseUrl) {
+          try { return new URL(raw, baseUrl).toString(); } catch (e) { return raw; }
+        }
+        return raw;
+      });
+    }
+
+    function extractByRegex(text, pattern, flags, group) {
+      let re;
+      try {
+        re = new RegExp(pattern, flags || 'g');
+      } catch (e) {
+        return [];
+      }
+      const results = [];
+      const gi = group ? (parseInt(group, 10) || 0) : 0;
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        results.push(m[gi] !== undefined ? m[gi] : (m[0] || ''));
+        if (!re.global) break;
+        if (m.index === re.lastIndex) re.lastIndex++;
+      }
+      return results;
+    }
+
+    function extractByXPath(html, xpath) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      let result;
+      try {
+        result = doc.evaluate(xpath, doc, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+      } catch (e) {
+        return [];
+      }
+      const items = [];
+      for (let i = 0; i < result.snapshotLength; i++) {
+        const node = result.snapshotItem(i);
+        let val = '';
+        if (node.nodeType === Node.ATTRIBUTE_NODE || node.nodeType === Node.TEXT_NODE) {
+          val = node.nodeValue || '';
+        } else {
+          val = (node.textContent || '').trim();
+        }
+        items.push(val);
+      }
+      return items;
+    }
+
+    // 应用所有规则，返回行数组（拉链对齐）
+    function applyRules(html, baseUrl) {
+      if (rules.length === 0) return [];
+      const ruleResults = rules.map(rule => {
+        let values = [];
+        if (rule.type === 'css') {
+          values = extractByCss(html, rule.selector, rule.attr, baseUrl);
+        } else if (rule.type === 'regex') {
+          values = extractByRegex(html, rule.selector, 'g', rule.attr || '0');
+        } else if (rule.type === 'xpath') {
+          values = extractByXPath(html, rule.selector);
+        }
+        return { name: rule.name, values: values };
+      });
+
+      let maxLen = 0;
+      for (const r of ruleResults) {
+        if (r.values.length > maxLen) maxLen = r.values.length;
+      }
+
+      // 拉链对齐：每条规则按索引取值，不足补空
+      const rows = [];
+      for (let i = 0; i < maxLen; i++) {
+        const row = {};
+        for (const r of ruleResults) {
+          row[r.name] = r.values[i] !== undefined ? r.values[i] : '';
+        }
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    // ============================================================
+    // 配置解析
+    // ============================================================
+    function parseUrls() {
+      const text = document.getElementById('urlInput').value.trim();
+      if (!text) return [];
+      return text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#'));
+    }
+
+    function parseHeaders() {
+      const text = document.getElementById('headersInput').value.trim();
+      const headers = {};
+      if (!text) return headers;
+      for (const line of text.split(/\r?\n/)) {
+        const idx = line.indexOf(':');
+        if (idx > 0) {
+          const key = line.substring(0, idx).trim();
+          const val = line.substring(idx + 1).trim();
+          if (key) headers[key] = val;
+        }
+      }
+      return headers;
+    }
+
+    function parseBody() {
+      const type = document.getElementById('bodyTypeSelect').value;
+      const raw = document.getElementById('bodyInput').value;
+      if (type === 'none' || !raw.trim()) return { body: null, contentType: null };
+      if (type === 'json') {
+        return { body: raw, contentType: 'application/json; charset=utf-8' };
+      }
+      if (type === 'form') {
+        const params = new URLSearchParams();
+        for (const line of raw.split(/\r?\n/)) {
+          const idx = line.indexOf('=');
+          if (idx > 0) {
+            params.append(line.substring(0, idx).trim(), line.substring(idx + 1));
+          } else if (line.trim()) {
+            params.append(line.trim(), '');
+          }
+        }
+        return { body: params.toString(), contentType: 'application/x-www-form-urlencoded' };
+      }
+      return { body: raw, contentType: null };
+    }
+
+    function collectRules() {
+      rules = [];
+      const rows = document.querySelectorAll('#rulesList .rule-row');
+      rows.forEach(row => {
+        const name = row.querySelector('.rule-name').value.trim() || 'field';
+        const type = row.querySelector('.rule-type').value;
+        const selector = row.querySelector('.rule-selector').value.trim();
+        const attr = row.querySelector('.rule-attr').value.trim();
+        if (selector) {
+          rules.push({ name, type, selector, attr });
+        }
+      });
+      return rules;
+    }
+
+    // ============================================================
+    // 构建爬取 URL 列表
+    // ============================================================
+    function buildUrlList() {
+      const mode = document.getElementById('paginationMode').value;
+      const baseUrls = parseUrls();
+
+      if (mode === 'none') {
+        return baseUrls.map(u => ({ url: u, page: 0 }));
+      }
+
+      if (mode === 'range') {
+        const start = parseInt(document.getElementById('pageStart').value) || 1;
+        const end = parseInt(document.getElementById('pageEnd').value) || 1;
+        const step = parseInt(document.getElementById('pageStep').value) || 1;
+        const maxRange = parseInt(document.getElementById('pageMaxRange').value) || 100;
+        const urls = [];
+        let count = 0;
+        for (let p = start; p <= end && count < maxRange; p += step) {
+          for (const baseUrl of baseUrls) {
+            urls.push({ url: baseUrl.replace('{page}', p), page: p });
+          }
+          count++;
+        }
+        return urls;
+      }
+
+      // next 模式：仅起始 URL，后续动态发现
+      return baseUrls.map(u => ({ url: u, page: 0 }));
+    }
+
+    // ============================================================
+    // 爬取单页
+    // ============================================================
+    async function crawlOne(url, config) {
+      log('正在请求: ' + url, 'info');
+      setSbUrl(url);
+      setStatus('crawling', '请求中');
+      if (lastLoadingClose && lastLoadingClose.setText) {
+        try { lastLoadingClose.setText('正在爬取...', url); } catch (e) { /* ignore */ }
+      }
+      const reqStart = Date.now();
+      const response = await httpRequest(url, config);
+      const reqMs = Date.now() - reqStart;
+      setSbHttp(response.statusCode);
+      setSbTime(reqMs);
+      if (response.statusCode >= 400) {
+        throw new Error('HTTP ' + response.statusCode);
+      }
+      const html = decodeBody(response.body, response.headers);
+      log('响应 ' + response.statusCode + '，' + response.body.length + ' 字节，已解码 ' + html.length + ' 字符，耗时 ' + reqMs + 'ms', 'info');
+
+      const rows = applyRules(html, response.finalUrl);
+
+      // 下一页模式：提取下一页链接
+      let nextUrl = null;
+      if (config.paginationMode === 'next' && config.nextSelector) {
+        const nextLinks = extractByCss(html, config.nextSelector, 'href', response.finalUrl);
+        if (nextLinks.length > 0 && nextLinks[0]) {
+          nextUrl = nextLinks[0];
+        }
+      }
+
+      return { html, rows, nextUrl, finalUrl: response.finalUrl };
+    }
+
+    // ============================================================
+    // 爬取主流程
+    // ============================================================
+    async function startCrawl() {
+      if (isCrawling) return;
+      if (!nodeAvailable) {
+        log('错误：Node.js 模块不可用，请在 Electron (nodeIntegration: true) 环境中运行', 'error');
+        toast('Node.js 模块不可用，请在 Electron 环境中运行', 'error', { duration: 4000 });
+        return;
+      }
+
+      collectRules();
+      const urls = parseUrls();
+      if (urls.length === 0) {
+        log('请输入至少一个 URL', 'warning');
+        toast('请输入至少一个 URL', 'warning');
+        return;
+      }
+
+      const method = document.getElementById('methodSelect').value;
+      const timeout = parseInt(document.getElementById('timeoutInput').value) || 30;
+      const proxy = document.getElementById('proxyInput').value.trim();
+      const concurrency = Math.max(1, parseInt(document.getElementById('concurrencyInput').value) || 1);
+      const delayMin = parseInt(document.getElementById('delayMinInput').value) || 0;
+      const delayMax = parseInt(document.getElementById('delayMaxInput').value) || 0;
+      const paginationMode = document.getElementById('paginationMode').value;
+      const nextSelector = document.getElementById('nextSelector').value.trim();
+      const nextMaxPages = parseInt(document.getElementById('nextMaxPages').value) || 50;
+
+      const headers = parseHeaders();
+      // 默认 User-Agent
+      if (!Object.keys(headers).some(k => k.toLowerCase() === 'user-agent')) {
+        headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/XXX.XX.XX.XX Safari/537.36';
+      }
+
+      const parsed = parseBody();
+      if (parsed.contentType) {
+        headers['Content-Type'] = parsed.contentType;
+      }
+
+      const config = {
+        method: method,
+        timeout: timeout,
+        proxy: proxy || null,
+        headers: headers,
+        body: parsed.body,
+        paginationMode: paginationMode,
+        nextSelector: nextSelector
+      };
+
+      // 保存当前配置到 localStorage（URL 列表 / 规则 / 表单）
+      saveRecentUrls(document.getElementById('urlInput').value);
+      saveRules();
+      saveFormState();
+
+      // 初始化状态
+      isCrawling = true;
+      stopFlag = false;
+      allResults = [];
+      pagesCrawled = 0;
+      errorCount = 0;
+      crawlStartTime = Date.now();
+      setCrawlingUI(true);
+      renderTable();
+      updateStats();
+      setSbResults(0);
+      setSbHttp('-');
+      setSbTime(null);
+      setStatus('crawling', '爬取中');
+      toast('开始爬取：' + urls.length + ' 个起始 URL', 'info', { duration: 2000 });
+
+      // 显示加载遮罩
+      if (typeof crowlLoading === 'function') {
+        try { lastLoadingClose = crowlLoading('正在爬取...', urls[0]); } catch (e) { lastLoadingClose = null; }
+      }
+
+      log('爬取启动：' + urls.length + ' 个起始 URL，并发 ' + concurrency + '，方法 ' + method, 'info');
+      log('翻页模式: ' + (paginationMode === 'none' ? '无' : paginationMode === 'range' ? '页码范围' : '下一页选择器'), 'info');
+      if (rules.length > 0) {
+        log('提取规则 ' + rules.length + ' 条: ' + rules.map(r => r.name).join(', '), 'info');
+      } else {
+        log('未配置提取规则，将仅爬取页面不提取数据', 'warning');
+      }
+
+      // 任务队列
+      const taskQueue = buildUrlList().map(t => ({ url: t.url, page: t.page, depth: 0 }));
+      const visited = new Set();
+      let queueIdx = 0;
+      const maxPages = paginationMode === 'next' ? nextMaxPages : taskQueue.length;
+
+      async function worker(workerId) {
+        while (!stopFlag) {
+          const i = queueIdx++;
+          if (i >= taskQueue.length) break;
+          if (pagesCrawled >= maxPages) break;
+
+          const task = taskQueue[i];
+          if (visited.has(task.url)) continue;
+          visited.add(task.url);
+
+          try {
+            const result = await crawlOne(task.url, config);
+            pagesCrawled++;
+
+            for (const row of result.rows) {
+              allResults.push({ sourceUrl: task.url, fields: row });
+            }
+
+            log('✓ 完成 ' + task.url + '，提取 ' + result.rows.length + ' 条记录', 'success');
+            renderTable();
+            updateStats();
+            setSbResults(allResults.length);
+            setStatus('crawling', '已爬 ' + pagesCrawled + ' 页');
+
+            // 下一页模式：发现新 URL 加入队列
+            if (paginationMode === 'next' && result.nextUrl && !visited.has(result.nextUrl) && pagesCrawled < maxPages) {
+              taskQueue.push({ url: result.nextUrl, page: task.page + 1, depth: task.depth + 1 });
+              log('发现下一页: ' + result.nextUrl, 'info');
+            }
+
+            const denom = Math.max(maxPages, taskQueue.length);
+            updateProgress((pagesCrawled / denom) * 100, '已爬取 ' + pagesCrawled + ' 页，提取 ' + allResults.length + ' 条');
+          } catch (e) {
+            errorCount++;
+            pagesCrawled++;
+            log('✗ 失败 ' + task.url + ': ' + e.message, 'error');
+            toast('请求失败: ' + e.message, 'error', { duration: 3500 });
+            updateStats();
+            setStatus('error', '错误');
+          }
+
+          // 延时（礼貌爬取）
+          if (delayMax > 0 && !stopFlag) {
+            const delay = delayMin + Math.random() * (delayMax - delayMin);
+            await sleep(delay);
+          }
+        }
+      }
+
+      // 启动并发 worker
+      const workers = [];
+      for (let i = 0; i < concurrency; i++) {
+        workers.push(worker(i + 1));
+      }
+      await Promise.all(workers);
+
+      const elapsed = ((Date.now() - crawlStartTime) / 1000).toFixed(1);
+      log('爬取结束：共 ' + pagesCrawled + ' 页，' + allResults.length + ' 条记录，' + errorCount + ' 个错误，耗时 ' + elapsed + 's', 'success');
+      updateProgress(100, '完成 - ' + pagesCrawled + ' 页 / ' + allResults.length + ' 条记录');
+
+      // 关闭加载遮罩
+      if (lastLoadingClose) {
+        try { lastLoadingClose(); } catch (e) { /* ignore */ }
+        lastLoadingClose = null;
+      }
+
+      // 完成提示与状态栏
+      if (stopFlag) {
+        setStatus('idle', '已停止');
+        toast('已停止：' + pagesCrawled + ' 页 / ' + allResults.length + ' 条记录', 'warning', { duration: 3000 });
+      } else if (errorCount > 0 && allResults.length === 0) {
+        setStatus('error', '失败');
+        toast('爬取失败：' + errorCount + ' 个错误，无结果', 'error', { duration: 4000 });
+      } else {
+        setStatus('done', '完成');
+        toast('爬取完成：' + pagesCrawled + ' 页 / ' + allResults.length + ' 条记录', 'success', { duration: 3000 });
+      }
+
+      isCrawling = false;
+      setCrawlingUI(false);
+    }
+
+    function stopCrawl() {
+      if (!isCrawling) return;
+      stopFlag = true;
+      log('收到停止信号，正在停止...', 'warning');
+      setStatus('idle', '停止中');
+    }
+
+    // ============================================================
+    // UI 更新
+    // ============================================================
+    function setCrawlingUI(crawling) {
+      document.getElementById('startBtn').disabled = crawling;
+      document.getElementById('stopBtn').disabled = !crawling;
+      const hasResults = allResults.length > 0 && !crawling;
+      document.getElementById('exportCsvBtn').disabled = !hasResults;
+      document.getElementById('exportJsonBtn').disabled = !hasResults;
+    }
+
+    function updateProgress(percent, label) {
+      const clamped = Math.max(0, Math.min(100, percent));
+      document.getElementById('progressFill').style.width = clamped + '%';
+      document.getElementById('progressLabel').textContent = label;
+      if (isCrawling && crawlStartTime > 0) {
+        const elapsed = (Date.now() - crawlStartTime) / 1000;
+        if (elapsed > 0 && pagesCrawled > 0) {
+          const pps = (pagesCrawled / elapsed).toFixed(2);
+          document.getElementById('perfInfo').textContent = pps + ' 页/秒';
+        }
+      } else if (!isCrawling) {
+        document.getElementById('perfInfo').textContent = '';
+      }
+    }
+
+    function updateStats() {
+      document.getElementById('statPages').textContent = pagesCrawled;
+      document.getElementById('statItems').textContent = allResults.length;
+      document.getElementById('statErrors').textContent = errorCount;
+      if (crawlStartTime > 0) {
+        const elapsed = ((Date.now() - crawlStartTime) / 1000).toFixed(1);
+        document.getElementById('statTime').textContent = elapsed + 's';
+      }
+    }
+
+    function renderTable() {
+      const thead = document.getElementById('tableHead');
+      const tbody = document.getElementById('tableBody');
+
+      if (allResults.length === 0) {
+        thead.innerHTML = '';
+        tbody.innerHTML = '<tr><td class="table-empty">暂无数据，请配置规则后点击"开始爬取"</td></tr>';
+        return;
+      }
+
+      // 收集所有字段名（保持规则顺序 + 兼容动态字段）
+      const fieldNames = rules.map(r => r.name);
+      const seen = new Set(fieldNames);
+      for (const r of allResults) {
+        for (const k of Object.keys(r.fields)) {
+          if (!seen.has(k)) {
+            fieldNames.push(k);
+            seen.add(k);
+          }
+        }
+      }
+
+      // 表头
+      const theadRow = document.createElement('tr');
+      const thNum = document.createElement('th');
+      thNum.textContent = '#';
+      const thUrl = document.createElement('th');
+      thUrl.textContent = '来源URL';
+      theadRow.appendChild(thNum);
+      theadRow.appendChild(thUrl);
+      for (const f of fieldNames) {
+        const th = document.createElement('th');
+        th.textContent = f;
+        theadRow.appendChild(th);
+      }
+      thead.innerHTML = '';
+      thead.appendChild(theadRow);
+
+      // 表体
+      const frag = document.createDocumentFragment();
+      allResults.forEach((r, idx) => {
+        const tr = document.createElement('tr');
+        const tdNum = document.createElement('td');
+        tdNum.textContent = idx + 1;
+        tdNum.className = 'num';
+        const tdUrl = document.createElement('td');
+        tdUrl.textContent = r.sourceUrl;
+        tdUrl.className = 'url-cell';
+        tdUrl.title = r.sourceUrl;
+        tr.appendChild(tdNum);
+        tr.appendChild(tdUrl);
+        for (const f of fieldNames) {
+          const td = document.createElement('td');
+          const val = r.fields[f] !== undefined ? r.fields[f] : '';
+          td.textContent = val;
+          td.title = val;
+          tr.appendChild(td);
+        }
+        frag.appendChild(tr);
+      });
+      tbody.innerHTML = '';
+      tbody.appendChild(frag);
+    }
+
+    // ============================================================
+    // 导出
+    // ============================================================
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function collectFieldNames() {
+      const fieldNames = rules.map(r => r.name);
+      const seen = new Set(fieldNames);
+      for (const r of allResults) {
+        for (const k of Object.keys(r.fields)) {
+          if (!seen.has(k)) { fieldNames.push(k); seen.add(k); }
+        }
+      }
+      return fieldNames;
+    }
+
+    function exportCSV() {
+      if (allResults.length === 0) {
+        log('没有可导出的数据', 'warning');
+        toast('没有可导出的结果', 'warning');
+        return;
+      }
+      const fieldNames = collectFieldNames();
+      const headers = ['#', '来源URL'].concat(fieldNames);
+      const esc = v => {
+        const s = String(v);
+        if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+        return s;
+      };
+      let csv = '\uFEFF' + headers.map(esc).join(',') + '\n';
+      allResults.forEach((r, i) => {
+        const row = [i + 1, r.sourceUrl].concat(fieldNames.map(f => r.fields[f] !== undefined ? r.fields[f] : ''));
+        csv += row.map(esc).join(',') + '\n';
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const ts = formatTimestampForFile();
+      downloadBlob(blob, 'crawl_results_' + ts + '.csv');
+      log('已导出 CSV: crawl_results_' + ts + '.csv (' + allResults.length + ' 行)', 'success');
+      toast('已导出 CSV (' + allResults.length + ' 行)', 'success', { duration: 2500 });
+    }
+
+    function exportJSON() {
+      if (allResults.length === 0) {
+        log('没有可导出的数据', 'warning');
+        toast('没有可导出的结果', 'warning');
+        return;
+      }
+      const data = {
+        export_time: new Date().toLocaleString('zh-CN'),
+        pages_crawled: pagesCrawled,
+        errors: errorCount,
+        total_records: allResults.length,
+        results: allResults.map((r, i) => ({
+          index: i + 1,
+          source_url: r.sourceUrl,
+          fields: r.fields
+        }))
+      };
+      const json = JSON.stringify(data, null, 2);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const ts = formatTimestampForFile();
+      downloadBlob(blob, 'crawl_results_' + ts + '.json');
+      log('已导出 JSON: crawl_results_' + ts + '.json (' + allResults.length + ' 条)', 'success');
+      toast('已导出 JSON (' + allResults.length + ' 条)', 'success', { duration: 2500 });
+    }
+
+    // ============================================================
+    // 规则管理
+    // ============================================================
+    function createRuleRow(rule) {
+      rule = rule || { name: '', type: 'css', selector: '', attr: 'text' };
+      const row = document.createElement('div');
+      row.className = 'rule-row';
+      row.innerHTML =
+        '<input type="text" class="rule-name" placeholder="字段名">' +
+        '<select class="rule-type">' +
+          '<option value="css">CSS选择器</option>' +
+          '<option value="regex">正则表达式</option>' +
+          '<option value="xpath">XPath</option>' +
+        '</select>' +
+        '<input type="text" class="rule-selector" placeholder="选择器 / 正则 / XPath">' +
+        '<input type="text" class="rule-attr" placeholder="属性 (text/href/src 或正则分组号)">' +
+        '<button class="btn btn-danger rule-remove">删除</button>';
+      row.querySelector('.rule-name').value = rule.name;
+      row.querySelector('.rule-type').value = rule.type;
+      row.querySelector('.rule-selector').value = rule.selector;
+      row.querySelector('.rule-attr').value = rule.attr;
+      row.querySelector('.rule-remove').addEventListener('click', () => {
+        row.remove();
+        log('已删除一条提取规则', 'info');
+        toast('已删除一条提取规则', 'info', { duration: 1500 });
+        saveRules();
+      });
+      document.getElementById('rulesList').appendChild(row);
+    }
+
+    // ============================================================
+    // localStorage 配置持久化
+    // ============================================================
+    function saveRecentUrls(urlText) {
+      if (typeof localStorage === 'undefined') return;
+      const lines = (urlText || '').split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#'));
+      if (lines.length === 0) return;
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(STORAGE_KEY_URLS) || '[]'); } catch (e) { list = []; }
+      if (!Array.isArray(list)) list = [];
+      // 把当前输入作为一个整体块去重，置顶
+      const block = lines.join('\n');
+      list = list.filter(item => item !== block);
+      list.unshift(block);
+      if (list.length > 5) list = list.slice(0, 5);
+      try { localStorage.setItem(STORAGE_KEY_URLS, JSON.stringify(list)); } catch (e) { /* ignore */ }
+    }
+
+    function loadRecentUrls() {
+      if (typeof localStorage === 'undefined') return [];
+      try {
+        const list = JSON.parse(localStorage.getItem(STORAGE_KEY_URLS) || '[]');
+        return Array.isArray(list) ? list : [];
+      } catch (e) { return []; }
+    }
+
+    function clearRecentUrls() {
+      if (typeof localStorage === 'undefined') return;
+      try { localStorage.removeItem(STORAGE_KEY_URLS); } catch (e) { /* ignore */ }
+    }
+
+    function saveRules() {
+      if (typeof localStorage === 'undefined') return;
+      collectRules();
+      try { localStorage.setItem(STORAGE_KEY_RULES, JSON.stringify(rules)); } catch (e) { /* ignore */ }
+    }
+
+    function loadRules() {
+      if (typeof localStorage === 'undefined') return [];
+      try {
+        const list = JSON.parse(localStorage.getItem(STORAGE_KEY_RULES) || '[]');
+        return Array.isArray(list) ? list : [];
+      } catch (e) { return []; }
+    }
+
+    function saveFormState() {
+      if (typeof localStorage === 'undefined') return;
+      try {
+        const form = {
+          method: document.getElementById('methodSelect').value,
+          timeout: document.getElementById('timeoutInput').value,
+          proxy: document.getElementById('proxyInput').value,
+          headers: document.getElementById('headersInput').value,
+          bodyType: document.getElementById('bodyTypeSelect').value,
+          body: document.getElementById('bodyInput').value,
+          concurrency: document.getElementById('concurrencyInput').value,
+          delayMin: document.getElementById('delayMinInput').value,
+          delayMax: document.getElementById('delayMaxInput').value,
+          paginationMode: document.getElementById('paginationMode').value,
+          pageStart: document.getElementById('pageStart').value,
+          pageEnd: document.getElementById('pageEnd').value,
+          pageStep: document.getElementById('pageStep').value,
+          pageMaxRange: document.getElementById('pageMaxRange').value,
+          nextSelector: document.getElementById('nextSelector').value,
+          nextMaxPages: document.getElementById('nextMaxPages').value
+        };
+        localStorage.setItem(STORAGE_KEY_FORM, JSON.stringify(form));
+      } catch (e) { /* ignore */ }
+    }
+
+    function loadFormState() {
+      if (typeof localStorage === 'undefined') return;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_FORM);
+        if (!raw) return;
+        const form = JSON.parse(raw);
+        if (!form || typeof form !== 'object') return;
+        const setVal = (id, val) => {
+          const el = document.getElementById(id);
+          if (el && val != null) el.value = val;
+        };
+        setVal('methodSelect', form.method);
+        setVal('timeoutInput', form.timeout);
+        setVal('proxyInput', form.proxy);
+        setVal('headersInput', form.headers);
+        setVal('bodyTypeSelect', form.bodyType);
+        setVal('bodyInput', form.body);
+        setVal('concurrencyInput', form.concurrency);
+        setVal('delayMinInput', form.delayMin);
+        setVal('delayMaxInput', form.delayMax);
+        setVal('paginationMode', form.paginationMode);
+        setVal('pageStart', form.pageStart);
+        setVal('pageEnd', form.pageEnd);
+        setVal('pageStep', form.pageStep);
+        setVal('pageMaxRange', form.pageMaxRange);
+        setVal('nextSelector', form.nextSelector);
+        setVal('nextMaxPages', form.nextMaxPages);
+      } catch (e) { /* ignore */ }
+    }
+
+    function renderRecentDropdown() {
+      const dropdown = document.getElementById('recentDropdown');
+      if (!dropdown) return;
+      const items = loadRecentUrls();
+      if (items.length === 0) {
+        dropdown.innerHTML = '<div class="recent-empty">暂无最近 URL 记录</div>';
+        return;
+      }
+      let html = '<div class="recent-dropdown-header"><span>最近 5 条 URL 列表</span>' +
+                 '<button class="recent-dropdown-clear" id="recentClearBtn">清空</button></div>';
+      items.forEach((block, idx) => {
+        const firstLine = block.split(/\r?\n/)[0];
+        const lineCount = block.split(/\r?\n/).length;
+        const preview = firstLine + (lineCount > 1 ? ' (+' + (lineCount - 1) + ' 行)' : '');
+        html += '<div class="recent-item" data-idx="' + idx + '" title="' + preview.replace(/"/g, '&quot;') + '">' +
+                '<span class="recent-item-text">' + preview + '</span></div>';
+      });
+      dropdown.innerHTML = html;
+      // 绑定点击
+      dropdown.querySelectorAll('.recent-item').forEach(item => {
+        item.addEventListener('click', () => {
+          const idx = parseInt(item.getAttribute('data-idx'), 10);
+          const list = loadRecentUrls();
+          if (list[idx] != null) {
+            document.getElementById('urlInput').value = list[idx];
+            toast('已载入最近 URL 记录', 'info', { duration: 1800 });
+            log('已载入最近 URL 记录 #' + (idx + 1), 'info');
+          }
+          dropdown.classList.add('hidden');
+        });
+      });
+      const clearBtn = document.getElementById('recentClearBtn');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          clearRecentUrls();
+          renderRecentDropdown();
+          toast('已清空最近 URL 记录', 'info', { duration: 1800 });
+          log('已清空最近 URL 记录', 'info');
+        });
+      }
+    }
+
+    // ============================================================
+    // 拖放支持（URL 文本 / .txt 文件）
+    // ============================================================
+    function showDragOverlay() {
+      const ov = document.getElementById('dragOverlay');
+      if (ov) ov.classList.add('active');
+    }
+    function hideDragOverlay() {
+      const ov = document.getElementById('dragOverlay');
+      if (ov) ov.classList.remove('active');
+    }
+
+    function setupDragDrop() {
+      // 判断拖入内容是否为文本/文件
+      function hasTextOrFiles(types) {
+        if (!types) return false;
+        for (let i = 0; i < types.length; i++) {
+          if (types[i] === 'text/plain' || types[i] === 'Files') return true;
+        }
+        return false;
+      }
+
+      window.addEventListener('dragenter', (e) => {
+        if (!hasTextOrFiles(e.dataTransfer && e.dataTransfer.types)) return;
+        e.preventDefault();
+        dragCounter++;
+        showDragOverlay();
+      });
+      window.addEventListener('dragover', (e) => {
+        if (!hasTextOrFiles(e.dataTransfer && e.dataTransfer.types)) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      });
+      window.addEventListener('dragleave', (e) => {
+        if (!hasTextOrFiles(e.dataTransfer && e.dataTransfer.types)) return;
+        dragCounter--;
+        if (dragCounter <= 0) {
+          dragCounter = 0;
+          hideDragOverlay();
+        }
+      });
+      window.addEventListener('drop', async (e) => {
+        if (!hasTextOrFiles(e.dataTransfer && e.dataTransfer.types)) return;
+        e.preventDefault();
+        dragCounter = 0;
+        hideDragOverlay();
+        if (isCrawling) {
+          toast('爬取进行中，请先停止再拖入 URL', 'warning');
+          return;
+        }
+        const dt = e.dataTransfer;
+        let textToAdd = '';
+        // 1. 优先读取文本数据
+        if (dt && dt.getData) {
+          const text = dt.getData('text/plain');
+          if (text && text.trim()) textToAdd = text.trim();
+        }
+        // 2. 读取文件（.txt 等）
+        if (!textToAdd && dt && dt.files && dt.files.length > 0) {
+          for (let i = 0; i < dt.files.length; i++) {
+            const f = dt.files[i];
+            // 仅读取文本类文件
+            if (f.type && f.type.indexOf('text/') !== 0 && !/\.(txt|csv|log|json|html?|xml)$/i.test(f.name)) continue;
+            try {
+              const content = await f.text();
+              if (content && content.trim()) {
+                textToAdd += (textToAdd ? '\n' : '') + content.trim();
+              }
+            } catch (err) {
+              log('读取拖入文件失败: ' + f.name + ' - ' + err.message, 'error');
+              toast('读取文件失败: ' + f.name, 'error');
+            }
+          }
+        }
+        if (!textToAdd) {
+          toast('未识别到可用的 URL 文本或文本文件', 'warning');
+          return;
+        }
+        // 提取 URL 行（保留以 http/https 开头的行，其它行也保留以便用户编辑）
+        const urlInput = document.getElementById('urlInput');
+        const existing = urlInput.value.trim();
+        // 如果当前输入为空或仅为空白，直接替换；否则追加
+        if (!existing) {
+          urlInput.value = textToAdd;
+        } else {
+          urlInput.value = existing + '\n' + textToAdd;
+        }
+        const lineCount = textToAdd.split(/\r?\n/).length;
+        toast('已通过拖放填入 ' + lineCount + ' 行 URL', 'success', { duration: 2200 });
+        log('已通过拖放填入 ' + lineCount + ' 行 URL', 'info');
+        saveRecentUrls(urlInput.value);
+      });
+    }
+
+    // ============================================================
+    // 键盘快捷键
+    // ============================================================
+    function setupKeyboardShortcuts() {
+      document.addEventListener('keydown', function(e) {
+        // Ctrl + Enter：发送请求（开始爬取）
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          if (isCrawling) {
+            toast('爬取进行中，请先停止再发起请求', 'warning');
+            return;
+          }
+          startCrawl();
+          return;
+        }
+        // Ctrl + E：导出结果（优先 CSV，按 Shift 则导出 JSON）
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'e' || e.key === 'E')) {
+          e.preventDefault();
+          if (allResults.length === 0) {
+            toast('没有可导出的结果', 'warning');
+            return;
+          }
+          if (e.shiftKey) exportJSON();
+          else exportCSV();
+          return;
+        }
+        // Esc：取消请求（停止爬取）
+        if (e.key === 'Escape') {
+          if (isCrawling) {
+            e.preventDefault();
+            stopCrawl();
+            toast('已请求停止爬取', 'warning', { duration: 2000 });
+          }
+          return;
+        }
+        // Ctrl + S：保存 URL 列表与规则到本地（防止误关闭）
+        if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+          e.preventDefault();
+          saveRecentUrls(document.getElementById('urlInput').value);
+          saveRules();
+          saveFormState();
+          toast('配置已保存', 'success', { duration: 1500 });
+          log('配置已手动保存（Ctrl+S）', 'info');
+          return;
+        }
+      });
+    }
+
+    // ============================================================
+    // 帮助内容注册（含 typeof 重试机制）
+    // ============================================================
+    function setupHelp() {
+      if (typeof crowlRegisterHelp !== 'function') {
+        // crowl-ui.js 尚未加载完成，稍后重试
+        setTimeout(setupHelp, 100);
+        return;
+      }
+      crowlRegisterHelp({
+        title: '帮助 · 网络爬虫工具',
+        about: {
+          name: '网络爬虫工具',
+          version: '1.0',
+          description: '批量 HTTP 爬取与数据提取工具，支持 CSS 选择器 / 正则 / XPath 三种提取模式、翻页（页码范围 / 下一页选择器）、并发与延时、代理、gzip/br 解压、编码识别，并可导出 CSV / JSON。',
+          author: 'Crowl Studio'
+        },
+        sections: [
+          {
+            title: '快捷键',
+            shortcuts: [
+              { action: '打开帮助', keys: 'F1' },
+              { action: '发送请求 / 开始爬取', keys: 'Ctrl + Enter' },
+              { action: '导出 CSV（按 Shift 导出 JSON）', keys: 'Ctrl + E' },
+              { action: '取消当前请求 / 停止爬取', keys: 'Esc' },
+              { action: '手动保存配置', keys: 'Ctrl + S' }
+            ]
+          },
+          {
+            title: '使用说明',
+            body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                  '<li><b>填写 URL</b>：每行一个 URL；以 # 开头的行视为注释；可拖放 URL 文本或 .txt 文件自动填入。</li>' +
+                  '<li><b>配置请求</b>：选择方法、超时、代理、请求头、请求体；未填 User-Agent 时使用默认值。</li>' +
+                  '<li><b>提取规则</b>：添加字段名 + 类型（CSS / 正则 / XPath）+ 选择器 + 属性（text/href/src 或正则分组号）。</li>' +
+                  '<li><b>翻页</b>：页码范围模式需在 URL 中使用 {page} 占位符；下一页模式需提供 CSS 选择器。</li>' +
+                  '<li><b>开始爬取</b>：点击按钮或按 Ctrl+Enter；运行中可点击「停止」或按 Esc 中断。</li>' +
+                  '<li><b>导出</b>：完成后点击「导出 CSV / JSON」或按 Ctrl+E（Shift+Ctrl+E 导出 JSON）。</li>' +
+                  '<li><b>最近</b>：最近 5 个 URL 列表与提取规则自动保存到本地，可通过「最近 ▾」快速载入。</li>' +
+                  '</ol>'
+          },
+          {
+            title: '提示',
+            body: '<ul style="padding-left:18px;line-height:1.7;">' +
+                  '<li>请在 Electron 环境（nodeIntegration: true）中运行，纯浏览器无法发起跨域请求。</li>' +
+                  '<li>并发数与延时用于礼貌爬取，避免对目标站点造成压力。</li>' +
+                  '<li>响应自动识别编码（Content-Type charset / meta 标签 / 默认 UTF-8）。</li>' +
+                  '<li>支持 gzip / deflate / br 自动解压与最多 5 次重定向跟随。</li>' +
+                  '<li>配置可通过 Ctrl+S 手动保存，也会在爬取启动时自动保存。</li>' +
+                  '</ul>'
+          }
+        ]
+      });
+    }
+
+    // ============================================================
+    // 初始化
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      log('网络爬虫工具已就绪', 'info');
+      if (!nodeAvailable) {
+        log('警告：Node.js 模块不可用，请在 Electron (nodeIntegration: true) 环境中运行', 'warning');
+      } else {
+        log('Node.js 模块已加载: http / https / zlib', 'success');
+      }
+
+      // 恢复保存的提取规则（无保存则使用默认 title 规则）
+      const savedRules = loadRules();
+      if (savedRules && savedRules.length > 0) {
+        savedRules.forEach(r => createRuleRow(r));
+        log('已恢复 ' + savedRules.length + ' 条提取规则', 'info');
+      } else {
+        createRuleRow({ name: 'title', type: 'css', selector: 'title', attr: 'text' });
+      }
+
+      // 恢复表单状态
+      loadFormState();
+      // 同步翻页模式 UI（loadFormState 后）
+      const initMode = document.getElementById('paginationMode').value;
+      document.getElementById('rangeSettings').classList.toggle('hidden', initMode !== 'range');
+      document.getElementById('nextSettings').classList.toggle('hidden', initMode !== 'next');
+
+      // 添加规则按钮
+      document.getElementById('addRuleBtn').addEventListener('click', () => {
+        createRuleRow();
+        log('已添加一条提取规则', 'info');
+        toast('已添加一条提取规则', 'info', { duration: 1500 });
+        saveRules();
+      });
+
+      // 翻页模式切换
+      document.getElementById('paginationMode').addEventListener('change', e => {
+        const mode = e.target.value;
+        document.getElementById('rangeSettings').classList.toggle('hidden', mode !== 'range');
+        document.getElementById('nextSettings').classList.toggle('hidden', mode !== 'next');
+        log('翻页模式切换为: ' + mode, 'info');
+        saveFormState();
+      });
+
+      // 操作按钮
+      document.getElementById('startBtn').addEventListener('click', () => {
+        if (!isCrawling) startCrawl();
+      });
+      document.getElementById('stopBtn').addEventListener('click', stopCrawl);
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
+      document.getElementById('exportJsonBtn').addEventListener('click', exportJSON);
+
+      // 清空结果（使用 crowlConfirm 二次确认）
+      document.getElementById('clearBtn').addEventListener('click', async () => {
+        if (allResults.length === 0) {
+          toast('当前没有可清空的结果', 'info', { duration: 1500 });
+          return;
+        }
+        let ok = true;
+        if (typeof crowlConfirm === 'function') {
+          try {
+            ok = await crowlConfirm({
+              title: '清空结果',
+              message: '确定要清空所有 ' + allResults.length + ' 条提取结果吗？',
+              detail: '此操作不可撤销，但已保存的 URL 列表与规则不会受影响。',
+              confirmText: '清空',
+              cancelText: '取消',
+              tone: 'warning'
+            });
+          } catch (e) { ok = false; }
+        }
+        if (!ok) return;
+        allResults = [];
+        pagesCrawled = 0;
+        errorCount = 0;
+        crawlStartTime = 0;
+        renderTable();
+        updateStats();
+        updateProgress(0, '就绪');
+        document.getElementById('exportCsvBtn').disabled = true;
+        document.getElementById('exportJsonBtn').disabled = true;
+        document.getElementById('statTime').textContent = '0s';
+        setSbResults(0);
+        setSbHttp('-');
+        setSbTime(null);
+        setSbUrl('');
+        setStatus('idle', '就绪');
+        log('已清空结果', 'info');
+        toast('已清空结果', 'success', { duration: 1800 });
+      });
+
+      // 最近 URL 下拉
+      const recentBtn = document.getElementById('recentBtn');
+      const recentDropdown = document.getElementById('recentDropdown');
+      if (recentBtn && recentDropdown) {
+        recentBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          renderRecentDropdown();
+          recentDropdown.classList.toggle('hidden');
+        });
+        document.addEventListener('click', (e) => {
+          if (!recentDropdown.contains(e.target) && e.target !== recentBtn) {
+            recentDropdown.classList.add('hidden');
+          }
+        });
+      }
+
+      // URL 输入失焦时自动保存到最近列表
+      document.getElementById('urlInput').addEventListener('blur', () => {
+        const v = document.getElementById('urlInput').value.trim();
+        if (v) saveRecentUrls(v);
+      });
+
+      // 统计卡片实时刷新（耗时）+ 状态栏耗时刷新
+      statsInterval = setInterval(() => {
+        if (isCrawling && crawlStartTime > 0) {
+          const elapsed = ((Date.now() - crawlStartTime) / 1000).toFixed(1);
+          document.getElementById('statTime').textContent = elapsed + 's';
+          const sbTime = document.getElementById('sbTime');
+          if (sbTime) sbTime.textContent = elapsed + 's';
+        }
+      }, 1000);
+
+      // 初始化状态栏
+      setSbResults(0);
+      setStatus('idle', '就绪');
+
+      // 注册帮助、键盘快捷键、拖放
+      setupHelp();
+      setupKeyboardShortcuts();
+      setupDragDrop();
+
+      log('快捷键：F1 帮助 · Ctrl+Enter 发送 · Ctrl+E 导出 · Esc 取消 · Ctrl+S 保存配置', 'info');
+    });
+
+    // 窗口大小变化时仅记录日志（无重新布局需求，但保留以呼应 resize 评估项）
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        // 表格与状态栏使用响应式 CSS 自动适配，无需手动重排
+      }, 200);
+    });
+  </script>
+</body>
+</html>

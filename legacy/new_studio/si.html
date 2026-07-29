@@ -1,0 +1,2118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>网络扫描工具</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <script src="../frontend/titlebar.js"></script>
+  <script src="../frontend/click-sound.js"></script>
+  <style>
+    /* ============================================================
+     * 网络扫描工具专用样式
+     * 设计风格：浅蓝白配色 · 浅色极简风 · 科技感
+     * ============================================================ */
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    body {
+      padding-top: 36px;
+      font-family: var(--font-family);
+    }
+
+    /* === 主容器 === */
+    .scanner-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 18px;
+      height: calc(100vh - 36px - 24px);
+    }
+
+    /* === 拖放高亮 === */
+    .si-drag-overlay {
+      position: fixed;
+      top: 36px;
+      left: 0;
+      right: 0;
+      bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(59, 130, 246, 0.10);
+      border: 2px dashed var(--primary);
+      border-radius: var(--radius-md);
+      margin: 8px 14px;
+      color: var(--primary-dark);
+      font-size: 16px;
+      font-weight: 600;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    body.si-drag-over .si-drag-overlay {
+      opacity: 1;
+    }
+
+    /* === 历史目标自动补全 datalist 选项 === */
+    #target-input::-webkit-calendar-picker-indicator {
+      display: none;
+    }
+
+    /* === 配置面板 === */
+    .config-panel {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 14px 16px;
+    }
+
+    .config-grid {
+      display: grid;
+      grid-template-columns: 2fr 2fr 1fr 1fr;
+      gap: 12px;
+      align-items: end;
+    }
+
+    .config-grid .form-group {
+      margin-bottom: 0;
+    }
+
+    /* === 操作按钮行 === */
+    .actions-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .actions-row .btn {
+      min-width: 88px;
+    }
+
+    .actions-spacer {
+      flex: 1;
+    }
+
+    .stats-mini {
+      display: flex;
+      gap: 14px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .stats-mini span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .stats-mini .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* === 进度条 === */
+    .progress-panel {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .progress-track {
+      flex: 1;
+      height: 8px;
+      background: var(--bg-tertiary);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary-light) 0%, var(--primary) 50%, var(--accent) 100%);
+      border-radius: 4px;
+      transition: width 0.15s ease;
+      box-shadow: 0 0 8px var(--primary-glow);
+    }
+
+    .progress-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      min-width: 240px;
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .progress-percent {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary-dark);
+      font-family: var(--font-mono);
+      min-width: 48px;
+      text-align: right;
+    }
+
+    /* === 结果表格 === */
+    .result-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .result-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-light);
+      background: linear-gradient(180deg, var(--bg-main) 0%, var(--bg-secondary) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .result-header h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .result-toolbar {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .result-toolbar .btn {
+      padding: 4px 10px;
+      font-size: 11px;
+    }
+
+    .result-filter {
+      padding: 0 8px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-main);
+      color: var(--text-primary);
+      height: 26px;
+      outline: none;
+    }
+
+    .result-filter:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+
+    .table-wrapper {
+      flex: 1;
+      overflow: auto;
+      min-height: 0;
+    }
+
+    table.result-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    table.result-table thead th {
+      position: sticky;
+      top: 0;
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-weight: 600;
+      text-align: left;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      z-index: 2;
+    }
+
+    table.result-table tbody td {
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border-light);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+
+    table.result-table tbody tr:nth-child(even) {
+      background: var(--bg-secondary);
+    }
+
+    table.result-table tbody tr:hover {
+      background: var(--primary-bg);
+    }
+
+    table.result-table tbody tr.row-open td {
+      color: var(--success);
+    }
+
+    table.result-table tbody tr.row-closed td {
+      color: var(--text-tertiary);
+    }
+
+    table.result-table tbody tr.row-filtered td {
+      color: var(--warning);
+    }
+
+    .empty-state {
+      padding: 40px 14px;
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      line-height: 1.8;
+    }
+
+    .empty-state::before {
+      content: '';
+      display: block;
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 12px;
+      border: 2px solid var(--border);
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary-bg) 0%, var(--accent-bg) 100%);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .port-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 10px;
+      font-size: 11px;
+    }
+
+    .port-status.open {
+      background: var(--success-light);
+      color: var(--success);
+    }
+
+    .port-status.closed {
+      background: var(--bg-tertiary);
+      color: var(--text-tertiary);
+    }
+
+    .port-status.filtered {
+      background: var(--warning-light);
+      color: var(--warning);
+    }
+
+    .port-status.error {
+      background: var(--error-light);
+      color: var(--error);
+    }
+
+    .port-status::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* === 日志面板 === */
+    .log-panel {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 140px;
+      flex-shrink: 0;
+    }
+
+    .log-header {
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border-light);
+      background: var(--bg-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .log-header-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .log-clear-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-main);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+
+    .log-clear-btn:hover {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+    }
+
+    #log-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .log-line {
+      padding: 1px 0;
+    }
+
+    .log-line.info { color: var(--text-secondary); }
+    .log-line.success { color: var(--success); }
+    .log-line.warn { color: var(--warning); }
+    .log-line.error { color: var(--error); }
+
+    /* === 历史面板 === */
+    .history-panel {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      height: 100px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .history-header {
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border-light);
+      background: var(--bg-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .history-header-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-secondary);
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .history-item:hover {
+      background: var(--primary-bg);
+    }
+
+    .history-item .h-time {
+      color: var(--text-tertiary);
+      min-width: 130px;
+    }
+
+    .history-item .h-target {
+      flex: 1;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-item .h-stats {
+      color: var(--primary-dark);
+      font-weight: 600;
+    }
+
+    .history-item .h-delete {
+      border: none;
+      background: transparent;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+
+    .history-item .h-delete:hover {
+      background: var(--error-light);
+      color: var(--error);
+    }
+
+    .history-empty {
+      padding: 14px;
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 11px;
+    }
+
+    /* === 加载状态 === */
+    .scanning-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+      animation: crowl-status-pulse 1.5s infinite ease-in-out;
+    }
+
+    .idle-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-tertiary);
+    }
+
+    /* === 响应式 === */
+    @media (max-width: 900px) {
+      .config-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .stats-mini {
+        display: none;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .config-grid {
+        grid-template-columns: 1fr;
+      }
+      .progress-label {
+        display: none;
+      }
+    }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <div class="si-drag-overlay" id="si-drag-overlay">拖放文本文件以导入目标</div>
+  <div class="scanner-container">
+    <!-- ===== 配置面板 ===== -->
+    <section class="config-panel">
+      <div class="config-grid">
+        <div class="form-group">
+          <label class="form-label" for="target-input">目标主机 / IP 范围</label>
+          <input type="text" id="target-input" class="input" list="recent-targets-list" placeholder="XXX.XX.XX.XX 或 XXX.XX.XX.XX-254 或 XXX.XX.XX.XX/24" value="XXX.XX.XX.XX">
+          <datalist id="recent-targets-list"></datalist>
+          <div class="form-hint">支持单 IP / 范围 / CIDR / 多个用逗号分隔 / 主机名 · 可拖放 .txt/.csv 文件</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="port-input">端口范围 / 列表</label>
+          <input type="text" id="port-input" class="input" placeholder="1-1024 或 80,443,22,3389" value="1-1024">
+          <div class="form-hint">支持范围 1-1024 或列表 80,443,22,3389 或混合</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">扫描速度</label>
+          <div class="seg-group">
+            <input type="radio" name="speed" id="speed-slow" value="slow">
+            <label for="speed-slow" title="并发 10 · 超时 1500ms">慢速</label>
+            <input type="radio" name="speed" id="speed-normal" value="normal" checked>
+            <label for="speed-normal" title="并发 50 · 超时 1000ms">正常</label>
+            <input type="radio" name="speed" id="speed-fast" value="fast">
+            <label for="speed-fast" title="并发 200 · 超时 500ms">快速</label>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">选项</label>
+          <div class="flex" style="gap: 10px; align-items: center; padding-top: 4px;">
+            <label class="flex items-center gap-1" style="font-size: 12px; color: var(--text-secondary); cursor: pointer;">
+              <input type="checkbox" id="ping-first" checked style="margin-right: 4px;"> 先 Ping
+            </label>
+            <label class="flex items-center gap-1" style="font-size: 12px; color: var(--text-secondary); cursor: pointer;">
+              <input type="checkbox" id="only-open" style="margin-right: 4px;"> 仅显示开放
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 操作按钮行 ===== -->
+    <div class="actions-row">
+      <button class="btn btn-primary" id="scan-btn" title="开始端口扫描">▶ 开始扫描</button>
+      <button class="btn btn-danger" id="stop-btn" title="停止当前扫描" disabled>■ 停止</button>
+      <button class="btn btn-secondary" id="ping-btn" title="仅 Ping 主机">📡 Ping 扫描</button>
+      <button class="btn btn-secondary" id="export-btn" title="导出当前结果为 CSV">⬇ 导出 CSV</button>
+      <button class="btn btn-ghost" id="clear-btn" title="清空结果">🗑 清空</button>
+      <div class="actions-spacer"></div>
+      <div class="stats-mini">
+        <span><span class="dot" style="background: var(--success);"></span>开放 <span id="stat-open">0</span></span>
+        <span><span class="dot" style="background: var(--text-tertiary);"></span>关闭 <span id="stat-closed">0</span></span>
+        <span><span class="dot" style="background: var(--warning);"></span>过滤 <span id="stat-filtered">0</span></span>
+        <span><span id="status-indicator" class="idle-indicator"></span><span id="status-text">就绪</span></span>
+      </div>
+    </div>
+
+    <!-- ===== 进度条 ===== -->
+    <div class="progress-panel">
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <span class="progress-label" id="progress-label">0 / 0</span>
+      <span class="progress-percent" id="progress-percent">0%</span>
+    </div>
+
+    <!-- ===== 结果表格 ===== -->
+    <section class="result-panel">
+      <div class="result-header">
+        <h3><span class="status-dot status-online"></span>扫描结果</h3>
+        <div class="result-toolbar">
+          <input type="text" class="result-filter" id="result-filter" placeholder="过滤结果 (IP/端口/服务)...">
+          <button class="btn btn-ghost" id="copy-btn" title="复制结果到剪贴板">📋 复制</button>
+        </div>
+      </div>
+      <div class="table-wrapper" id="table-wrapper">
+        <table class="result-table">
+          <thead>
+            <tr>
+              <th style="width: 160px;">IP / 主机</th>
+              <th style="width: 80px;">端口</th>
+              <th style="width: 100px;">状态</th>
+              <th style="width: 160px;">服务</th>
+              <th style="width: 100px;">响应时间</th>
+              <th>备注</th>
+            </tr>
+          </thead>
+          <tbody id="result-tbody"></tbody>
+        </table>
+        <div class="empty-state" id="empty-state">
+          暂无扫描结果<br>
+          配置目标后点击「开始扫描」
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 日志面板 ===== -->
+    <section class="log-panel">
+      <div class="log-header">
+        <div class="log-header-title"><span class="status-dot"></span>运行日志</div>
+        <button class="log-clear-btn" id="log-clear-btn">清空日志</button>
+      </div>
+      <div id="log-content"></div>
+    </section>
+
+    <!-- ===== 历史记录 ===== -->
+    <section class="history-panel">
+      <div class="history-header">
+        <div class="history-header-title"><span class="status-dot"></span>扫描历史（localStorage）</div>
+        <button class="log-clear-btn" id="history-clear-btn">清空历史</button>
+      </div>
+      <div class="history-list" id="history-list">
+        <div class="history-empty">暂无历史记录</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== 状态栏 ===== -->
+  <div class="crowl-statusbar" id="crowlStatusbar">
+    <div class="crowl-statusbar-item">
+      <span class="status-dot" id="sbDot"></span>
+      <span id="sbStatus">就绪</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">目标：</span><span id="sbTarget">-</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">进度：</span><span id="sbProgress">0 / 0</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">开放：</span><span id="sbOpen">0</span>
+    </div>
+    <div class="crowl-statusbar-spacer"></div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">耗时：</span><span id="sbDuration">00:00</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">v1.0</span>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    /* ============================================================
+     * 网络扫描工具 - 主逻辑
+     * 功能：端口扫描 / Ping 扫描 / 服务识别 / CSV 导出 / 历史
+     * 依赖：Electron nodeIntegration (net / child_process)
+     * ============================================================ */
+
+    // ===== 常量 =====
+    const STORAGE_KEY = "password";
+    const MAX_HISTORY = 20;
+    const RECENT_TARGETS_KEY = "password";
+    const MAX_RECENT_TARGETS = 5;
+
+    // 常见端口 -> 服务名映射
+    const SERVICE_MAP = {
+      20: 'FTP-DATA', 21: 'FTP', 22: 'SSH', 23: 'Telnet', 25: 'SMTP',
+      53: 'DNS', 67: 'DHCP-Server', 68: 'DHCP-Client', 69: 'TFTP',
+      80: 'HTTP', 110: 'POP3', 111: 'RPC', 119: 'NNTP', 123: 'NTP',
+      135: 'MS-RPC', 137: 'NetBIOS-NS', 138: 'NetBIOS-DGM', 139: 'NetBIOS-SSN',
+      143: 'IMAP', 161: 'SNMP', 162: 'SNMP-TRAP', 179: 'BGP',
+      389: 'LDAP', 443: 'HTTPS', 445: 'SMB', 465: 'SMTPS',
+      514: 'Syslog', 515: 'LPD', 587: 'SMTP-Submission', 631: 'IPP',
+      636: 'LDAPS', 873: 'rsync', 990: 'FTPS', 993: 'IMAPS',
+      995: 'POP3S', 1080: 'SOCKS', 1194: 'OpenVPN',
+      1433: 'MSSQL', 1521: 'Oracle', 1723: 'PPTP', 2049: 'NFS',
+      2375: 'Docker', 2376: 'Docker-TLS', 3306: 'MySQL',
+      3389: 'RDP', 5432: 'PostgreSQL', 5672: 'AMQP', 5900: 'VNC',
+      5984: 'CouchDB', 6379: 'Redis', 6443: 'Kubernetes-API',
+      6660: 'IRC', 6667: 'IRC', 6668: 'IRC', 6669: 'IRC',
+      8080: 'HTTP-Alt', 8081: 'HTTP-Alt', 8443: 'HTTPS-Alt',
+      8888: 'HTTP-Alt', 9000: 'PHP-FPM', 9042: 'Cassandra',
+      9090: 'Prometheus', 9200: 'Elasticsearch', 9300: 'Elasticsearch',
+      11211: 'Memcached', 27017: 'MongoDB', 27018: 'MongoDB',
+      27019: 'MongoDB', 50070: 'HDFS-NameNode'
+    };
+
+    // 速度预设
+    const SPEED_PRESETS = {
+      slow:   { concurrency: 10,  timeout: 1500 },
+      normal: { concurrency: 50,  timeout: 1000 },
+      fast:   { concurrency: 200, timeout: 500  }
+    };
+
+    // ===== 状态 =====
+    let net = null;
+    let childProcess = null;
+    let isElectron = false;
+
+    let isScanning = false;
+    let isPingScanning = false;
+    let stopRequested = false;
+    let activeSockets = [];
+    let activeChildren = [];
+
+    let currentResults = [];      // 当前扫描结果
+    let currentFilterText = '';  // 当前过滤文本
+
+    let totalTasks = 0;
+    let completedTasks = 0;
+
+    let stats = { open: 0, closed: 0, filtered: 0, error: 0 };
+
+    // ===== DOM 元素 =====
+    const targetInput = document.getElementById('target-input');
+    const portInput = document.getElementById('port-input');
+    const pingFirstCheckbox = document.getElementById('ping-first');
+    const onlyOpenCheckbox = document.getElementById('only-open');
+    const scanBtn = document.getElementById('scan-btn');
+    const stopBtn = document.getElementById('stop-btn');
+    const pingBtn = document.getElementById('ping-btn');
+    const exportBtn = document.getElementById('export-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const copyBtn = document.getElementById('copy-btn');
+    const resultFilter = document.getElementById('result-filter');
+    const resultTbody = document.getElementById('result-tbody');
+    const emptyState = document.getElementById('empty-state');
+    const tableWrapper = document.getElementById('table-wrapper');
+    const progressFill = document.getElementById('progress-fill');
+    const progressLabel = document.getElementById('progress-label');
+    const progressPercent = document.getElementById('progress-percent');
+    const statOpen = document.getElementById('stat-open');
+    const statClosed = document.getElementById('stat-closed');
+    const statFiltered = document.getElementById('stat-filtered');
+    const statusIndicator = document.getElementById('status-indicator');
+    const statusText = document.getElementById('status-text');
+    const logContent = document.getElementById('log-content');
+    const logClearBtn = document.getElementById('log-clear-btn');
+    const historyList = document.getElementById('history-list');
+    const historyClearBtn = document.getElementById('history-clear-btn');
+
+    // ===== 统一日志输出 =====
+    function log(message, level) {
+      level = level || 'info';
+      const prefix = '[扫描器]';
+      const timestamp = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      const fullMessage = prefix + ' [' + timestamp + '] [' + level.toUpperCase() + '] ' + message;
+      const consoleMethod = level === 'error' ? 'error' : (level === 'warn' ? 'warn' : 'log');
+      if (typeof console !== 'undefined' && console[consoleMethod]) {
+        console[consoleMethod](fullMessage);
+      }
+      // 写入日志面板
+      const line = document.createElement('div');
+      line.className = 'log-line ' + level;
+      line.textContent = fullMessage;
+      logContent.appendChild(line);
+      // 自动滚动到底部
+      logContent.scrollTop = logContent.scrollHeight;
+      // 限制日志行数（防止内存无限增长）
+      while (logContent.childElementCount > 500) {
+        logContent.removeChild(logContent.firstChild);
+      }
+      // 同步状态文本
+      if (statusText && level !== 'info') {
+        statusText.textContent = message;
+      }
+    }
+
+    // ===== 工具函数 =====
+    function getServiceName(port) {
+      return SERVICE_MAP[port] || '未知';
+    }
+
+    function ipToInt(ip) {
+      const m = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+      if (!m) return null;
+      const parts = [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10), parseInt(m[4], 10)];
+      if (parts.some(function(p) { return p < 0 || p > 255; })) return null;
+      return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
+    }
+
+    function intToIP(int) {
+      return ((int >>> 24) & 0xFF) + '.' +
+             ((int >>> 16) & 0xFF) + '.' +
+             ((int >>> 8) & 0xFF) + '.' +
+             (int & 0xFF);
+    }
+
+    function isValidIP(str) {
+      return ipToInt(str) !== null;
+    }
+
+    // 解析 CIDR (如 XXX.XX.XX.XX/24)
+    function parseCIDR(cidr) {
+      const m = cidr.trim().match(/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\/(\d{1,2})$/);
+      if (!m) return null;
+      const ipInt = ipToInt(m[1]);
+      if (ipInt === null) return null;
+      const prefix = parseInt(m[2], 10);
+      if (prefix > 32) return null;
+      const mask = prefix === 0 ? 0 : ((~0 << (32 - prefix)) >>> 0);
+      const network = (ipInt & mask) >>> 0;
+      const broadcast = (network | ~mask) >>> 0;
+      // 限制最大 65536 个 IP，避免误操作导致扫描器卡死
+      const maxCount = 65536;
+      const count = Math.min(broadcast - network + 1, maxCount);
+      const result = [];
+      for (let i = 0; i < count; i++) {
+        result.push(intToIP((network + i) >>> 0));
+      }
+      return result;
+    }
+
+    // 解析 IP 范围 (如 XXX.XX.XX.XX-254 或 XXX.XX.XX.XX-XXX.XX.XX.XX)
+    function parseIPRange(start, end) {
+      const s = ipToInt(start);
+      if (s === null) return null;
+      let e;
+      // 如果 end 是纯数字，则附加到 start 的前 3 个 octet
+      if (/^\d{1,3}$/.test(end)) {
+        const octets = start.split('.');
+        if (octets.length === 4) {
+          e = ipToInt(octets[0] + '.' + octets[1] + '.' + octets[2] + '.' + end);
+        } else {
+          return null;
+        }
+      } else {
+        e = ipToInt(end);
+      }
+      if (e === null) return null;
+      const min = Math.min(s, e);
+      const max = Math.max(s, e);
+      const maxCount = 65536;
+      const count = Math.min(max - min + 1, maxCount);
+      const result = [];
+      for (let i = 0; i < count; i++) {
+        result.push(intToIP((min + i) >>> 0));
+      }
+      return result;
+    }
+
+    // 解析 IP 输入：支持单 IP / 范围 / CIDR / 主机名 / 多个用逗号分隔
+    function parseIPInput(input) {
+      const tokens = input.split(/[,\s\n]+/).filter(Boolean);
+      const ips = [];
+      const seen = {};
+      for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i].trim();
+        if (!token) continue;
+        let parsed = null;
+        if (token.indexOf('/') >= 0) {
+          parsed = parseCIDR(token);
+          if (!parsed) log('CIDR 解析失败: ' + token, 'warn');
+        } else if (token.indexOf('-') >= 0) {
+          const parts = token.split('-');
+          if (parts.length === 2) {
+            parsed = parseIPRange(parts[0].trim(), parts[1].trim());
+            if (!parsed) log('IP 范围解析失败: ' + token, 'warn');
+          }
+        } else {
+          // 单 IP 或主机名
+          if (isValidIP(token) || /^[a-zA-Z0-9\-_.]+$/.test(token)) {
+            parsed = [token];
+          }
+        }
+        if (parsed) {
+          for (let j = 0; j < parsed.length; j++) {
+            if (!seen[parsed[j]]) {
+              seen[parsed[j]] = true;
+              ips.push(parsed[j]);
+            }
+          }
+        }
+      }
+      return ips;
+    }
+
+    // 解析端口输入：支持 1-1024 或 80,443,22,3389 或混合
+    function parsePortInput(input) {
+      const tokens = input.split(/[,;\s]+/).filter(Boolean);
+      const ports = [];
+      const seen = {};
+      for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i].trim();
+        if (!token) continue;
+        if (token.indexOf('-') >= 0) {
+          const parts = token.split('-');
+          if (parts.length === 2) {
+            const start = parseInt(parts[0], 10);
+            const end = parseInt(parts[1], 10);
+            if (!isNaN(start) && !isNaN(end) && start >= 1 && end <= 65535 && start <= end) {
+              // 限制单次范围最大 65535 个端口
+              const maxCount = Math.min(end - start + 1, 65535);
+              for (let p = 0; p < maxCount; p++) {
+                const port = start + p;
+                if (!seen[port]) {
+                  seen[port] = true;
+                  ports.push(port);
+                }
+              }
+            } else {
+              log('端口范围无效: ' + token, 'warn');
+            }
+          }
+        } else {
+          const p = parseInt(token, 10);
+          if (!isNaN(p) && p >= 1 && p <= 65535) {
+            if (!seen[p]) {
+              seen[p] = true;
+              ports.push(p);
+            }
+          } else {
+            log('端口号无效: ' + token, 'warn');
+          }
+        }
+      }
+      return ports;
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeCsv(str) {
+      if (str === null || str === undefined) return '';
+      const s = String(str);
+      if (/[",\n\r]/.test(s)) {
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+      return s;
+    }
+
+    // ===== 扫描核心 =====
+
+    // 扫描单个端口
+    function scanPort(host, port, timeout) {
+      return new Promise(function(resolve) {
+        if (!isElectron || !net) {
+          resolve({ host: host, port: port, status: 'error', service: getServiceName(port), time: 0, note: 'require 不可用' });
+          return;
+        }
+        if (stopRequested) {
+          resolve({ host: host, port: port, status: 'error', service: getServiceName(port), time: 0, note: '已停止' });
+          return;
+        }
+        const socket = new net.Socket();
+        const startTime = Date.now();
+        let resolved = false;
+        activeSockets.push(socket);
+
+        function finish(status, note) {
+          if (resolved) return;
+          resolved = true;
+          const elapsed = Date.now() - startTime;
+          try { socket.destroy(); } catch (e) { /* ignore */ }
+          const idx = activeSockets.indexOf(socket);
+          if (idx >= 0) activeSockets.splice(idx, 1);
+          resolve({
+            host: host,
+            port: port,
+            status: status,
+            service: getServiceName(port),
+            time: elapsed,
+            note: note || ''
+          });
+        }
+
+        socket.setTimeout(timeout);
+        socket.once('connect', function() {
+          finish('open', '');
+        });
+        socket.once('timeout', function() {
+          finish('filtered', '超时');
+        });
+        socket.once('error', function(err) {
+          // ECONNREFUSED = 端口明确关闭；其他错误（如 EHOSTUNREACH/ENETUNREACH）= 过滤
+          const status = err && err.code === 'ECONNREFUSED' ? 'closed' : 'filtered';
+          finish(status, err.code || err.message);
+        });
+        try {
+          socket.connect(port, host);
+        } catch (e) {
+          finish('error', e.message);
+        }
+      });
+    }
+
+    // Ping 单个主机（调用系统 ping 命令）
+    function pingHost(host) {
+      return new Promise(function(resolve) {
+        if (!isElectron || !childProcess) {
+          resolve({ host: host, alive: false, time: 0, error: 'require 不可用' });
+          return;
+        }
+        if (stopRequested) {
+          resolve({ host: host, alive: false, time: 0, error: '已停止' });
+          return;
+        }
+        const isWin = (typeof process !== 'undefined' && process.platform === 'win32');
+        const args = isWin
+          ? ['-n', '1', '-w', '1500', host]
+          : ['-c', '1', '-W', '2', host];
+        let child;
+        try {
+          child = childProcess.spawn('ping', args, { windowsHide: true });
+        } catch (e) {
+          resolve({ host: host, alive: false, time: 0, error: 'spawn 失败: ' + e.message });
+          return;
+        }
+        activeChildren.push(child);
+        const startTime = Date.now();
+        let output = '';
+
+        child.stdout.on('data', function(d) { output += d.toString(); });
+        child.stderr.on('data', function(d) { output += d.toString(); });
+
+        child.on('error', function(err) {
+          const idx = activeChildren.indexOf(child);
+          if (idx >= 0) activeChildren.splice(idx, 1);
+          resolve({ host: host, alive: false, time: Date.now() - startTime, error: err.message });
+        });
+
+        child.on('close', function(code) {
+          const idx = activeChildren.indexOf(child);
+          if (idx >= 0) activeChildren.splice(idx, 1);
+          const elapsed = Date.now() - startTime;
+          // Windows: 通过 TTL 判断；Linux: 通过 exit code (0 = alive)
+          const alive = isWin ? /TTL=/i.test(output) : code === 0;
+          // 尝试从输出中提取响应时间
+          let time = elapsed;
+          const timeMatch = output.match(/time[=<]\s*(\d+)\s*ms/i);
+          if (timeMatch) {
+            time = parseInt(timeMatch[1], 10);
+          }
+          resolve({ host: host, alive: alive, time: time, output: output });
+        });
+      });
+    }
+
+    // 并发工作池
+    async function runScanPool(tasks, concurrency, handler) {
+      let index = 0;
+      async function worker() {
+        while (index < tasks.length && !stopRequested) {
+          const task = tasks[index++];
+          try {
+            await handler(task);
+          } catch (e) {
+            log('扫描任务异常: ' + (e && e.message ? e.message : e), 'error');
+          }
+          completedTasks++;
+          updateProgress();
+        }
+      }
+      const workers = [];
+      const n = Math.max(1, Math.min(concurrency, tasks.length));
+      for (let i = 0; i < n; i++) {
+        workers.push(worker());
+      }
+      await Promise.all(workers);
+    }
+
+    // ===== 主扫描流程 =====
+    async function startScan() {
+      if (isScanning || isPingScanning) {
+        log('已有扫描任务正在运行', 'warn');
+        return;
+      }
+
+      const targetStr = targetInput.value.trim();
+      const portStr = portInput.value.trim();
+      if (!targetStr) {
+        log('请输入目标主机', 'warn');
+        targetInput.focus();
+        return;
+      }
+      if (!portStr) {
+        log('请输入端口范围', 'warn');
+        portInput.focus();
+        return;
+      }
+
+      const hosts = parseIPInput(targetStr);
+      const ports = parsePortInput(portStr);
+
+      if (hosts.length === 0) {
+        log('未解析到有效目标主机', 'error');
+        return;
+      }
+      if (ports.length === 0) {
+        log('未解析到有效端口', 'error');
+        return;
+      }
+
+      const speedValue = document.querySelector('input[name="speed"]:checked').value;
+      const preset = SPEED_PRESETS[speedValue];
+      const pingFirst = pingFirstCheckbox.checked;
+
+      log('开始扫描 · 目标 ' + hosts.length + ' 个主机 · ' + ports.length + ' 个端口 · 速度 ' + speedValue + ' (并发 ' + preset.concurrency + ')');
+
+      // 重置状态
+      isScanning = true;
+      stopRequested = false;
+      activeSockets = [];
+      currentResults = [];
+      stats = { open: 0, closed: 0, filtered: 0, error: 0 };
+      totalTasks = hosts.length * ports.length;
+      completedTasks = 0;
+      clearResultTable();
+      updateStats();
+      updateProgress();
+      setScanningState(true);
+
+      // 可选：先 Ping 主机，跳过离线主机
+      const aliveHosts = [];
+      if (pingFirst) {
+        log('Ping 检测主机在线状态...');
+        // Ping 并发限制为 20，避免 ICMP 限速
+        await runScanPool(hosts.slice(), Math.min(20, hosts.length), async function(host) {
+          if (stopRequested) return;
+          const result = await pingHost(host);
+          if (result.alive) {
+            aliveHosts.push(host);
+            log('Ping ' + host + ' · 在线 · ' + result.time + 'ms', 'success');
+          } else {
+            log('Ping ' + host + ' · 离线 · ' + (result.error || '无响应'), 'warn');
+          }
+        });
+        if (stopRequested) {
+          log('Ping 阶段已停止', 'warn');
+          isScanning = false;
+          setScanningState(false);
+          return;
+        }
+        log('Ping 完成 · 在线 ' + aliveHosts.length + '/' + hosts.length);
+        if (aliveHosts.length === 0) {
+          log('所有主机均离线，扫描终止', 'warn');
+          isScanning = false;
+          setScanningState(false);
+          return;
+        }
+      }
+
+      const targetHosts = pingFirst ? aliveHosts : hosts;
+      const tasks = [];
+      for (let i = 0; i < targetHosts.length; i++) {
+        for (let j = 0; j < ports.length; j++) {
+          tasks.push({ host: targetHosts[i], port: ports[j] });
+        }
+      }
+      // 如果启用 Ping 过滤，重新计算任务总数
+      totalTasks = tasks.length;
+      completedTasks = 0;
+      updateProgress();
+      log('开始端口扫描 · 共 ' + tasks.length + ' 个任务');
+
+      await runScanPool(tasks, preset.concurrency, async function(task) {
+        if (stopRequested) return;
+        const result = await scanPort(task.host, task.port, preset.timeout);
+        addScanResult(result);
+      });
+
+      // 完成
+      isScanning = false;
+      setScanningState(false);
+      if (stopRequested) {
+        log('扫描已停止 · 已完成 ' + completedTasks + '/' + totalTasks, 'warn');
+      } else {
+        log('扫描完成 · 开放 ' + stats.open + ' · 关闭 ' + stats.closed + ' · 过滤 ' + stats.filtered, 'success');
+      }
+      // 保存到历史
+      saveHistory({
+        time: Date.now(),
+        type: '端口扫描',
+        target: targetStr,
+        ports: portStr,
+        speed: speedValue,
+        hosts: hosts.length,
+        open: stats.open,
+        closed: stats.closed,
+        filtered: stats.filtered
+      });
+    }
+
+    // ===== 主 Ping 流程 =====
+    async function startPingScan() {
+      if (isScanning || isPingScanning) {
+        log('已有扫描任务正在运行', 'warn');
+        return;
+      }
+
+      const targetStr = targetInput.value.trim();
+      if (!targetStr) {
+        log('请输入目标主机', 'warn');
+        targetInput.focus();
+        return;
+      }
+
+      const hosts = parseIPInput(targetStr);
+      if (hosts.length === 0) {
+        log('未解析到有效目标主机', 'error');
+        return;
+      }
+
+      log('开始 Ping 扫描 · 目标 ' + hosts.length + ' 个主机');
+
+      isPingScanning = true;
+      stopRequested = false;
+      activeChildren = [];
+      currentResults = [];
+      stats = { open: 0, closed: 0, filtered: 0, error: 0 };
+      totalTasks = hosts.length;
+      completedTasks = 0;
+      clearResultTable();
+      updateStats();
+      updateProgress();
+      setScanningState(true, 'Ping 扫描中');
+
+      let aliveCount = 0;
+      await runScanPool(hosts.slice(), Math.min(20, hosts.length), async function(host) {
+        if (stopRequested) return;
+        const result = await pingHost(host);
+        if (result.alive) aliveCount++;
+        addPingResult(result);
+      });
+
+      isPingScanning = false;
+      setScanningState(false);
+      if (stopRequested) {
+        log('Ping 扫描已停止 · 在线 ' + aliveCount + '/' + hosts.length, 'warn');
+      } else {
+        log('Ping 扫描完成 · 在线 ' + aliveCount + '/' + hosts.length, 'success');
+      }
+      saveHistory({
+        time: Date.now(),
+        type: 'Ping 扫描',
+        target: targetStr,
+        ports: '-',
+        speed: '-',
+        hosts: hosts.length,
+        open: aliveCount,
+        closed: hosts.length - aliveCount,
+        filtered: 0
+      });
+    }
+
+    // ===== 停止扫描 =====
+    function stopScan() {
+      if (!isScanning && !isPingScanning) {
+        log('当前没有正在运行的扫描任务', 'warn');
+        return;
+      }
+      stopRequested = true;
+      log('正在停止扫描... 已终止 ' + activeSockets.length + ' 个 socket / ' + activeChildren.length + ' 个子进程', 'warn');
+      // 主动销毁所有 socket
+      for (let i = 0; i < activeSockets.length; i++) {
+        try { activeSockets[i].destroy(); } catch (e) { /* ignore */ }
+      }
+      // 主动终止所有子进程
+      for (let j = 0; j < activeChildren.length; j++) {
+        try { activeChildren[j].kill(); } catch (e) { /* ignore */ }
+      }
+      activeSockets = [];
+      activeChildren = [];
+    }
+
+    // ===== 结果处理 =====
+    function addScanResult(result) {
+      currentResults.push(result);
+      if (result.status === 'open') stats.open++;
+      else if (result.status === 'closed') stats.closed++;
+      else if (result.status === 'filtered') stats.filtered++;
+      else stats.error++;
+      updateStats();
+      // 只在需要时追加到表格（按过滤条件 + 仅显示开放）
+      if (shouldDisplayResult(result)) {
+        appendResultRow(result, 'port');
+      }
+    }
+
+    function addPingResult(result) {
+      // Ping 结果转换为统一的行格式
+      const row = {
+        host: result.host,
+        port: '-',
+        status: result.alive ? 'open' : 'closed',
+        service: result.alive ? 'ICMP-Online' : 'ICMP-Offline',
+        time: result.time,
+        note: result.error || ''
+      };
+      currentResults.push({
+        host: row.host, port: row.port, status: row.status,
+        service: row.service, time: row.time, note: row.note
+      });
+      if (result.alive) stats.open++;
+      else stats.closed++;
+      updateStats();
+      if (shouldDisplayResult({ status: row.status })) {
+        appendResultRow(row, 'ping');
+      }
+    }
+
+    function shouldDisplayResult(result) {
+      if (onlyOpenCheckbox.checked && result.status !== 'open') return false;
+      if (currentFilterText) {
+        const text = currentFilterText.toLowerCase();
+        const haystack = (result.host + ' ' + result.port + ' ' + result.service + ' ' + result.status + ' ' + (result.note || '')).toLowerCase();
+        if (haystack.indexOf(text) < 0) return false;
+      }
+      return true;
+    }
+
+    function clearResultTable() {
+      resultTbody.innerHTML = '';
+      emptyState.style.display = 'block';
+    }
+
+    function appendResultRow(result, kind) {
+      emptyState.style.display = 'none';
+      const tr = document.createElement('tr');
+      tr.className = 'row-' + result.status;
+      const statusLabel = {
+        open: '开放',
+        closed: '关闭',
+        filtered: '过滤',
+        error: '错误'
+      }[result.status] || result.status;
+      const timeStr = (typeof result.time === 'number' && result.time >= 0)
+        ? result.time + ' ms'
+        : '-';
+      tr.innerHTML =
+        '<td>' + escapeHtml(result.host) + '</td>' +
+        '<td>' + escapeHtml(result.port) + '</td>' +
+        '<td><span class="port-status ' + result.status + '">' + statusLabel + '</span></td>' +
+        '<td>' + escapeHtml(result.service) + '</td>' +
+        '<td>' + escapeHtml(timeStr) + '</td>' +
+        '<td>' + escapeHtml(result.note || '') + '</td>';
+      // 按时间顺序插入到表格末尾
+      resultTbody.appendChild(tr);
+      // 自动滚动到最新行（避免滚动到表格头之外）
+      if (tableWrapper.scrollHeight - tableWrapper.scrollTop - tableWrapper.clientHeight < 60) {
+        tableWrapper.scrollTop = tableWrapper.scrollHeight;
+      }
+    }
+
+    function rerenderTable() {
+      resultTbody.innerHTML = '';
+      let shown = 0;
+      for (let i = 0; i < currentResults.length; i++) {
+        const r = currentResults[i];
+        if (shouldDisplayResult(r)) {
+          appendResultRow(r, r.port === '-' ? 'ping' : 'port');
+          shown++;
+        }
+      }
+      if (shown === 0) {
+        emptyState.style.display = 'block';
+      } else {
+        emptyState.style.display = 'none';
+      }
+    }
+
+    function updateStats() {
+      statOpen.textContent = stats.open;
+      statClosed.textContent = stats.closed;
+      statFiltered.textContent = stats.filtered;
+    }
+
+    function updateProgress() {
+      const percent = totalTasks > 0 ? Math.min(100, Math.round((completedTasks / totalTasks) * 100)) : 0;
+      progressFill.style.width = percent + '%';
+      progressPercent.textContent = percent + '%';
+      progressLabel.textContent = completedTasks + ' / ' + totalTasks;
+    }
+
+    function setScanningState(scanning, statusMsg) {
+      scanBtn.disabled = scanning;
+      pingBtn.disabled = scanning;
+      stopBtn.disabled = !scanning;
+      targetInput.disabled = scanning;
+      portInput.disabled = scanning;
+      const speedRadios = document.querySelectorAll('input[name="speed"]');
+      for (let i = 0; i < speedRadios.length; i++) speedRadios[i].disabled = scanning;
+      pingFirstCheckbox.disabled = scanning;
+      if (scanning) {
+        statusIndicator.className = 'scanning-indicator';
+        statusText.textContent = statusMsg || '扫描中';
+      } else {
+        statusIndicator.className = 'idle-indicator';
+        statusText.textContent = '就绪';
+      }
+    }
+
+    // ===== 导出 CSV =====
+    function exportCSV() {
+      if (currentResults.length === 0) {
+        log('没有可导出的结果', 'warn');
+        return;
+      }
+      const header = ['IP/主机', '端口', '状态', '服务', '响应时间(ms)', '备注'];
+      const statusMap = { open: '开放', closed: '关闭', filtered: '过滤', error: '错误' };
+      const lines = [header.map(escapeCsv).join(',')];
+      for (let i = 0; i < currentResults.length; i++) {
+        const r = currentResults[i];
+        lines.push([
+          r.host,
+          r.port,
+          statusMap[r.status] || r.status,
+          r.service,
+          r.time,
+          r.note || ''
+        ].map(escapeCsv).join(','));
+      }
+      const csv = '\uFEFF' + lines.join('\r\n'); // BOM + CRLF（Excel 兼容）
+
+      // 优先用 Electron dialog 选择保存路径
+      if (isElectron) {
+        try {
+          const { dialog } = require('electron').remote || {};
+          const fs = require('fs');
+          const path = require('path');
+          const defaultName = 'scan_' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.csv';
+          // remote 不可用时降级到默认下载目录
+          let savePath = path.join(require('os').homedir(), 'Downloads', defaultName);
+          if (dialog && dialog.showSaveDialog) {
+            // 异步保存对话框
+            dialog.showSaveDialog({
+              title: '导出扫描结果为 CSV',
+              defaultPath: defaultName,
+              filters: [{ name: 'CSV 文件', extensions: ['csv'] }, { name: '所有文件', extensions: ['*'] }]
+            }).then(function(result) {
+              if (result.canceled || !result.filePath) {
+                log('用户取消保存', 'info');
+                return;
+              }
+              fs.writeFileSync(result.filePath, csv, 'utf-8');
+              log('CSV 已导出: ' + result.filePath, 'success');
+            }).catch(function(e) {
+              log('CSV 导出失败: ' + e.message, 'error');
+            });
+            return;
+          }
+          fs.writeFileSync(savePath, csv, 'utf-8');
+          log('CSV 已导出: ' + savePath, 'success');
+          return;
+        } catch (e) {
+          log('Electron 保存失败，降级到浏览器下载: ' + e.message, 'warn');
+        }
+      }
+      // 降级：浏览器下载
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'scan_results.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      log('CSV 已下载（浏览器降级）', 'success');
+    }
+
+    // ===== 复制到剪贴板 =====
+    function copyResults() {
+      if (currentResults.length === 0) {
+        log('没有可复制的结果', 'warn');
+        return;
+      }
+      const statusMap = { open: '开放', closed: '关闭', filtered: '过滤', error: '错误' };
+      const lines = ['IP\t端口\t状态\t服务\t响应时间(ms)\t备注'];
+      for (let i = 0; i < currentResults.length; i++) {
+        const r = currentResults[i];
+        lines.push([r.host, r.port, statusMap[r.status] || r.status, r.service, r.time, r.note || ''].join('\t'));
+      }
+      const text = lines.join('\n');
+      const onSuccess = function() { log('已复制 ' + currentResults.length + ' 行结果到剪贴板', 'success'); };
+      const onFail = function(e) { log('复制失败: ' + e.message, 'error'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onSuccess).catch(onFail);
+      } else {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          onSuccess();
+        } catch (e) {
+          onFail(e);
+        }
+      }
+    }
+
+    // ===== 历史记录 =====
+    function loadHistory() {
+      try {
+        const data = localStorage.getItem(STORAGE_KEY);
+        if (!data) return [];
+        const arr = JSON.parse(data);
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        log('加载历史失败: ' + e.message, 'warn');
+        return [];
+      }
+    }
+
+    function saveHistory(entry) {
+      try {
+        const arr = loadHistory();
+        arr.unshift(entry);
+        while (arr.length > MAX_HISTORY) arr.pop();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+        renderHistory();
+        log('已保存到历史记录');
+      } catch (e) {
+        log('保存历史失败: ' + e.message, 'warn');
+      }
+    }
+
+    function renderHistory() {
+      const arr = loadHistory();
+      if (arr.length === 0) {
+        historyList.innerHTML = '<div class="history-empty">暂无历史记录</div>';
+        return;
+      }
+      const html = arr.map(function(item, idx) {
+        const time = new Date(item.time).toLocaleString('zh-CN', { hour12: false });
+        const stats = '开放 ' + (item.open || 0) + ' · 关闭 ' + (item.closed || 0);
+        return '<div class="history-item" data-idx="' + idx + '" title="点击恢复目标">' +
+          '<span class="h-time">' + escapeHtml(time) + '</span>' +
+          '<span class="h-target">[' + escapeHtml(item.type) + '] ' + escapeHtml(item.target) +
+            (item.ports && item.ports !== '-' ? ' · ' + escapeHtml(item.ports) : '') + '</span>' +
+          '<span class="h-stats">' + escapeHtml(stats) + '</span>' +
+          '<button class="h-delete" data-del="' + idx + '" title="删除此记录">×</button>' +
+        '</div>';
+      }).join('');
+      historyList.innerHTML = html;
+    }
+
+    function restoreFromHistory(idx) {
+      const arr = loadHistory();
+      if (idx < 0 || idx >= arr.length) return;
+      const item = arr[idx];
+      // 解析 target：只取第一个目标填入输入框
+      const firstTarget = item.target.split(/[,\s]+/)[0];
+      targetInput.value = firstTarget;
+      if (item.ports && item.ports !== '-') {
+        portInput.value = item.ports;
+      }
+      log('已恢复历史配置: ' + item.target + (item.ports && item.ports !== '-' ? ' · ' + item.ports : ''));
+      targetInput.focus();
+    }
+
+    function deleteHistory(idx) {
+      const arr = loadHistory();
+      if (idx < 0 || idx >= arr.length) return;
+      arr.splice(idx, 1);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+      renderHistory();
+      log('已删除历史记录 #' + (idx + 1));
+    }
+
+    async function clearHistory() {
+      const ok = await crowlConfirm({
+        title: '清空扫描历史',
+        message: '确定要清空所有扫描历史吗？此操作不可恢复。',
+        tone: 'warning',
+        confirmText: '清空',
+        cancelText: '取消'
+      });
+      if (!ok) return;
+      localStorage.removeItem(STORAGE_KEY);
+      renderHistory();
+      log('已清空所有历史记录');
+      crowlToast('已清空扫描历史', 'success');
+    }
+
+    // ===== 清空结果 =====
+    async function clearAll() {
+      if (currentResults.length > 0) {
+        const ok = await crowlConfirm({
+          title: '清空扫描结果',
+          message: '确定清空当前扫描结果吗？此操作不可恢复。',
+          tone: 'warning',
+          confirmText: '清空',
+          cancelText: '取消'
+        });
+        if (!ok) return;
+      }
+      currentResults = [];
+      stats = { open: 0, closed: 0, filtered: 0, error: 0 };
+      clearResultTable();
+      updateStats();
+      totalTasks = 0;
+      completedTasks = 0;
+      updateProgress();
+      log('已清空结果');
+      crowlToast('已清空结果', 'success');
+    }
+
+    // ===== 最近目标（localStorage 自动补全）=====
+    function loadRecentTargets() {
+      try {
+        const data = localStorage.getItem(RECENT_TARGETS_KEY);
+        if (!data) return [];
+        const arr = JSON.parse(data);
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveRecentTarget(target, ports) {
+      if (!target) return;
+      try {
+        const arr = loadRecentTargets();
+        // 同目标同端口范围视为重复，移除旧的
+        const filtered = arr.filter(function(item) {
+          return !(item.target === target && item.ports === ports);
+        });
+        filtered.unshift({ target: target, ports: ports || '', time: Date.now() });
+        while (filtered.length > MAX_RECENT_TARGETS) filtered.pop();
+        localStorage.setItem(RECENT_TARGETS_KEY, JSON.stringify(filtered));
+        renderRecentTargets();
+        log('已保存到最近目标（' + filtered.length + '/' + MAX_RECENT_TARGETS + '）');
+      } catch (e) {
+        log('保存最近目标失败: ' + e.message, 'warn');
+      }
+    }
+
+    function renderRecentTargets() {
+      const arr = loadRecentTargets();
+      const datalist = document.getElementById('recent-targets-list');
+      if (!datalist) return;
+      const seen = {};
+      let html = '';
+      for (let i = 0; i < arr.length; i++) {
+        const t = arr[i].target;
+        if (seen[t]) continue;
+        seen[t] = true;
+        const label = arr[i].ports ? t + ' · ' + arr[i].ports : t;
+        html += '<option value="' + escapeHtml(t) + '">' + escapeHtml(label) + '</option>';
+      }
+      datalist.innerHTML = html;
+    }
+
+    // ===== 状态栏 =====
+    let scanStartTime = 0;
+    let scanEndTime = 0;
+    let wasScanning = false;
+    let statusbarTimer = null;
+
+    function updateStatusbar() {
+      const sbStatus = document.getElementById('sbStatus');
+      const sbDot = document.getElementById('sbDot');
+      const sbTarget = document.getElementById('sbTarget');
+      const sbProgress = document.getElementById('sbProgress');
+      const sbOpen = document.getElementById('sbOpen');
+      const sbDuration = document.getElementById('sbDuration');
+      if (!sbStatus) return;
+
+      const scanning = isScanning || isPingScanning;
+      if (scanning) {
+        sbStatus.textContent = stopRequested ? '停止中...' : '扫描中';
+        sbDot.className = 'status-dot status-online';
+      } else if (currentResults.length > 0) {
+        sbStatus.textContent = stopRequested ? '已停止' : '已完成';
+        sbDot.className = 'status-dot status-online';
+      } else {
+        sbStatus.textContent = '就绪';
+        sbDot.className = 'status-dot';
+      }
+
+      sbTarget.textContent = targetInput.value.trim() || '-';
+      sbProgress.textContent = completedTasks + ' / ' + totalTasks;
+      sbOpen.textContent = stats.open;
+
+      if (scanStartTime > 0) {
+        const end = scanEndTime || Date.now();
+        const elapsed = Math.max(0, Math.floor((end - scanStartTime) / 1000));
+        const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+        const ss = String(elapsed % 60).padStart(2, '0');
+        sbDuration.textContent = mm + ':' + ss;
+      } else {
+        sbDuration.textContent = '00:00';
+      }
+    }
+
+    function startStatusbarPolling() {
+      if (statusbarTimer) clearInterval(statusbarTimer);
+      statusbarTimer = setInterval(function() {
+        const scanning = isScanning || isPingScanning;
+        // 检测扫描开始
+        if (scanning && !wasScanning) {
+          scanStartTime = Date.now();
+          scanEndTime = 0;
+          // 保存到最近目标（验证已通过，因为 isScanning 已为 true）
+          const t = targetInput.value.trim();
+          const p = portInput.value.trim();
+          if (t) saveRecentTarget(t, p);
+        }
+        // 检测扫描结束
+        if (!scanning && wasScanning) {
+          scanEndTime = Date.now();
+        }
+        wasScanning = scanning;
+        updateStatusbar();
+      }, 250);
+      updateStatusbar();
+    }
+
+    // ===== 加载遮罩（包装扫描流程）=====
+    async function startScanWithMask() {
+      // 预校验，避免无意义的遮罩闪烁
+      const targetStr = targetInput.value.trim();
+      const portStr = portInput.value.trim();
+      if (!targetStr || !portStr) {
+        return startScan();
+      }
+      if (typeof crowlLoading !== 'function') {
+        return startScan();
+      }
+      const closeLoading = crowlLoading('扫描准备中...', '');
+      const progressInterval = setInterval(function() {
+        if (isScanning || isPingScanning) {
+          const percent = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+          closeLoading.setText(
+            '扫描中  ' + completedTasks + ' / ' + totalTasks + '  (' + percent + '%)',
+            '开放 ' + stats.open + ' · 关闭 ' + stats.closed + ' · 过滤 ' + stats.filtered
+          );
+        }
+      }, 200);
+      try {
+        await startScan();
+      } finally {
+        clearInterval(progressInterval);
+        closeLoading();
+      }
+    }
+
+    async function startPingScanWithMask() {
+      const targetStr = targetInput.value.trim();
+      if (!targetStr) {
+        return startPingScan();
+      }
+      if (typeof crowlLoading !== 'function') {
+        return startPingScan();
+      }
+      const closeLoading = crowlLoading('Ping 扫描准备中...', '');
+      const progressInterval = setInterval(function() {
+        if (isPingScanning) {
+          const percent = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+          closeLoading.setText(
+            'Ping 扫描  ' + completedTasks + ' / ' + totalTasks + '  (' + percent + '%)',
+            '在线 ' + stats.open + ' · 离线 ' + stats.closed
+          );
+        }
+      }, 200);
+      try {
+        await startPingScan();
+      } finally {
+        clearInterval(progressInterval);
+        closeLoading();
+      }
+    }
+
+    // ===== 拖放导入 =====
+    function setupDragDrop() {
+      let dragCounter = 0;
+
+      document.addEventListener('dragenter', function(e) {
+        e.preventDefault();
+        if (!e.dataTransfer || !e.dataTransfer.types ||
+            Array.from(e.dataTransfer.types).indexOf('Files') < 0) return;
+        dragCounter++;
+        document.body.classList.add('si-drag-over');
+      });
+
+      document.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      });
+
+      document.addEventListener('dragleave', function(e) {
+        e.preventDefault();
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) {
+          document.body.classList.remove('si-drag-over');
+        }
+      });
+
+      document.addEventListener('drop', function(e) {
+        e.preventDefault();
+        dragCounter = 0;
+        document.body.classList.remove('si-drag-over');
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (!files || files.length === 0) return;
+        const file = files[0];
+        // 仅处理文本类文件
+        const isText = file.type.indexOf('text/') === 0 ||
+                       /\.(txt|csv|log|conf|ini|list|json|yaml|yml)$/i.test(file.name);
+        if (!isText) {
+          crowlToast('请拖放文本文件（.txt/.csv/.log 等）', 'warning');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          const text = String(ev.target.result || '');
+          handleDroppedText(text, file.name);
+        };
+        reader.onerror = function() {
+          crowlToast('文件读取失败', 'error');
+          log('拖放文件读取失败: ' + file.name, 'error');
+        };
+        try {
+          reader.readAsText(file, 'utf-8');
+        } catch (err) {
+          crowlToast('读取文件异常: ' + err.message, 'error');
+        }
+      });
+    }
+
+    function handleDroppedText(text, fileName) {
+      const lines = text.split(/\r?\n/).map(function(l) { return l.trim(); });
+      const tokens = [];
+      const seen = {};
+      // IP / IP 范围 / CIDR / 主机名 正则
+      const ipRegex = /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/;
+      const ipRangeRegex = /^(\d{1,3}\.){3}\d{1,3}-(\d{1,3}\.){0,3}\d{1,3}$/;
+      const hostRegex = /^[a-zA-Z0-9][a-zA-Z0-9\-_.]*$/;
+      for (let i = 0; i < lines.length; i++) {
+        let line = lines[i];
+        if (!line) continue;
+        // 去除行内注释
+        line = line.split(/[#;]/)[0].trim();
+        if (!line) continue;
+        // 按空白/逗号拆分（支持一行多个）
+        const parts = line.split(/[\s,]+/);
+        for (let j = 0; j < parts.length; j++) {
+          const p = parts[j].trim();
+          if (!p) continue;
+          if (ipRegex.test(p) || ipRangeRegex.test(p) || hostRegex.test(p)) {
+            if (!seen[p]) {
+              seen[p] = true;
+              tokens.push(p);
+            }
+          }
+        }
+      }
+      if (tokens.length === 0) {
+        crowlToast('未在文件中识别到 IP 或域名', 'warning');
+        log('拖放文件 ' + fileName + ' 中未识别到目标', 'warn');
+        return;
+      }
+      targetInput.value = tokens.join(', ');
+      targetInput.focus();
+      crowlToast('已从 ' + fileName + ' 导入 ' + tokens.length + ' 个目标', 'success');
+      log('拖放导入 ' + tokens.length + ' 个目标：' + tokens.slice(0, 3).join(', ') +
+          (tokens.length > 3 ? ' 等 ' + tokens.length + ' 个' : ''));
+    }
+
+    // ===== 帮助注册（带 typeof 重试）=====
+    function setupHelp() {
+      if (typeof crowlRegisterHelp !== 'function') {
+        // crowl-ui.js 尚未加载完成，稍后重试
+        setTimeout(setupHelp, 100);
+        return;
+      }
+      crowlRegisterHelp({
+        title: '帮助 · 网络端口扫描工具',
+        about: {
+          name: '端口扫描工具',
+          version: '1.0',
+          description: '支持单 IP / IP 范围 / CIDR / 多目标的端口扫描与 Ping 检测，识别开放/关闭/过滤状态，可导出 CSV。支持拖放文本文件导入目标。',
+          author: 'Crowl Studio'
+        },
+        sections: [
+          {
+            title: '快捷键',
+            shortcuts: [
+              { action: '打开帮助', keys: 'F1' },
+              { action: '开始扫描', keys: 'Ctrl + S' },
+              { action: '导出结果 CSV', keys: 'Ctrl + E' },
+              { action: '停止当前扫描', keys: 'Esc' },
+              { action: '在输入框中触发扫描', keys: 'Ctrl + Enter' }
+            ]
+          },
+          {
+            title: '使用说明',
+            body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                  '<li><b>目标</b>：支持单 IP（XXX.XX.XX.XX）、范围（XXX.XX.XX.XX-254）、CIDR（XXX.XX.XX.XX/24）、主机名，多个用逗号分隔。</li>' +
+                  '<li><b>端口</b>：支持范围 1-1024 或列表 80,443,22,3389 或混合。</li>' +
+                  '<li><b>速度</b>：慢速（并发 10 · 超时 1500ms）/ 正常（50 · 1000ms）/ 快速（200 · 500ms）。</li>' +
+                  '<li><b>选项</b>：先 Ping 过滤离线主机；仅显示开放端口。</li>' +
+                  '<li><b>拖放</b>：可将 .txt/.csv/.log 等文本文件拖入窗口自动填入目标（按行解析 IP/域名）。</li>' +
+                  '<li><b>历史</b>：扫描完成后自动保存到 localStorage，点击历史项可恢复目标配置。</li>' +
+                  '<li><b>导出</b>：CSV 含 BOM 与 CRLF，Excel 直接打开兼容。</li>' +
+                  '</ol>'
+          },
+          {
+            title: '状态说明',
+            body: '<ul style="padding-left:18px;line-height:1.7;">' +
+                  '<li><b style="color:var(--success)">开放</b>：TCP 连接成功建立。</li>' +
+                  '<li><b style="color:var(--text-tertiary)">关闭</b>：收到 RST/连接拒绝（ECONNREFUSED）。</li>' +
+                  '<li><b style="color:var(--warning)">过滤</b>：超时或网络不可达，无法确定状态。</li>' +
+                  '</ul>'
+          }
+        ]
+      });
+    }
+
+    // ===== 事件绑定 =====
+    scanBtn.addEventListener('click', function() {
+      startScanWithMask().catch(function(e) { log('扫描异常: ' + (e && e.message ? e.message : e), 'error'); });
+    });
+    stopBtn.addEventListener('click', stopScan);
+    pingBtn.addEventListener('click', function() {
+      startPingScanWithMask().catch(function(e) { log('Ping 异常: ' + (e && e.message ? e.message : e), 'error'); });
+    });
+    exportBtn.addEventListener('click', exportCSV);
+    copyBtn.addEventListener('click', copyResults);
+    clearBtn.addEventListener('click', function() {
+      clearAll();
+    });
+    logClearBtn.addEventListener('click', function() {
+      logContent.innerHTML = '';
+      log('日志已清空');
+    });
+    historyClearBtn.addEventListener('click', function() {
+      clearHistory();
+    });
+
+    resultFilter.addEventListener('input', function(e) {
+      currentFilterText = e.target.value.trim();
+      rerenderTable();
+    });
+
+    historyList.addEventListener('click', function(e) {
+      const delBtn = e.target.closest('.h-delete');
+      if (delBtn) {
+        e.stopPropagation();
+        const idx = parseInt(delBtn.getAttribute('data-del'), 10);
+        deleteHistory(idx);
+        return;
+      }
+      const item = e.target.closest('.history-item');
+      if (item) {
+        const idx = parseInt(item.getAttribute('data-idx'), 10);
+        restoreFromHistory(idx);
+      }
+    });
+
+    // 快捷键
+    document.addEventListener('keydown', function(e) {
+      // Ctrl/Cmd + S：开始扫描（全局，含输入框，避免触发浏览器保存）
+      if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        if (isScanning || isPingScanning) {
+          crowlToast('已有扫描任务正在进行', 'info');
+        } else {
+          startScanWithMask().catch(function(err) { log('扫描异常: ' + (err && err.message ? err.message : err), 'error'); });
+        }
+        return;
+      }
+      // Ctrl/Cmd + E：导出结果 CSV（全局）
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'e' || e.key === 'E')) {
+        e.preventDefault();
+        exportCSV();
+        return;
+      }
+      // Esc：停止当前扫描（全局）
+      if (e.key === 'Escape') {
+        if (isScanning || isPingScanning) {
+          e.preventDefault();
+          stopScan();
+        }
+        return;
+      }
+      // 以下仅在非输入框中触发
+      const tag = e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        // Ctrl/Cmd + Enter 在输入框中触发扫描
+        if ((e.ctrlKey || e.metaKey) && e.code === 'Enter') {
+          e.preventDefault();
+          startScanWithMask().catch(function(err) { log('扫描异常: ' + (err && err.message ? err.message : err), 'error'); });
+        }
+        return;
+      }
+      switch (e.code) {
+        case 'F5':
+          e.preventDefault();
+          startScanWithMask().catch(function(err) { log('扫描异常: ' + (err && err.message ? err.message : err), 'error'); });
+          break;
+      }
+    });
+
+    // ===== 初始化 =====
+    function init() {
+      // 探测 Electron 环境
+      try {
+        if (typeof require === 'function') {
+          net = require('net');
+          childProcess = require('child_process');
+          isElectron = true;
+          log('Electron 环境检测成功 · net + child_process 已就绪');
+        } else {
+          isElectron = false;
+          log('非 Electron 环境，仅可查看 UI · 扫描功能不可用', 'warn');
+        }
+      } catch (e) {
+        isElectron = false;
+        log('Node 模块加载失败: ' + e.message + ' · 扫描功能不可用', 'error');
+      }
+
+      // 平台信息
+      if (isElectron && typeof process !== 'undefined') {
+        const isWin = process.platform === 'win32';
+        log('操作系统: ' + process.platform + ' · Ping 命令: ' + (isWin ? 'ping -n 1' : 'ping -c 1'));
+      }
+
+      // 渲染历史
+      renderHistory();
+
+      // 渲染最近目标自动补全
+      renderRecentTargets();
+
+      // 初始化 UI 状态
+      setScanningState(false);
+      updateStats();
+      updateProgress();
+      updateStatusbar();
+
+      // 注册帮助（含 F1 快捷键 + 关于面板）
+      setupHelp();
+
+      // 拖放导入支持
+      setupDragDrop();
+
+      // 启动状态栏轮询（监控扫描开始/结束，更新进度与耗时）
+      startStatusbarPolling();
+
+      log('网络扫描工具初始化完成 · v1.0');
+      if (typeof crowlToast === 'function') {
+        crowlToast('网络扫描工具已就绪', 'success', { duration: 2000 });
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

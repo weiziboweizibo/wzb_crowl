@@ -1,0 +1,2276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>视频帧提取工具 - Crowl</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <!-- 共享点击音效与标题栏脚本 -->
+  <script src="../frontend/click-sound.js"></script>
+  <script src="../frontend/titlebar.js"></script>
+  <style>
+    /* ---------- 本窗口特有样式（基于共享设计令牌） ---------- */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      padding-top: 36px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-family: var(--font-family);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .vi-app {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      padding: 12px 16px 12px;
+      gap: 12px;
+    }
+
+    /* ---------- 工具栏 ---------- */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 12px 16px;
+      flex-shrink: 0;
+    }
+    .toolbar .video-path-input {
+      flex: 1;
+      min-width: 280px;
+      padding: 8px 12px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-main);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+      font-family: var(--font-mono);
+    }
+    .toolbar .video-path-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+    .toolbar .btn { white-space: nowrap; }
+
+    /* ---------- 主体网格 ---------- */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+    @media (max-width: 1100px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ---------- 左侧：视频预览 ---------- */
+    .preview-card {
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      min-height: 0;
+    }
+    .preview-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--primary-dark);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .preview-title::before {
+      content: '';
+      width: 4px; height: 14px;
+      background: linear-gradient(180deg, var(--primary-light), var(--accent));
+      border-radius: 2px;
+    }
+    .video-wrap {
+      flex: 1;
+      min-height: 260px;
+      background: #000;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-shadow: var(--shadow-sm);
+    }
+    #videoPlayer {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .video-placeholder {
+      color: var(--text-tertiary);
+      font-size: 13px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    /* 播放控制条 */
+    .player-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 4px 4px;
+      flex-shrink: 0;
+    }
+    .player-controls .btn-icon {
+      padding: 6px 10px;
+      min-width: 36px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .seek-bar {
+      flex: 1;
+      height: 6px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--bg-tertiary);
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+    }
+    .seek-bar::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 6px var(--primary-glow);
+      cursor: pointer;
+      border: 2px solid #fff;
+    }
+    .seek-bar::-moz-range-thumb {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+      border: 2px solid #fff;
+    }
+    .time-display {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-width: 110px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 视频信息卡片 */
+    .info-card {
+      padding: 12px 14px;
+      flex-shrink: 0;
+      margin-top: 12px;
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px 12px;
+    }
+    .info-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .info-label {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .info-value {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+
+    /* ---------- 右侧：提取配置 + 帧列表 ---------- */
+    .right-column {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+    }
+    .config-card {
+      padding: 14px;
+      flex-shrink: 0;
+    }
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--primary-dark);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-title::before {
+      content: '';
+      width: 4px; height: 14px;
+      background: linear-gradient(180deg, var(--primary-light), var(--accent));
+      border-radius: 2px;
+    }
+
+    .form-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .form-row label {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    .form-row input[type="text"],
+    .form-row input[type="number"],
+    .form-row select,
+    .form-row textarea {
+      padding: 7px 10px;
+      font-size: 12.5px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-main);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+      font-family: var(--font-mono);
+      width: 100%;
+    }
+    .form-row textarea {
+      min-height: 56px;
+      resize: vertical;
+      font-family: var(--font-mono);
+      line-height: 1.5;
+    }
+    .form-row input:focus,
+    .form-row select:focus,
+    .form-row textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+    .form-row .hint {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      line-height: 1.4;
+    }
+
+    /* 提取模式单选 */
+    .mode-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .mode-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      background: var(--bg-main);
+    }
+    .mode-item:hover {
+      border-color: var(--primary-light);
+      background: var(--primary-bg);
+    }
+    .mode-item.active {
+      border-color: var(--primary);
+      background: var(--primary-bg);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+    }
+    .mode-item input[type="radio"] {
+      margin-top: 2px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    .mode-item-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+    }
+    .mode-item-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .mode-item-desc {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      line-height: 1.3;
+    }
+
+    /* 输出目录选择 */
+    .output-dir-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .output-dir-row input {
+      flex: 1;
+    }
+    .output-dir-row .btn {
+      white-space: nowrap;
+      padding: 7px 12px;
+      font-size: 12.5px;
+    }
+
+    /* 格式 + 模板并排 */
+    .form-inline {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* 提取按钮区 */
+    .extract-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .extract-actions .btn {
+      flex: 1;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* 进度条 */
+    .progress-card {
+      padding: 12px 14px;
+      flex-shrink: 0;
+    }
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: var(--bg-tertiary);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary-light) 0%, var(--primary) 50%, var(--accent) 100%);
+      border-radius: 6px;
+      transition: width 0.2s ease;
+      box-shadow: 0 0 10px var(--primary-glow);
+      position: relative;
+      overflow: hidden;
+    }
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.4) 50%, transparent 100%);
+      animation: progress-shine 1.5s linear infinite;
+    }
+    .progress-fill.idle::after { display: none; }
+    @keyframes progress-shine {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    .progress-text {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .progress-text .count {
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    /* 帧列表 */
+    .frames-card {
+      padding: 14px;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .frames-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .frames-header .section-title { margin-bottom: 0; }
+    .frames-count {
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+    .frames-grid {
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 8px;
+      align-content: start;
+      padding: 2px;
+    }
+    .frame-thumb {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--bg-tertiary);
+      cursor: pointer;
+      transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+    }
+    .frame-thumb:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-sm);
+      border-color: var(--primary-light);
+    }
+    .frame-thumb img {
+      width: 100%;
+      height: 72px;
+      object-fit: cover;
+      display: block;
+      background: #000;
+    }
+    .frame-thumb .frame-label {
+      padding: 4px 6px;
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: var(--bg-main);
+    }
+    .frames-empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12.5px;
+      padding: 30px 0;
+    }
+
+    /* ---------- 日志面板 ---------- */
+    .log-card {
+      padding: 12px 14px;
+      flex-shrink: 0;
+      max-height: 160px;
+      display: flex;
+      flex-direction: column;
+    }
+    .log-panel {
+      flex: 1;
+      overflow-y: auto;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.6;
+    }
+    .log-line {
+      display: flex;
+      gap: 8px;
+      padding: 1px 0;
+    }
+    .log-time {
+      color: var(--text-tertiary);
+      flex-shrink: 0;
+    }
+    .log-level {
+      flex-shrink: 0;
+      font-weight: 600;
+      width: 56px;
+    }
+    .log-level.info { color: var(--primary); }
+    .log-level.success { color: var(--success); }
+    .log-level.warning { color: var(--warning); }
+    .log-level.error { color: var(--error); }
+    .log-msg {
+      color: var(--text-primary);
+      word-break: break-all;
+    }
+
+    /* ---------- 拖放高亮 ---------- */
+    .vi-drag-overlay {
+      position: fixed;
+      top: 36px;
+      left: 0;
+      right: 0;
+      bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(59, 130, 246, 0.10);
+      border: 2px dashed var(--primary);
+      border-radius: var(--radius-md);
+      margin: 8px 14px;
+      color: var(--primary-dark);
+      font-size: 16px;
+      font-weight: 600;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    body.vi-drag-over .vi-drag-overlay { opacity: 1; }
+
+    /* ---------- 最近视频下拉 ---------- */
+    .toolbar { position: relative; }
+    .recent-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      margin-top: 4px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      min-width: 280px;
+      max-width: 480px;
+      max-height: 240px;
+      overflow-y: auto;
+      z-index: 1000;
+      display: none;
+    }
+    .recent-dropdown.open { display: block; }
+    .recent-item {
+      padding: 8px 12px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      cursor: pointer;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background var(--transition-fast);
+    }
+    .recent-item:last-child { border-bottom: none; }
+    .recent-item:hover { background: var(--primary-bg); }
+    .recent-item .ri-path {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .recent-item .ri-del {
+      border: none;
+      background: transparent;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 14px;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .recent-item .ri-del:hover { background: var(--error-light); color: var(--error); }
+    .recent-empty {
+      padding: 12px;
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12px;
+    }
+    .recent-item .ri-time {
+      color: var(--text-tertiary);
+      font-size: 10.5px;
+      flex-shrink: 0;
+    }
+
+    /* ---------- 状态栏（页面级微调，主体样式来自 crowl-ui.css） ---------- */
+    .crowl-statusbar .sb-label { color: var(--text-tertiary); margin-right: 2px; }
+    .crowl-statusbar .sb-divider {
+      width: 1px; height: 12px;
+      background: var(--border-light);
+    }
+    .crowl-statusbar .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .crowl-statusbar .status-dot.idle { background: #94A3B8; }
+    .crowl-statusbar .status-dot.extracting,
+    .crowl-statusbar .status-dot.probing {
+      background: var(--primary);
+      box-shadow: 0 0 6px var(--primary-glow);
+      animation: sb-pulse 1.2s ease-in-out infinite;
+    }
+    .crowl-statusbar .status-dot.done { background: var(--success); }
+    .crowl-statusbar .status-dot.error { background: var(--error); }
+    .crowl-statusbar .status-dot.stopped { background: var(--warning); }
+    @keyframes sb-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .hidden { display: none !important; }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <div class="vi-app">
+    <!-- 工具栏 -->
+    <div class="card toolbar">
+      <input type="text" class="video-path-input" id="videoPathInput" placeholder="选择视频文件..." readonly>
+      <button class="btn btn-secondary" id="openVideoBtn">打开视频</button>
+      <button class="btn btn-primary" id="extractBtn" disabled>开始提取</button>
+      <button class="btn btn-danger" id="stopBtn" disabled>停止</button>
+      <button class="btn btn-secondary" id="recentBtn" title="最近打开的视频">最近 ▾</button>
+      <div class="recent-dropdown" id="recentDropdown"></div>
+      <input type="file" id="videoFileInput" accept="video/mp4,video/x-msvideo,video/x-matroska,video/quicktime,video/webm,video/x-flv,.mp4,.avi,.mkv,.mov,.webm,.flv" class="hidden">
+    </div>
+
+    <!-- 主体网格：左侧预览 + 右侧配置 -->
+    <div class="main-grid">
+      <!-- 左侧 -->
+      <div class="left-column" style="display:flex;flex-direction:column;gap:12px;min-height:0;">
+        <div class="card preview-card">
+          <div class="preview-title">视频预览</div>
+          <div class="video-wrap">
+            <video id="videoPlayer" controls="false"></video>
+            <div class="video-placeholder" id="videoPlaceholder">请打开视频文件以预览</div>
+          </div>
+          <div class="player-controls">
+            <button class="btn btn-secondary btn-icon" id="playPauseBtn" disabled title="播放/暂停">▶</button>
+            <input type="range" class="seek-bar" id="seekBar" min="0" max="1000" value="0" step="1" disabled>
+            <div class="time-display" id="timeDisplay">00:00:00 / 00:00:00</div>
+          </div>
+        </div>
+
+        <div class="card info-card">
+          <div class="section-title">视频信息</div>
+          <div class="info-grid" id="infoGrid">
+            <div class="info-item"><div class="info-label">分辨率</div><div class="info-value" id="infoResolution">-</div></div>
+            <div class="info-item"><div class="info-label">帧率</div><div class="info-value" id="infoFps">-</div></div>
+            <div class="info-item"><div class="info-label">时长</div><div class="info-value" id="infoDuration">-</div></div>
+            <div class="info-item"><div class="info-label">总帧数</div><div class="info-value" id="infoTotalFrames">-</div></div>
+            <div class="info-item"><div class="info-label">编码</div><div class="info-value" id="infoCodec">-</div></div>
+            <div class="info-item"><div class="info-label">比特率</div><div class="info-value" id="infoBitrate">-</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧 -->
+      <div class="right-column">
+        <div class="card config-card">
+          <div class="section-title">提取配置</div>
+
+          <!-- 提取模式 -->
+          <div class="mode-list" id="modeList">
+            <label class="mode-item active" data-mode="time">
+              <input type="radio" name="extractMode" value="time" checked>
+              <div class="mode-item-text">
+                <div class="mode-item-title">按时间点</div>
+                <div class="mode-item-desc">指定时间戳列表提取</div>
+              </div>
+            </label>
+            <label class="mode-item" data-mode="interval">
+              <input type="radio" name="extractMode" value="interval">
+              <div class="mode-item-text">
+                <div class="mode-item-title">按间隔</div>
+                <div class="mode-item-desc">每隔 N 秒提取一帧</div>
+              </div>
+            </label>
+            <label class="mode-item" data-mode="frame">
+              <input type="radio" name="extractMode" value="frame">
+              <div class="mode-item-text">
+                <div class="mode-item-title">按帧号</div>
+                <div class="mode-item-desc">指定帧号列表提取</div>
+              </div>
+            </label>
+            <label class="mode-item" data-mode="all">
+              <input type="radio" name="extractMode" value="all">
+              <div class="mode-item-text">
+                <div class="mode-item-title">提取全部</div>
+                <div class="mode-item-desc">注意：可能产生大量图片</div>
+              </div>
+            </label>
+          </div>
+
+          <!-- 按时间点 -->
+          <div class="form-row" id="rowTime">
+            <label>时间戳列表（秒，逗号分隔）</label>
+            <textarea id="timeList" placeholder="例如：1.5, 3.0, 5.25, 10">0, 1, 2, 5</textarea>
+            <div class="hint">支持小数，单位为秒。例如 1.5 表示第 1.5 秒。</div>
+          </div>
+
+          <!-- 按间隔 -->
+          <div class="form-row hidden" id="rowInterval">
+            <label>提取间隔（秒）</label>
+            <input type="number" id="intervalSec" value="1" min="0.1" step="0.1">
+            <div class="hint">每隔 N 秒提取一帧。例如 0.5 表示每秒提取 2 帧。</div>
+          </div>
+
+          <!-- 按帧号 -->
+          <div class="form-row hidden" id="rowFrame">
+            <label>帧号列表（逗号分隔）</label>
+            <textarea id="frameList" placeholder="例如：0, 30, 60, 90, 120">0, 30, 60, 90, 120</textarea>
+            <div class="hint">从 0 开始的帧序号。例如 30 表示第 30 帧。</div>
+          </div>
+
+          <!-- 提取全部提示 -->
+          <div class="form-row hidden" id="rowAll">
+            <div class="hint" style="color: var(--warning); font-weight: 600;">
+              ⚠ 警告：提取全部帧可能产生大量图片文件，请确保输出目录有足够空间。建议先用按间隔模式预览。
+            </div>
+          </div>
+
+          <!-- 输出格式 + 文件名模板 -->
+          <div class="form-inline">
+            <div class="form-row">
+              <label>输出格式</label>
+              <select id="outputFormat">
+                <option value="png">PNG（无损）</option>
+                <option value="jpg">JPG（有损）</option>
+                <option value="bmp">BMP（无损）</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>文件名模板</label>
+              <input type="text" id="nameTemplate" value="frame_%05d" placeholder="frame_%05d">
+              <div class="hint">%05d 自动替换为序号</div>
+            </div>
+          </div>
+
+          <!-- 输出目录 -->
+          <div class="form-row">
+            <label>输出目录</label>
+            <div class="output-dir-row">
+              <input type="text" id="outputDirInput" placeholder="选择输出目录..." readonly>
+              <button class="btn btn-secondary" id="browseOutputBtn">浏览...</button>
+            </div>
+          </div>
+
+          <!-- 提取按钮 -->
+          <div class="extract-actions">
+            <button class="btn btn-primary" id="extractActionBtn" disabled>开始提取</button>
+            <button class="btn btn-danger" id="stopActionBtn" disabled>停止</button>
+          </div>
+        </div>
+
+        <!-- 进度条 -->
+        <div class="card progress-card">
+          <div class="progress-track">
+            <div class="progress-fill idle" id="progressFill"></div>
+          </div>
+          <div class="progress-text">
+            <span id="progressLabel">就绪</span>
+            <span class="count" id="progressCount"></span>
+          </div>
+        </div>
+
+        <!-- 帧列表 -->
+        <div class="card frames-card">
+          <div class="frames-header">
+            <div class="section-title">已提取帧</div>
+            <span class="frames-count" id="framesCount">0 帧</span>
+          </div>
+          <div class="frames-grid" id="framesGrid">
+            <div class="frames-empty">暂无已提取的帧</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 日志面板 -->
+    <div class="card log-card">
+      <div class="section-title">运行日志</div>
+      <div class="log-panel" id="logPanel"></div>
+    </div>
+  </div>
+
+  <!-- ============ 状态栏 ============ -->
+  <div class="crowl-statusbar" id="statusbar">
+    <div class="crowl-statusbar-item">
+      <span class="status-dot idle" id="sbDot"></span>
+      <span id="sbStatus">就绪</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">时长：</span><span id="sbDuration">-</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">总帧数：</span><span id="sbTotalFrames">-</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">已提取：</span><span id="sbExtracted">0</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">当前时间：</span><span id="sbCurrentTime">00:00:00</span>
+    </div>
+    <div class="crowl-statusbar-spacer"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">快捷键：</span>
+      <span style="color:var(--text-tertiary)">F1 帮助 · Ctrl+S 保存帧 · Ctrl+E 导出 · Esc 取消</span>
+    </div>
+  </div>
+
+  <!-- ============ 拖放遮罩 ============ -->
+  <div class="vi-drag-overlay">
+    <span>松开以打开此视频文件</span>
+  </div>
+
+  <script>
+    'use strict';
+
+    /* ============================================================
+     * 视频帧提取工具 - 主逻辑
+     * 功能：打开视频 / 预览 / 按时间点·间隔·帧号·全部提取帧
+     * 依赖：Electron nodeIntegration (fs / path / child_process)
+     * 外部工具：ffmpeg / ffprobe（需在系统 PATH 中）
+     * ============================================================ */
+
+    // ===== Node 模块探测 =====
+    let fs = null, path = null, childProcess = null, electron = null, url = null;
+    try { fs = require('fs'); } catch (e) {}
+    try { path = require('path'); } catch (e) {}
+    try { childProcess = require('child_process'); } catch (e) {}
+    try { electron = require('electron'); } catch (e) {}
+    try { url = require('url'); } catch (e) {}
+
+    // ===== 状态 =====
+    const STATE = {
+      videoPath: '',
+      videoInfo: null,        // { duration, fps, width, height, codec, bitrate, totalFrames }
+      outputDir: '',
+      isExtracting: false,
+      stopFlag: false,
+      ffmpegProc: null,
+      extractedFrames: []     // [{ path, label }]
+    };
+
+    // ===== 工具函数 =====
+    function nowTimeStr() {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function log(message, level) {
+      level = level || 'info';
+      const panel = document.getElementById('logPanel');
+      const line = document.createElement('div');
+      line.className = 'log-line';
+      line.innerHTML =
+        `<span class="log-time">${nowTimeStr()}</span>` +
+        `<span class="log-level ${level}">${level.toUpperCase()}</span>` +
+        `<span class="log-msg"></span>`;
+      line.querySelector('.log-msg').textContent = message;
+      panel.appendChild(line);
+      panel.scrollTop = panel.scrollHeight;
+      while (panel.childElementCount > 500) {
+        panel.removeChild(panel.firstChild);
+      }
+    }
+
+    function formatTimecode(seconds) {
+      if (!isFinite(seconds) || seconds < 0) seconds = 0;
+      const h = Math.floor(seconds / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      const s = Math.floor(seconds % 60);
+      const ms = Math.floor((seconds - Math.floor(seconds)) * 1000);
+      const pad = (x, n) => String(x).padStart(n || 2, '0');
+      if (h > 0) return `${pad(h)}:${pad(m)}:${pad(s)}.${pad(ms, 3)}`;
+      return `${pad(m)}:${pad(s)}.${pad(ms, 3)}`;
+    }
+
+    function formatDuration(seconds) {
+      if (!isFinite(seconds) || seconds < 0) return '00:00:00';
+      const h = Math.floor(seconds / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      const s = Math.floor(seconds % 60);
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${pad(h)}:${pad(m)}:${pad(s)}`;
+    }
+
+    function formatBitrate(bps) {
+      if (!bps || bps <= 0) return '-';
+      if (bps >= 1000000) return (bps / 1000000).toFixed(2) + ' Mbps';
+      if (bps >= 1000) return (bps / 1000).toFixed(1) + ' kbps';
+      return bps + ' bps';
+    }
+
+    function parseNumberList(text) {
+      // 解析逗号/空格/换行分隔的数字列表
+      if (!text) return [];
+      const parts = text.split(/[\s,;\n]+/).map(s => s.trim()).filter(s => s.length > 0);
+      const nums = [];
+      for (const p of parts) {
+        const n = parseFloat(p);
+        if (!isNaN(n) && isFinite(n)) nums.push(n);
+      }
+      return nums;
+    }
+
+    function getExtForFormat(fmt) {
+      if (fmt === 'jpg') return 'jpg';
+      if (fmt === 'bmp') return 'bmp';
+      return 'png';
+    }
+
+    function sanitizeTemplate(tpl, ext) {
+      // 确保模板包含 %d 或 %05d 之类的占位符
+      let t = (tpl || 'frame_%05d').trim();
+      if (!/%0?\d*d/.test(t)) {
+        t = t + '_%05d';
+      }
+      return t + '.' + ext;
+    }
+
+    function fileUrl(filePath) {
+      if (url && url.pathToFileURL) {
+        return url.pathToFileURL(filePath).href;
+      }
+      // 简单回退
+      const slashed = filePath.replace(/\\/g, '/');
+      if (slashed.startsWith('//') || /^[a-zA-Z]:\//.test(slashed)) {
+        return 'file:///' + slashed.replace(/^\/+/, '');
+      }
+      return 'file:///' + slashed;
+    }
+
+    // ===== ffmpeg / ffprobe 检测 =====
+    function checkToolAvailable(name) {
+      return new Promise((resolve) => {
+        if (!childProcess) { resolve(false); return; }
+        try {
+          const proc = childProcess.spawn(name, ['-version'], { windowsHide: true });
+          let exited = false;
+          const finish = (ok) => {
+            if (exited) return;
+            exited = true;
+            resolve(ok);
+          };
+          proc.on('error', () => finish(false));
+          proc.on('exit', (code) => finish(true));
+          // 即使返回非 0 也算可用（ffprobe -version 可能行为不同）
+          setTimeout(() => finish(true), 1500);
+        } catch (e) {
+          resolve(false);
+        }
+      });
+    }
+
+    // ===== 调用 ffprobe 获取视频信息 =====
+    function probeVideo(videoPath) {
+      return new Promise((resolve, reject) => {
+        if (!childProcess) {
+          reject(new Error('child_process 不可用，请在 Electron (nodeIntegration: true) 环境中运行'));
+          return;
+        }
+        const args = [
+          '-v', 'error',
+          '-show_format',
+          '-show_streams',
+          '-print_format', 'json',
+          videoPath
+        ];
+        log('调用 ffprobe 获取视频信息: ffprobe ' + args.join(' '), 'info');
+        const proc = childProcess.spawn('ffprobe', args, { windowsHide: true });
+        let stdout = '';
+        let stderr = '';
+        proc.stdout.on('data', (d) => stdout += d.toString());
+        proc.stderr.on('data', (d) => stderr += d.toString());
+        proc.on('error', (err) => {
+          reject(new Error('无法启动 ffprobe: ' + err.message + '（请确认 ffprobe 已安装并加入 PATH）'));
+        });
+        proc.on('exit', (code) => {
+          if (code !== 0) {
+            reject(new Error('ffprobe 返回非零退出码 ' + code + '：' + stderr.trim()));
+            return;
+          }
+          try {
+            const info = JSON.parse(stdout);
+            resolve(info);
+          } catch (e) {
+            reject(new Error('解析 ffprobe 输出失败: ' + e.message));
+          }
+        });
+      });
+    }
+
+    function parseVideoInfo(probeData) {
+      const fmt = probeData.format || {};
+      const streams = probeData.streams || [];
+      const vStream = streams.find(s => s.codec_type === 'video') || {};
+      const aStream = streams.find(s => s.codec_type === 'audio');
+
+      // 帧率：r_frame_rate 或 avg_frame_rate，形如 "30000/1001"
+      function parseFps(str) {
+        if (!str) return 0;
+        const m = String(str).match(/^(\d+)\/(\d+)$/);
+        if (!m) return parseFloat(str) || 0;
+        const num = parseInt(m[1], 10);
+        const den = parseInt(m[2], 10);
+        if (den === 0) return 0;
+        return num / den;
+      }
+      const fps = parseFps(vStream.r_frame_rate) || parseFps(vStream.avg_frame_rate) || 0;
+
+      // 时长：优先 format.duration
+      let duration = parseFloat(fmt.duration) || parseFloat(vStream.duration) || 0;
+
+      // 总帧数：若有 nb_frames 直接用，否则用 fps * duration
+      let totalFrames = 0;
+      if (vStream.nb_frames && parseInt(vStream.nb_frames, 10) > 0) {
+        totalFrames = parseInt(vStream.nb_frames, 10);
+      } else if (fps > 0 && duration > 0) {
+        totalFrames = Math.round(fps * duration);
+      }
+
+      const width = parseInt(vStream.width, 10) || 0;
+      const height = parseInt(vStream.height, 10) || 0;
+      const codec = vStream.codec_name || '-';
+      const bitrate = parseInt(fmt.bit_rate, 10) || parseInt(vStream.bit_rate, 10) || 0;
+
+      return {
+        duration: duration,
+        fps: fps,
+        width: width,
+        height: height,
+        codec: codec,
+        bitrate: bitrate,
+        totalFrames: totalFrames,
+        hasAudio: !!aStream
+      };
+    }
+
+    // ===== 解析 ffmpeg 进度行 =====
+    // 形如：frame=  123 fps= 45 q=0.0 size=    1024kB time=00:00:05.12 bitrate=...
+    const PROGRESS_TIME_RE = /time=\s*(\d+):(\d+):(\d+(?:\.\d+)?)/;
+    function parseFfmpegProgressLine(line) {
+      const m = PROGRESS_TIME_RE.exec(line);
+      if (!m) return null;
+      const h = parseInt(m[1], 10);
+      const min = parseInt(m[2], 10);
+      const sec = parseFloat(m[3]);
+      return h * 3600 + min * 60 + sec;
+    }
+
+    // ===== 运行 ffmpeg（带进度回调） =====
+    function runFfmpeg(args, totalDuration, onProgress, onComplete) {
+      if (!childProcess) {
+        onComplete(new Error('child_process 不可用'));
+        return;
+      }
+      const safeCmd = 'ffmpeg ' + args.map(a => /[ \"]/.test(a) ? '"' + a.replace(/"/g, '\\"') + '"' : a).join(' ');
+      log('执行命令: ' + safeCmd, 'info');
+
+      const proc = childProcess.spawn('ffmpeg', args, { windowsHide: true });
+      STATE.ffmpegProc = proc;
+      let stderrBuf = '';
+      let lastProgress = -1;
+
+      proc.stderr.on('data', (d) => {
+        stderrBuf += d.toString();
+        // 按行解析
+        let nl;
+        while ((nl = stderrBuf.indexOf('\n')) >= 0) {
+          const line = stderrBuf.substring(0, nl);
+          stderrBuf = stderrBuf.substring(nl + 1);
+          const t = parseFfmpegProgressLine(line);
+          if (t !== null && totalDuration > 0) {
+            const pct = Math.min(100, (t / totalDuration) * 100);
+            if (Math.abs(pct - lastProgress) >= 0.5) {
+              lastProgress = pct;
+              onProgress(pct, t);
+            }
+          }
+        }
+      });
+
+      proc.on('error', (err) => {
+        STATE.ffmpegProc = null;
+        onComplete(new Error('无法启动 ffmpeg: ' + err.message + '（请确认 ffmpeg 已安装并加入 PATH）'));
+      });
+
+      proc.on('exit', (code, signal) => {
+        STATE.ffmpegProc = null;
+        if (STATE.stopFlag) {
+          onComplete(new Error('STOPPED'), true);
+          return;
+        }
+        if (signal === 'SIGTERM' || signal === 'SIGKILL') {
+          onComplete(new Error('进程被终止'), true);
+          return;
+        }
+        if (code === 0) {
+          onComplete(null);
+        } else {
+          // 取最后几行错误信息
+          const tail = stderrBuf.split(/\r?\n/).filter(l => l.trim()).slice(-6).join('\n');
+          onComplete(new Error('ffmpeg 退出码 ' + code + (tail ? '：\n' + tail : '')));
+        }
+      });
+    }
+
+    function killFfmpeg() {
+      if (STATE.ffmpegProc) {
+        try { STATE.ffmpegProc.kill('SIGTERM'); } catch (e) {}
+        // 1 秒后强制
+        setTimeout(() => {
+          if (STATE.ffmpegProc) {
+            try { STATE.ffmpegProc.kill('SIGKILL'); } catch (e) {}
+          }
+        }, 1000);
+      }
+    }
+
+    // ===== 文件选择对话框 =====
+    async function showOpenDialog(opts) {
+      // 优先 @electron/remote
+      try {
+        const remote = (electron && electron.remote) || (typeof require === 'function' && require('@electron/remote'));
+        if (remote && remote.dialog) {
+          const r = await remote.dialog.showOpenDialog(opts);
+          if (r && !r.canceled && r.filePaths && r.filePaths.length > 0) {
+            return r.filePaths;
+          }
+          return null;
+        }
+      } catch (e) {}
+      // ipcRenderer 回退
+      try {
+        if (electron && electron.ipcRenderer) {
+          const r = await electron.ipcRenderer.invoke('vi-show-open-dialog', opts);
+          if (r && !r.canceled && r.filePaths && r.filePaths.length > 0) {
+            return r.filePaths;
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    // ===== 打开视频 =====
+    async function browseVideo() {
+      const paths = await showOpenDialog({
+        title: '选择视频文件',
+        properties: ['openFile'],
+        filters: [
+          { name: '视频文件', extensions: ['mp4', 'avi', 'mkv', 'mov', 'webm', 'flv'] },
+          { name: '所有文件', extensions: ['*'] }
+        ]
+      });
+      if (!paths) {
+        // 回退到 input
+        document.getElementById('videoFileInput').click();
+        return;
+      }
+      loadVideo(paths[0]);
+    }
+
+    function handleVideoFileInput() {
+      const input = document.getElementById('videoFileInput');
+      if (input.files && input.files.length > 0) {
+        const f = input.files[0];
+        const p = f.path || f.name;
+        loadVideo(p);
+      }
+      input.value = '';
+    }
+
+    async function loadVideo(filePath) {
+      if (!filePath) return;
+      log('打开视频: ' + filePath, 'info');
+      STATE.videoPath = filePath;
+      document.getElementById('videoPathInput').value = filePath;
+
+      // 重置信息
+      STATE.videoInfo = null;
+      resetVideoInfoDisplay();
+      resetExtractedFrames();
+
+      // 设置 video 元素 src
+      const video = document.getElementById('videoPlayer');
+      const placeholder = document.getElementById('videoPlaceholder');
+      try {
+        video.src = fileUrl(filePath);
+        video.load();
+        placeholder.classList.add('hidden');
+        document.getElementById('playPauseBtn').disabled = false;
+        document.getElementById('seekBar').disabled = false;
+        log('视频已加载到预览器', 'success');
+      } catch (e) {
+        log('加载视频预览失败: ' + e.message, 'error');
+      }
+
+      // 调用 ffprobe
+      showLoading('正在分析视频信息...', filePath);
+      updateStatusbar('probing');
+      try {
+        const probeData = await probeVideo(filePath);
+        const info = parseVideoInfo(probeData);
+        STATE.videoInfo = info;
+        displayVideoInfo(info);
+        log(`视频信息: ${info.width}x${info.height} @ ${info.fps.toFixed(2)}fps, 时长 ${formatDuration(info.duration)}, 编码 ${info.codec}`, 'success');
+        showToast('视频加载完成', 'success', { duration: 2200 });
+        RecentVideos.add(filePath);
+        // 启用提取按钮
+        document.getElementById('extractActionBtn').disabled = false;
+        document.getElementById('extractBtn').disabled = false;
+        updateStatusbar('idle');
+      } catch (e) {
+        log('获取视频信息失败: ' + e.message, 'error');
+        showToast('获取视频信息失败: ' + e.message, 'error', { duration: 4000 });
+        document.getElementById('extractActionBtn').disabled = true;
+        document.getElementById('extractBtn').disabled = true;
+        updateStatusbar('error');
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function resetVideoInfoDisplay() {
+      document.getElementById('infoResolution').textContent = '-';
+      document.getElementById('infoFps').textContent = '-';
+      document.getElementById('infoDuration').textContent = '-';
+      document.getElementById('infoTotalFrames').textContent = '-';
+      document.getElementById('infoCodec').textContent = '-';
+      document.getElementById('infoBitrate').textContent = '-';
+    }
+
+    function displayVideoInfo(info) {
+      document.getElementById('infoResolution').textContent = info.width && info.height
+        ? `${info.width} × ${info.height}` : '-';
+      document.getElementById('infoFps').textContent = info.fps > 0
+        ? info.fps.toFixed(3) + ' fps' : '-';
+      document.getElementById('infoDuration').textContent = info.duration > 0
+        ? formatDuration(info.duration) : '-';
+      document.getElementById('infoTotalFrames').textContent = info.totalFrames > 0
+        ? info.totalFrames.toLocaleString() + ' 帧' : '-';
+      document.getElementById('infoCodec').textContent = info.codec || '-';
+      document.getElementById('infoBitrate').textContent = formatBitrate(info.bitrate);
+    }
+
+    // ===== 视频播放控制 =====
+    function setupVideoPlayer() {
+      const video = document.getElementById('videoPlayer');
+      const playBtn = document.getElementById('playPauseBtn');
+      const seekBar = document.getElementById('seekBar');
+      const timeDisplay = document.getElementById('timeDisplay');
+
+      playBtn.addEventListener('click', () => {
+        if (!video.src) return;
+        if (video.paused || video.ended) {
+          video.play();
+        } else {
+          video.pause();
+        }
+      });
+
+      video.addEventListener('play', () => {
+        playBtn.textContent = '⏸';
+        log('开始播放', 'info');
+      });
+      video.addEventListener('pause', () => {
+        playBtn.textContent = '▶';
+        log('暂停播放', 'info');
+      });
+      video.addEventListener('ended', () => {
+        playBtn.textContent = '▶';
+        log('播放结束', 'info');
+      });
+
+      video.addEventListener('loadedmetadata', () => {
+        if (isFinite(video.duration) && video.duration > 0) {
+          timeDisplay.textContent = `00:00:00 / ${formatDuration(video.duration)}`;
+        }
+      });
+
+      video.addEventListener('timeupdate', () => {
+        const cur = video.currentTime || 0;
+        const dur = video.duration || 0;
+        if (isFinite(dur) && dur > 0) {
+          seekBar.value = Math.round((cur / dur) * 1000);
+        }
+        timeDisplay.textContent = `${formatDuration(cur)} / ${formatDuration(dur)}`;
+        const sbTime = document.getElementById('sbCurrentTime');
+        if (sbTime) sbTime.textContent = formatDuration(cur);
+      });
+
+      seekBar.addEventListener('input', () => {
+        const dur = video.duration || 0;
+        if (isFinite(dur) && dur > 0) {
+          video.currentTime = (seekBar.value / 1000) * dur;
+        }
+      });
+    }
+
+    // ===== 提取模式切换 =====
+    function setupModeSwitch() {
+      const modeItems = document.querySelectorAll('.mode-item');
+      modeItems.forEach(item => {
+        item.addEventListener('click', () => {
+          const mode = item.getAttribute('data-mode');
+          modeItems.forEach(i => i.classList.toggle('active', i === item));
+          document.querySelectorAll('input[name="extractMode"]').forEach(r => {
+            r.checked = (r.value === mode);
+          });
+          showModeRow(mode);
+          log('切换提取模式: ' + modeName(mode), 'info');
+        });
+      });
+    }
+
+    function modeName(mode) {
+      return { time: '按时间点', interval: '按间隔', frame: '按帧号', all: '提取全部' }[mode] || mode;
+    }
+
+    function showModeRow(mode) {
+      document.getElementById('rowTime').classList.toggle('hidden', mode !== 'time');
+      document.getElementById('rowInterval').classList.toggle('hidden', mode !== 'interval');
+      document.getElementById('rowFrame').classList.toggle('hidden', mode !== 'frame');
+      document.getElementById('rowAll').classList.toggle('hidden', mode !== 'all');
+    }
+
+    function getCurrentMode() {
+      const checked = document.querySelector('input[name="extractMode"]:checked');
+      return checked ? checked.value : 'time';
+    }
+
+    // ===== 输出目录选择 =====
+    async function browseOutputDir() {
+      const paths = await showOpenDialog({
+        title: '选择输出目录',
+        properties: ['openDirectory']
+      });
+      if (!paths) {
+        log('未选择输出目录', 'warning');
+        return;
+      }
+      STATE.outputDir = paths[0];
+      document.getElementById('outputDirInput').value = paths[0];
+      log('已选择输出目录: ' + paths[0], 'info');
+    }
+
+    // ===== 进度与 UI 状态 =====
+    function setExtractingUI(extracting) {
+      STATE.isExtracting = extracting;
+      document.getElementById('extractBtn').disabled = extracting;
+      document.getElementById('extractActionBtn').disabled = extracting;
+      document.getElementById('stopBtn').disabled = !extracting;
+      document.getElementById('stopActionBtn').disabled = !extracting;
+      document.getElementById('openVideoBtn').disabled = extracting;
+      document.getElementById('browseOutputBtn').disabled = extracting;
+      const fill = document.getElementById('progressFill');
+      if (extracting) {
+        fill.classList.remove('idle');
+        updateStatusbar('extracting');
+      } else {
+        fill.classList.add('idle');
+      }
+    }
+
+    function updateProgress(percent, label, count) {
+      const clamped = Math.max(0, Math.min(100, percent));
+      document.getElementById('progressFill').style.width = clamped + '%';
+      if (label != null) document.getElementById('progressLabel').textContent = label;
+      if (count != null) document.getElementById('progressCount').textContent = count;
+    }
+
+    // ===== 提取入口 =====
+    function startExtraction() {
+      if (STATE.isExtracting) {
+        log('正在提取中，请先停止', 'warning');
+        showToast('正在提取中，请先停止', 'warning', { duration: 2200 });
+        return;
+      }
+      if (!STATE.videoPath) {
+        log('请先打开视频文件', 'warning');
+        showToast('请先打开视频文件', 'warning', { duration: 2200 });
+        return;
+      }
+      if (!STATE.videoInfo) {
+        log('视频信息尚未加载完成', 'warning');
+        showToast('视频信息尚未加载完成', 'warning', { duration: 2200 });
+        return;
+      }
+
+      // 输出目录
+      let outDir = STATE.outputDir || document.getElementById('outputDirInput').value.trim();
+      if (!outDir) {
+        // 默认在视频同目录下创建 output_frames
+        if (path) {
+          outDir = path.join(path.dirname(STATE.videoPath), 'output_frames');
+        } else {
+          outDir = 'output_frames';
+        }
+        log('未指定输出目录，使用默认: ' + outDir, 'warning');
+      }
+      // 确保目录存在
+      if (fs) {
+        try {
+          if (!fs.existsSync(outDir)) {
+            fs.mkdirSync(outDir, { recursive: true });
+            log('创建输出目录: ' + outDir, 'info');
+          }
+          // 写入权限检测
+          const testFile = path ? path.join(outDir, '.vi_write_test') : outDir + '/.vi_write_test';
+          fs.writeFileSync(testFile, 't');
+          fs.unlinkSync(testFile);
+        } catch (e) {
+          log('输出目录不可写: ' + e.message, 'error');
+          return;
+        }
+      }
+      STATE.outputDir = outDir;
+
+      const mode = getCurrentMode();
+      const format = document.getElementById('outputFormat').value;
+      const tplRaw = document.getElementById('nameTemplate').value || 'frame_%05d';
+      const ext = getExtForFormat(format);
+      const fileTpl = sanitizeTemplate(tplRaw, ext);
+
+      STATE.stopFlag = false;
+      setExtractingUI(true);
+      resetExtractedFrames();
+      log('开始提取（模式: ' + modeName(mode) + '，格式: ' + ext.toUpperCase() + '）', 'info');
+
+      if (mode === 'time') {
+        extractByTimePoints(fileTpl, outDir);
+      } else if (mode === 'interval') {
+        extractByInterval(fileTpl, outDir);
+      } else if (mode === 'frame') {
+        extractByFrameNumbers(fileTpl, outDir);
+      } else if (mode === 'all') {
+        extractAllFrames(fileTpl, outDir);
+      }
+    }
+
+    function stopExtraction() {
+      if (!STATE.isExtracting) return;
+      STATE.stopFlag = true;
+      killFfmpeg();
+      log('用户请求停止提取', 'warning');
+      showToast('正在停止提取...', 'warning', { duration: 2000 });
+      updateStatusbar('stopped');
+    }
+
+    // ===== 模式 1：按时间点提取 =====
+    async function extractByTimePoints(fileTpl, outDir) {
+      const list = parseNumberList(document.getElementById('timeList').value);
+      if (list.length === 0) {
+        log('未提供有效时间戳', 'error');
+        showToast('未提供有效时间戳', 'error', { duration: 2500 });
+        setExtractingUI(false);
+        return;
+      }
+      // 校验范围
+      const dur = STATE.videoInfo.duration;
+      const valid = list.filter(t => t >= 0 && (dur <= 0 || t <= dur));
+      if (valid.length !== list.length) {
+        log(`过滤掉 ${list.length - valid.length} 个超出时长范围的时间戳`, 'warning');
+      }
+      if (valid.length === 0) {
+        log('所有时间戳均超出视频时长', 'error');
+        showToast('所有时间戳均超出视频时长', 'error', { duration: 2500 });
+        setExtractingUI(false);
+        return;
+      }
+      log(`共 ${valid.length} 个时间戳待提取`, 'info');
+      updateProgress(0, '准备提取...', `0 / ${valid.length}`);
+      showLoading('准备提取时间点帧...', `0 / ${valid.length}`);
+
+      let success = 0, fail = 0;
+      const ext = getExtForFormat(document.getElementById('outputFormat').value);
+      for (let i = 0; i < valid.length; i++) {
+        if (STATE.stopFlag) break;
+        const ts = valid[i];
+        // 文件名：把 %05d 替换为序号，并在文件名中加入时间戳便于辨识
+        const idxStr = String(i + 1).padStart(5, '0');
+        const baseName = fileTpl.replace(/%0?(\d*)d/, (m, w) => {
+          const width = parseInt(w, 10) || 0;
+          return width > 0 ? String(i + 1).padStart(width, '0') : String(i + 1);
+        });
+        // 在扩展名前插入时间戳标识
+        const outFile = path
+          ? path.join(outDir, baseName.replace(new RegExp('\\.' + ext + '$'), `_t${ts.toFixed(3).replace(/\./g, '-')}.${ext}`))
+          : outDir + '/' + baseName.replace(new RegExp('\\.' + ext + '$'), `_t${ts.toFixed(3).replace(/\./g, '-')}.${ext}`);
+
+        const pct = ((i) / valid.length) * 100;
+        updateProgress(pct, `提取时间点 ${ts}s (${i + 1}/${valid.length})`, `${i} / ${valid.length}`);
+        updateLoadingText(`提取时间点 ${ts.toFixed(3)}s`, `${i + 1} / ${valid.length}`);
+
+        const ok = await extractSingleFrameAtTime(ts, outFile);
+        if (ok) {
+          success++;
+          addExtractedFrame(outFile, `t=${ts}s`);
+        } else {
+          fail++;
+        }
+        if (STATE.stopFlag) break;
+        await new Promise(r => setTimeout(r, 0));
+      }
+
+      const pct = STATE.stopFlag ? Math.round((success + fail) / valid.length * 100) : 100;
+      updateProgress(pct, STATE.stopFlag ? '已停止' : '完成', `${success + fail} / ${valid.length}`);
+      log(`按时间点提取结束：成功 ${success}，失败 ${fail}` + (STATE.stopFlag ? '（已停止）' : ''), success > 0 ? 'success' : 'error');
+      hideLoading();
+      if (STATE.stopFlag) {
+        showToast(`提取已停止：成功 ${success}，失败 ${fail}`, 'warning', { duration: 3000 });
+        updateStatusbar('stopped');
+      } else if (success > 0) {
+        showToast(`提取完成：成功 ${success}，失败 ${fail}`, 'success', { duration: 3000 });
+        updateStatusbar('done');
+      } else {
+        showToast('提取失败', 'error', { duration: 3000 });
+        updateStatusbar('error');
+      }
+      setExtractingUI(false);
+    }
+
+    // 使用 ffmpeg -ss TIMESTAMP -i INPUT -vframes 1 OUT 提取单帧
+    function extractSingleFrameAtTime(timestamp, outFile) {
+      return new Promise((resolve) => {
+        const args = [
+          '-y',
+          '-ss', String(timestamp),
+          '-i', STATE.videoPath,
+          '-frames:v', '1',
+          outFile
+        ];
+        const proc = childProcess.spawn('ffmpeg', args, { windowsHide: true });
+        let err = '';
+        proc.stderr.on('data', (d) => err += d.toString());
+        proc.on('error', (e) => {
+          log(`提取时间点 ${timestamp}s 失败: ${e.message}`, 'error');
+          resolve(false);
+        });
+        proc.on('exit', (code) => {
+          if (code === 0) {
+            log(`已保存: ${outFile}`, 'success');
+            resolve(true);
+          } else {
+            const tail = err.split(/\r?\n/).filter(l => l.trim()).slice(-3).join(' ');
+            log(`提取时间点 ${timestamp}s 失败（退出码 ${code}）: ${tail}`, 'error');
+            resolve(false);
+          }
+        });
+      });
+    }
+
+    // ===== 模式 2：按间隔提取（单次 ffmpeg 调用） =====
+    function extractByInterval(fileTpl, outDir) {
+      const interval = parseFloat(document.getElementById('intervalSec').value);
+      if (!(interval > 0)) {
+        log('间隔必须大于 0', 'error');
+        showToast('间隔必须大于 0', 'error', { duration: 2500 });
+        setExtractingUI(false);
+        return;
+      }
+      const dur = STATE.videoInfo.duration;
+      if (dur <= 0) {
+        log('视频时长未知，无法按间隔提取', 'error');
+        showToast('视频时长未知，无法按间隔提取', 'error', { duration: 2500 });
+        setExtractingUI(false);
+        return;
+      }
+      const expected = Math.floor(dur / interval) + 1;
+      log(`按间隔 ${interval}s 提取，预计约 ${expected} 帧`, 'info');
+      showLoading('按间隔提取中...', `预计约 ${expected} 帧`);
+
+      const outPattern = path ? path.join(outDir, fileTpl) : (outDir + '/' + fileTpl);
+      // 用 -vf fps=1/INTERVAL
+      const args = [
+        '-y',
+        '-i', STATE.videoPath,
+        '-vf', `fps=1/${interval}`,
+        outPattern
+      ];
+
+      runFfmpeg(args, dur,
+        (pct, t) => {
+          updateProgress(pct, `提取中 ${formatDuration(t)}`, `${Math.round(pct)}%`);
+          updateLoadingText(`提取中 ${formatDuration(t)}`, `${Math.round(pct)}%`);
+        },
+        (err, stopped) => {
+          if (err && !stopped) {
+            log('按间隔提取失败: ' + err.message, 'error');
+            updateProgress(0, '提取失败', '');
+            showToast('按间隔提取失败: ' + err.message, 'error', { duration: 3500 });
+            updateStatusbar('error');
+          } else if (stopped) {
+            log('按间隔提取已停止', 'warning');
+            updateProgress(0, '已停止', '');
+            showToast('按间隔提取已停止', 'warning', { duration: 2500 });
+            updateStatusbar('stopped');
+          } else {
+            updateProgress(100, '完成', `${expected} 帧`);
+            log('按间隔提取完成', 'success');
+            showToast('按间隔提取完成', 'success', { duration: 2500 });
+            updateStatusbar('done');
+          }
+          // 扫描输出目录，加载缩略图
+          scanOutputDirToFrames(outDir, fileTpl);
+          hideLoading();
+          setExtractingUI(false);
+        }
+      );
+    }
+
+    // ===== 模式 3：按帧号提取（逐帧调用） =====
+    async function extractByFrameNumbers(fileTpl, outDir) {
+      const list = parseNumberList(document.getElementById('frameList').value).map(n => Math.floor(n));
+      if (list.length === 0) {
+        log('未提供有效帧号', 'error');
+        showToast('未提供有效帧号', 'error', { duration: 2500 });
+        setExtractingUI(false);
+        return;
+      }
+      const fps = STATE.videoInfo.fps;
+      if (fps <= 0) {
+        log('帧率未知，无法按帧号提取', 'error');
+        showToast('帧率未知，无法按帧号提取', 'error', { duration: 2500 });
+        setExtractingUI(false);
+        return;
+      }
+      const total = STATE.videoInfo.totalFrames;
+      const valid = list.filter(f => f >= 0 && (total <= 0 || f < total));
+      if (valid.length !== list.length) {
+        log(`过滤掉 ${list.length - valid.length} 个超出范围的帧号`, 'warning');
+      }
+      if (valid.length === 0) {
+        log('所有帧号均超出范围', 'error');
+        showToast('所有帧号均超出范围', 'error', { duration: 2500 });
+        setExtractingUI(false);
+        return;
+      }
+      log(`共 ${valid.length} 个帧号待提取（fps=${fps.toFixed(3)}）`, 'info');
+      updateProgress(0, '准备提取...', `0 / ${valid.length}`);
+      showLoading('准备提取帧...', `0 / ${valid.length}`);
+
+      let success = 0, fail = 0;
+      const ext = getExtForFormat(document.getElementById('outputFormat').value);
+      for (let i = 0; i < valid.length; i++) {
+        if (STATE.stopFlag) break;
+        const frameNum = valid[i];
+        const ts = frameNum / fps; // 转为时间戳
+        const baseName = fileTpl.replace(/%0?(\d*)d/, (m, w) => {
+          const width = parseInt(w, 10) || 0;
+          return width > 0 ? String(frameNum).padStart(width, '0') : String(frameNum);
+        });
+        const outFile = path
+          ? path.join(outDir, baseName.replace(new RegExp('\\.' + ext + '$'), `_f${frameNum}.${ext}`))
+          : outDir + '/' + baseName.replace(new RegExp('\\.' + ext + '$'), `_f${frameNum}.${ext}`);
+
+        const pct = (i / valid.length) * 100;
+        updateProgress(pct, `提取帧 ${frameNum} (${i + 1}/${valid.length})`, `${i} / ${valid.length}`);
+        updateLoadingText(`提取帧 ${frameNum}`, `${i + 1} / ${valid.length}`);
+
+        const ok = await extractSingleFrameAtTime(ts, outFile);
+        if (ok) {
+          success++;
+          addExtractedFrame(outFile, `f=${frameNum}`);
+        } else {
+          fail++;
+        }
+        if (STATE.stopFlag) break;
+        await new Promise(r => setTimeout(r, 0));
+      }
+
+      const pct = STATE.stopFlag ? Math.round((success + fail) / valid.length * 100) : 100;
+      updateProgress(pct, STATE.stopFlag ? '已停止' : '完成', `${success + fail} / ${valid.length}`);
+      log(`按帧号提取结束：成功 ${success}，失败 ${fail}` + (STATE.stopFlag ? '（已停止）' : ''), success > 0 ? 'success' : 'error');
+      hideLoading();
+      if (STATE.stopFlag) {
+        showToast(`提取已停止：成功 ${success}，失败 ${fail}`, 'warning', { duration: 3000 });
+        updateStatusbar('stopped');
+      } else if (success > 0) {
+        showToast(`提取完成：成功 ${success}，失败 ${fail}`, 'success', { duration: 3000 });
+        updateStatusbar('done');
+      } else {
+        showToast('提取失败', 'error', { duration: 3000 });
+        updateStatusbar('error');
+      }
+      setExtractingUI(false);
+    }
+
+    // ===== 模式 4：提取全部帧 =====
+    function extractAllFrames(fileTpl, outDir) {
+      const dur = STATE.videoInfo.duration;
+      if (dur <= 0) {
+        log('视频时长未知，无法提取全部帧', 'error');
+        showToast('视频时长未知，无法提取全部帧', 'error', { duration: 2500 });
+        setExtractingUI(false);
+        return;
+      }
+      const total = STATE.videoInfo.totalFrames;
+      if (total > 0) {
+        log(`警告：将提取全部约 ${total.toLocaleString()} 帧，可能耗时较长且占用大量磁盘空间`, 'warning');
+      }
+      showLoading('提取全部帧中...', total > 0 ? `约 ${total.toLocaleString()} 帧` : '');
+      const outPattern = path ? path.join(outDir, fileTpl) : (outDir + '/' + fileTpl);
+      const args = [
+        '-y',
+        '-i', STATE.videoPath,
+        outPattern
+      ];
+
+      runFfmpeg(args, dur,
+        (pct, t) => {
+          updateProgress(pct, `提取中 ${formatDuration(t)}`, `${Math.round(pct)}%`);
+          updateLoadingText(`提取中 ${formatDuration(t)}`, `${Math.round(pct)}%`);
+        },
+        (err, stopped) => {
+          if (err && !stopped) {
+            log('提取全部帧失败: ' + err.message, 'error');
+            updateProgress(0, '提取失败', '');
+            showToast('提取全部帧失败: ' + err.message, 'error', { duration: 3500 });
+            updateStatusbar('error');
+          } else if (stopped) {
+            log('提取全部帧已停止', 'warning');
+            updateProgress(0, '已停止', '');
+            showToast('提取全部帧已停止', 'warning', { duration: 2500 });
+            updateStatusbar('stopped');
+          } else {
+            updateProgress(100, '完成', '');
+            log('提取全部帧完成', 'success');
+            showToast('提取全部帧完成', 'success', { duration: 2500 });
+            updateStatusbar('done');
+          }
+          scanOutputDirToFrames(outDir, fileTpl);
+          hideLoading();
+          setExtractingUI(false);
+        }
+      );
+    }
+
+    // ===== 扫描输出目录，把生成的图片加入帧列表 =====
+    function scanOutputDirToFrames(outDir, fileTpl) {
+      if (!fs || !path) {
+        log('fs/path 不可用，跳过自动加载缩略图', 'warning');
+        return;
+      }
+      try {
+        // 从模板中提取扩展名
+        const extMatch = fileTpl.match(/\.([^.]+)$/);
+        const ext = extMatch ? extMatch[1].toLowerCase() : 'png';
+        const files = fs.readdirSync(outDir)
+          .filter(f => f.toLowerCase().endsWith('.' + ext))
+          .sort();
+        let added = 0;
+        for (const f of files) {
+          const full = path.join(outDir, f);
+          // 避免重复
+          if (STATE.extractedFrames.some(x => x.path === full)) continue;
+          addExtractedFrame(full, f);
+          added++;
+        }
+        log(`从输出目录加载 ${added} 个文件到帧列表`, 'info');
+      } catch (e) {
+        log('扫描输出目录失败: ' + e.message, 'error');
+      }
+    }
+
+    // ===== 帧缩略图管理 =====
+    function resetExtractedFrames() {
+      STATE.extractedFrames = [];
+      renderFrames();
+    }
+
+    function addExtractedFrame(filePath, label) {
+      STATE.extractedFrames.push({ path: filePath, label: label || '' });
+      renderFrames();
+    }
+
+    function renderFrames() {
+      const grid = document.getElementById('framesGrid');
+      const count = STATE.extractedFrames.length;
+      document.getElementById('framesCount').textContent = count + ' 帧';
+      const sbExt = document.getElementById('sbExtracted');
+      if (sbExt) sbExt.textContent = String(count);
+      if (count === 0) {
+        grid.innerHTML = '<div class="frames-empty">暂无已提取的帧</div>';
+        return;
+      }
+      grid.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      for (const f of STATE.extractedFrames) {
+        const div = document.createElement('div');
+        div.className = 'frame-thumb';
+        div.title = f.path;
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        img.src = fileUrl(f.path) + '?t=' + Date.now();
+        img.onerror = () => { img.style.opacity = '0.3'; };
+        div.appendChild(img);
+        const lbl = document.createElement('div');
+        lbl.className = 'frame-label';
+        lbl.textContent = f.label || '';
+        div.appendChild(lbl);
+        div.addEventListener('click', () => {
+          log('打开帧: ' + f.path, 'info');
+          if (electron && electron.shell) {
+            electron.shell.showItemInFolder(f.path);
+          }
+        });
+        frag.appendChild(div);
+      }
+      grid.appendChild(frag);
+    }
+
+    // ===== 共享 UI 封装（兼容 crowl-ui.js 未加载完成时的回退）=====
+    const RECENT_VIDEOS_KEY = "password";
+    const MAX_RECENT_VIDEOS = 5;
+    let activeLoadingClose = null;
+
+    function showToast(message, type, opts) {
+      if (typeof window.crowlToast === 'function') {
+        window.crowlToast(message, type, opts);
+      } else {
+        log(message, type || 'info');
+      }
+    }
+
+    async function showConfirm(opts) {
+      if (typeof window.crowlConfirm === 'function') {
+        return await window.crowlConfirm(opts);
+      }
+      const msg = (typeof opts === 'string') ? opts : (opts && opts.message) || '';
+      log('确认对话框不可用：' + msg, 'warning');
+      return false;
+    }
+
+    function showLoading(text, subtext) {
+      if (activeLoadingClose) {
+        activeLoadingClose();
+        activeLoadingClose = null;
+      }
+      if (typeof window.crowlLoading === 'function') {
+        activeLoadingClose = window.crowlLoading(text, subtext);
+        return activeLoadingClose;
+      }
+      return function noop() {};
+    }
+
+    function hideLoading() {
+      if (activeLoadingClose) {
+        try { activeLoadingClose(); } catch (e) {}
+        activeLoadingClose = null;
+      }
+    }
+
+    function updateLoadingText(text, subtext) {
+      if (activeLoadingClose && typeof activeLoadingClose.setText === 'function') {
+        activeLoadingClose.setText(text, subtext);
+      }
+    }
+
+    function escapeAttr(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // ===== 最近视频管理（localStorage）=====
+    const RecentVideos = {
+      list() {
+        try {
+          const raw = localStorage.getItem(RECENT_VIDEOS_KEY);
+          if (!raw) return [];
+          const arr = JSON.parse(raw);
+          return Array.isArray(arr) ? arr : [];
+        } catch (e) { return []; }
+      },
+      save(items) {
+        try { localStorage.setItem(RECENT_VIDEOS_KEY, JSON.stringify(items)); } catch (e) {}
+      },
+      add(videoPath) {
+        if (!videoPath) return;
+        const items = this.list().filter(p => p.path !== videoPath);
+        items.unshift({ path: videoPath, time: Date.now() });
+        if (items.length > MAX_RECENT_VIDEOS) items.length = MAX_RECENT_VIDEOS;
+        this.save(items);
+        renderRecentDropdown();
+      },
+      remove(videoPath) {
+        const items = this.list().filter(p => p.path !== videoPath);
+        this.save(items);
+        renderRecentDropdown();
+      },
+      clear() {
+        this.save([]);
+        renderRecentDropdown();
+      }
+    };
+
+    function formatRecentTime(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      const pad = (x) => String(x).padStart(2, '0');
+      const now = new Date();
+      const sameDay = d.toDateString() === now.toDateString();
+      if (sameDay) return `今天 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function renderRecentDropdown() {
+      const dropdown = document.getElementById('recentDropdown');
+      if (!dropdown) return;
+      const items = RecentVideos.list();
+      if (items.length === 0) {
+        dropdown.innerHTML = '<div class="recent-empty">暂无最近打开记录</div>';
+        return;
+      }
+      let html = '';
+      for (const it of items) {
+        html += `<div class="recent-item" data-path="${escapeAttr(it.path)}">` +
+                `<span class="ri-path"></span>` +
+                `<span class="ri-time">${formatRecentTime(it.time)}</span>` +
+                `<button class="ri-del" title="移除" type="button">×</button>` +
+                `</div>`;
+      }
+      dropdown.innerHTML = html;
+      const pathEls = dropdown.querySelectorAll('.recent-item .ri-path');
+      const itemEls = dropdown.querySelectorAll('.recent-item');
+      const delEls = dropdown.querySelectorAll('.recent-item .ri-del');
+      items.forEach((it, i) => {
+        if (pathEls[i]) pathEls[i].textContent = it.path;
+        if (itemEls[i]) {
+          itemEls[i].title = it.path;
+          itemEls[i].addEventListener('click', (e) => {
+            if (e.target.classList.contains('ri-del')) return;
+            if (STATE.isExtracting) {
+              showToast('提取进行中，请先停止再切换视频', 'warning', { duration: 2500 });
+              return;
+            }
+            loadVideo(it.path);
+            hideRecentDropdown();
+          });
+        }
+        if (delEls[i]) {
+          delEls[i].addEventListener('click', (e) => {
+            e.stopPropagation();
+            RecentVideos.remove(it.path);
+            showToast('已移除该记录', 'info', { duration: 1800 });
+          });
+        }
+      });
+    }
+
+    function showRecentDropdown() {
+      const dropdown = document.getElementById('recentDropdown');
+      if (!dropdown) return;
+      renderRecentDropdown();
+      dropdown.classList.add('open');
+    }
+
+    function hideRecentDropdown() {
+      const dropdown = document.getElementById('recentDropdown');
+      if (dropdown) dropdown.classList.remove('open');
+    }
+
+    function isRecentDropdownVisible() {
+      const dropdown = document.getElementById('recentDropdown');
+      return dropdown && dropdown.classList.contains('open');
+    }
+
+    function setupRecentDropdown() {
+      const recentBtn = document.getElementById('recentBtn');
+      const recentDropdown = document.getElementById('recentDropdown');
+      if (recentBtn) {
+        recentBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isRecentDropdownVisible()) hideRecentDropdown();
+          else showRecentDropdown();
+        });
+      }
+      document.addEventListener('click', (e) => {
+        if (!isRecentDropdownVisible()) return;
+        if (recentDropdown && !recentDropdown.contains(e.target) &&
+            recentBtn && !recentBtn.contains(e.target)) {
+          hideRecentDropdown();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && isRecentDropdownVisible()) hideRecentDropdown();
+      });
+    }
+
+    // ===== 状态栏 =====
+    let _statusState = 'idle';
+    function updateStatusbar(state) {
+      if (state != null) _statusState = state;
+      const dot = document.getElementById('sbDot');
+      const statusEl = document.getElementById('sbStatus');
+      const durEl = document.getElementById('sbDuration');
+      const totalEl = document.getElementById('sbTotalFrames');
+      const extEl = document.getElementById('sbExtracted');
+      if (dot) dot.className = 'status-dot ' + _statusState;
+      const stateText = {
+        idle: '就绪', probing: '分析中…', extracting: '提取中…',
+        done: '完成', error: '出错', stopped: '已停止'
+      }[_statusState] || '就绪';
+      if (statusEl) statusEl.textContent = stateText;
+      if (durEl) durEl.textContent = (STATE.videoInfo && STATE.videoInfo.duration > 0)
+        ? formatDuration(STATE.videoInfo.duration) : '-';
+      if (totalEl) totalEl.textContent = (STATE.videoInfo && STATE.videoInfo.totalFrames > 0)
+        ? STATE.videoInfo.totalFrames.toLocaleString() : '-';
+      if (extEl) extEl.textContent = String(STATE.extractedFrames.length);
+    }
+
+    // ===== 帮助注册（含重试机制）=====
+    function setupHelp() {
+      if (typeof crowlRegisterHelp !== 'function') {
+        // crowl-ui.js 尚未加载完成，稍后重试
+        setTimeout(setupHelp, 100);
+        return;
+      }
+      crowlRegisterHelp({
+        title: '帮助 · 视频帧提取工具',
+        about: {
+          name: '视频帧提取工具',
+          version: '1.0',
+          description: '基于 ffmpeg/ffprobe 的视频帧提取工具，支持按时间点、按间隔、按帧号、提取全部四种模式，可预览视频、实时查看进度，并支持拖放、最近记录、快捷键等便捷操作。',
+          author: 'Crowl Studio'
+        },
+        sections: [
+          {
+            title: '快捷键',
+            shortcuts: [
+              { action: '打开帮助', keys: 'F1' },
+              { action: '保存当前帧', keys: 'Ctrl + S' },
+              { action: '批量导出', keys: 'Ctrl + E' },
+              { action: '取消处理', keys: 'Esc' }
+            ]
+          },
+          {
+            title: '使用说明',
+            body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                  '<li><b>打开视频</b>：点击「打开视频」或将视频文件直接拖入窗口。</li>' +
+                  '<li><b>选择模式</b>：按时间点 / 按间隔 / 按帧号 / 提取全部四种模式。</li>' +
+                  '<li><b>配置输出</b>：选择输出格式（PNG/JPG/BMP）、文件名模板与输出目录。</li>' +
+                  '<li><b>开始提取</b>：点击「开始提取」或按 Ctrl+E 批量导出。</li>' +
+                  '<li><b>保存当前帧</b>：播放或拖动进度条到目标位置，按 Ctrl+S 快速保存当前帧。</li>' +
+                  '<li><b>停止</b>：提取中可点击「停止」或按 Esc 中断。</li>' +
+                  '<li><b>最近</b>：最近打开的 5 个视频自动保存在本地，可通过「最近 ▾」快速载入。</li>' +
+                  '</ol>'
+          },
+          {
+            title: '提示',
+            body: '<ul style="padding-left:18px;line-height:1.7;">' +
+                  '<li>需要系统已安装 ffmpeg / ffprobe 并加入 PATH。</li>' +
+                  '<li>「提取全部」模式可能产生大量图片，请确保磁盘空间充足。</li>' +
+                  '<li>按间隔模式使用单次 ffmpeg 调用，效率最高。</li>' +
+                  '<li>需要 Electron 环境以访问本地文件系统，纯浏览器中功能受限。</li>' +
+                  '</ul>'
+          }
+        ]
+      });
+    }
+
+    // ===== 键盘快捷键 =====
+    function bindKeyboardShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        // Ctrl+S：保存当前帧
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+            (e.key === 's' || e.key === 'S')) {
+          e.preventDefault();
+          saveCurrentFrame();
+          return;
+        }
+        // Ctrl+E：批量导出
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+            (e.key === 'e' || e.key === 'E')) {
+          e.preventDefault();
+          startExtraction();
+          return;
+        }
+        // Esc：取消处理（F1 由 crowlRegisterHelp 自动绑定）
+        if (e.key === 'Escape') {
+          if (STATE.isExtracting) {
+            e.preventDefault();
+            stopExtraction();
+          }
+          return;
+        }
+      });
+    }
+
+    // ===== 保存当前帧（Ctrl+S）=====
+    async function saveCurrentFrame() {
+      if (!STATE.videoPath) {
+        showToast('请先打开视频文件', 'warning', { duration: 2500 });
+        return;
+      }
+      if (!STATE.videoInfo) {
+        showToast('视频信息尚未加载完成，请稍候', 'warning', { duration: 2500 });
+        return;
+      }
+      if (STATE.isExtracting) {
+        showToast('正在提取中，请先停止', 'warning', { duration: 2500 });
+        return;
+      }
+      const video = document.getElementById('videoPlayer');
+      const ts = video.currentTime || 0;
+      if (ts <= 0 && video.duration > 0) {
+        showToast('当前时间点无效，请先播放或拖动进度条', 'warning', { duration: 2500 });
+        return;
+      }
+
+      let outDir = STATE.outputDir || document.getElementById('outputDirInput').value.trim();
+      if (!outDir) {
+        if (path) {
+          outDir = path.join(path.dirname(STATE.videoPath), 'output_frames');
+        } else {
+          outDir = 'output_frames';
+        }
+      }
+      if (fs) {
+        try {
+          if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
+        } catch (e) {
+          showToast('输出目录创建失败: ' + e.message, 'error', { duration: 3500 });
+          return;
+        }
+      }
+
+      const ext = getExtForFormat(document.getElementById('outputFormat').value);
+      const tsLabel = ts.toFixed(3).replace(/\./g, '-');
+      const outFile = path
+        ? path.join(outDir, `frame_t${tsLabel}.${ext}`)
+        : outDir + '/frame_t' + tsLabel + '.' + ext;
+
+      showLoading('正在保存当前帧...', `时间点 ${ts.toFixed(3)}s`);
+      log(`保存当前帧: ${ts.toFixed(3)}s → ${outFile}`, 'info');
+      const ok = await extractSingleFrameAtTime(ts, outFile);
+      hideLoading();
+      if (ok) {
+        addExtractedFrame(outFile, `t=${ts.toFixed(2)}s`);
+        showToast(`已保存当前帧: ${ts.toFixed(2)}s`, 'success', { duration: 2500 });
+        updateStatusbar(null);
+      } else {
+        showToast('保存当前帧失败', 'error', { duration: 3000 });
+      }
+    }
+
+    // ===== 拖放视频文件 =====
+    let dragCounter = 0;
+    function hasFilesInTransfer(types) {
+      if (!types) return false;
+      for (let i = 0; i < types.length; i++) {
+        if (types[i] === 'Files') return true;
+      }
+      return false;
+    }
+
+    function setupDragDrop() {
+      window.addEventListener('dragenter', (e) => {
+        if (!hasFilesInTransfer(e.dataTransfer && e.dataTransfer.types)) return;
+        e.preventDefault();
+        dragCounter++;
+        document.body.classList.add('vi-drag-over');
+      });
+      window.addEventListener('dragover', (e) => {
+        if (!hasFilesInTransfer(e.dataTransfer && e.dataTransfer.types)) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      });
+      window.addEventListener('dragleave', (e) => {
+        if (!hasFilesInTransfer(e.dataTransfer && e.dataTransfer.types)) return;
+        dragCounter--;
+        if (dragCounter <= 0) {
+          dragCounter = 0;
+          document.body.classList.remove('vi-drag-over');
+        }
+      });
+      window.addEventListener('drop', async (e) => {
+        if (!hasFilesInTransfer(e.dataTransfer && e.dataTransfer.types)) return;
+        e.preventDefault();
+        dragCounter = 0;
+        document.body.classList.remove('vi-drag-over');
+        if (STATE.isExtracting) {
+          showToast('提取进行中，请先停止再拖入视频', 'warning', { duration: 2500 });
+          return;
+        }
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (!files || files.length === 0) return;
+        const f = files[0];
+        const p = f.path || f.name;
+        if (!p) {
+          showToast('无法获取拖入文件的路径', 'error', { duration: 3000 });
+          return;
+        }
+        log('拖放打开视频: ' + p, 'info');
+        loadVideo(p);
+      });
+    }
+
+    // ===== 初始化 =====
+    document.addEventListener('DOMContentLoaded', async () => {
+      log('视频帧提取工具已启动', 'info');
+
+      // 检测环境
+      if (!fs || !path) {
+        log('警告：未检测到 Node.js fs/path 模块，请在 Electron (nodeIntegration: true) 环境中运行', 'warning');
+      }
+      if (!childProcess) {
+        log('警告：child_process 不可用，提取功能无法使用', 'warning');
+      } else {
+        const ffmpegOk = await checkToolAvailable('ffmpeg');
+        const ffprobeOk = await checkToolAvailable('ffprobe');
+        if (!ffmpegOk) {
+          log('警告：未检测到 ffmpeg，请确认已安装并加入系统 PATH', 'warning');
+        } else {
+          log('ffmpeg 可用', 'success');
+        }
+        if (!ffprobeOk) {
+          log('警告：未检测到 ffprobe，视频信息获取可能失败', 'warning');
+        } else {
+          log('ffprobe 可用', 'success');
+        }
+      }
+
+      // 绑定事件
+      document.getElementById('openVideoBtn').addEventListener('click', browseVideo);
+      document.getElementById('videoFileInput').addEventListener('change', handleVideoFileInput);
+      document.getElementById('browseOutputBtn').addEventListener('click', browseOutputDir);
+
+      document.getElementById('extractBtn').addEventListener('click', startExtraction);
+      document.getElementById('extractActionBtn').addEventListener('click', startExtraction);
+      document.getElementById('stopBtn').addEventListener('click', stopExtraction);
+      document.getElementById('stopActionBtn').addEventListener('click', stopExtraction);
+
+      setupVideoPlayer();
+      setupModeSwitch();
+
+      // 共享 UI 增强：帮助注册、快捷键、拖放、最近记录、状态栏
+      setupHelp();
+      bindKeyboardShortcuts();
+      setupDragDrop();
+      setupRecentDropdown();
+      renderRecentDropdown();
+      updateStatusbar('idle');
+
+      log('就绪：请打开视频文件', 'info');
+    });
+  </script>
+</body>
+</html>

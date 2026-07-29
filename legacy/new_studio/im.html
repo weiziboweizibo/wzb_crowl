@@ -1,0 +1,2032 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>图片查看器 - Crowl</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <script src="../frontend/click-sound.js"></script>
+  <script src="../frontend/titlebar.js"></script>
+  <style>
+    /* ============================================================
+     * 图片查看器本地样式
+     * 设计：浅蓝白工具栏 + 深色图片显示区（图片更清晰）
+     * ============================================================ */
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: var(--font-family);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-top: 36px; /* 标题栏占位 */
+    }
+
+    /* ---------- 工具栏（浅蓝白风） ---------- */
+    .viewer-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 12px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+      border-bottom: 1px solid var(--border-light);
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .viewer-toolbar .btn {
+      padding: 6px 12px;
+      font-size: 12.5px;
+      min-height: 30px;
+    }
+
+    .viewer-toolbar .btn-icon {
+      padding: 6px 10px;
+      min-width: 32px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .toolbar-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 4px;
+      flex-shrink: 0;
+    }
+
+    .zoom-display {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary-dark);
+      min-width: 50px;
+      text-align: center;
+      padding: 0 4px;
+      font-family: var(--font-mono);
+    }
+
+    .toolbar-spacer { flex: 1; }
+
+    /* ---------- 幻灯片控制条 ---------- */
+    .slideshow-bar {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 16px;
+      background: linear-gradient(90deg, var(--primary-bg) 0%, var(--accent-bg) 100%);
+      border-bottom: 1px solid var(--primary-light);
+      font-size: 12.5px;
+      color: var(--primary-dark);
+      flex-shrink: 0;
+    }
+    .slideshow-bar.active { display: flex; }
+    .slideshow-bar label { font-weight: 600; }
+    .slideshow-bar input[type="range"] {
+      width: 160px;
+      accent-color: var(--primary);
+    }
+    .slideshow-interval-display {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      min-width: 36px;
+    }
+    .slideshow-progress {
+      flex: 1;
+      height: 4px;
+      background: rgba(59, 130, 246, 0.15);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .slideshow-progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary) 0%, var(--accent) 100%);
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+
+    /* ---------- 图片显示区（深色，使图片更清晰） ---------- */
+    .viewer-canvas {
+      flex: 1;
+      position: relative;
+      background:
+        radial-gradient(circle at 30% 20%, #1E293B 0%, #0F172A 80%);
+      overflow: hidden;
+      cursor: grab;
+      min-height: 200px;
+    }
+    .viewer-canvas.dragging { cursor: grabbing; }
+    .viewer-canvas.drag-over {
+      box-shadow: inset 0 0 0 3px var(--primary-light), inset 0 0 40px rgba(59, 130, 246, 0.25);
+    }
+
+    /* 深色背景上的科技网格 */
+    .viewer-canvas::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(rgba(59, 130, 246, 0.03) 1px, transparent 1px) 0 0 / 40px 40px,
+        linear-gradient(90deg, rgba(59, 130, 246, 0.03) 1px, transparent 1px) 0 0 / 40px 40px;
+      z-index: 1;
+    }
+
+    #viewer-image {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      max-width: none;
+      max-height: none;
+      transform-origin: center center;
+      transform: translate(-50%, -50%);
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+      z-index: 2;
+      will-change: transform;
+    }
+    #viewer-image.hidden { display: none; }
+
+    .empty-state {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: #64748B;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .empty-state .empty-icon {
+      font-size: 64px;
+      margin-bottom: 16px;
+      opacity: 0.4;
+    }
+    .empty-state .empty-text {
+      font-size: 14px;
+      opacity: 0.6;
+    }
+    .empty-state .empty-hint {
+      font-size: 11px;
+      margin-top: 8px;
+      opacity: 0.4;
+    }
+
+    /* 浮动小提示（左下角） */
+    .canvas-hint {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 4;
+      background: rgba(15, 23, 42, 0.7);
+      color: rgba(255, 255, 255, 0.85);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(59, 130, 246, 0.2);
+    }
+
+    /* ---------- 缩略图栏（底部） ---------- */
+    .thumbnail-bar {
+      display: flex;
+      gap: 6px;
+      padding: 8px 12px;
+      background: var(--bg-main);
+      border-top: 1px solid var(--border-light);
+      overflow-x: auto;
+      overflow-y: hidden;
+      flex-shrink: 0;
+      min-height: 88px;
+      max-height: 88px;
+      align-items: center;
+    }
+    .thumbnail-bar::-webkit-scrollbar { height: 6px; }
+
+    .thumbnail {
+      flex-shrink: 0;
+      width: 76px;
+      height: 72px;
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      position: relative;
+      background: var(--bg-tertiary);
+      transition: all 0.15s ease;
+    }
+    .thumbnail:hover {
+      border-color: var(--primary-light);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+    .thumbnail.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-glow), var(--shadow-md);
+    }
+    .thumbnail.active::after {
+      content: '';
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 6px;
+      height: 6px;
+      background: var(--primary);
+      border-radius: 50%;
+      box-shadow: 0 0 6px var(--primary);
+    }
+    .thumbnail img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+    .thumbnail.error::after {
+      content: '!';
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      color: var(--error);
+      background: var(--error-light);
+    }
+    .thumbnail.error img { display: none; }
+
+    .thumbnail-empty {
+      flex: 1;
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      padding: 20px;
+    }
+
+    /* ---------- 信息栏（底部） ---------- */
+    .info-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 6px 16px;
+      background: var(--bg-main);
+      border-top: 1px solid var(--border-light);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .info-bar::-webkit-scrollbar { height: 4px; }
+    .info-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .info-item .info-label {
+      color: var(--text-tertiary);
+      font-weight: 500;
+    }
+    .info-item .info-value {
+      color: var(--text-primary);
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+    .info-spacer { flex: 1; }
+    .info-index {
+      padding: 2px 8px;
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    /* ---------- 重命名弹窗 ---------- */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      backdrop-filter: blur(4px);
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-content {
+      background: var(--bg-main);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      width: 400px;
+      max-width: 90vw;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-light);
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+    .modal-close {
+      background: transparent;
+      border: none;
+      font-size: 22px;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      transition: all 0.15s;
+    }
+    .modal-close:hover {
+      background: var(--bg-tertiary);
+      color: var(--error);
+    }
+    .modal-body {
+      padding: 16px 18px;
+    }
+    .modal-body .input {
+      width: 100%;
+    }
+    .modal-hint {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      margin-top: 6px;
+    }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 12px 18px;
+      border-top: 1px solid var(--border-light);
+      background: var(--bg-secondary);
+    }
+
+    /* ---------- 历史面板 ---------- */
+    .history-panel {
+      position: fixed;
+      top: 60px;
+      right: 16px;
+      width: 320px;
+      max-height: 60vh;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      display: none;
+      flex-direction: column;
+      z-index: 9000;
+      overflow: hidden;
+    }
+    .history-panel.active { display: flex; }
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-light);
+      font-weight: 600;
+      font-size: 13px;
+      background: var(--bg-secondary);
+    }
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+    }
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+      font-size: 12px;
+    }
+    .history-item:hover {
+      background: var(--primary-bg);
+    }
+    .history-item-thumb {
+      width: 36px;
+      height: 36px;
+      border-radius: 4px;
+      object-fit: cover;
+      background: var(--bg-tertiary);
+      flex-shrink: 0;
+    }
+    .history-item-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .history-item-name {
+      color: var(--text-primary);
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .history-item-time {
+      color: var(--text-tertiary);
+      font-size: 10px;
+      font-family: var(--font-mono);
+      margin-top: 2px;
+    }
+    .history-empty {
+      text-align: center;
+      padding: 30px 12px;
+      color: var(--text-tertiary);
+      font-size: 12px;
+    }
+    .history-clear {
+      padding: 8px 12px;
+      border-top: 1px solid var(--border-light);
+      background: var(--bg-secondary);
+    }
+    .history-clear .btn {
+      width: 100%;
+      font-size: 12px;
+    }
+
+    /* ---------- Toast 通知 ---------- */
+    .toast-container {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 11000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 10px 18px;
+      background: rgba(30, 41, 59, 0.95);
+      color: #FFFFFF;
+      border-radius: 8px;
+      font-size: 12.5px;
+      box-shadow: var(--shadow-lg);
+      animation: toast-in 0.25s ease, toast-out 0.25s ease 2.4s forwards;
+      max-width: 400px;
+      text-align: center;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      backdrop-filter: blur(8px);
+    }
+    .toast.success { border-color: var(--success); }
+    .toast.error { border-color: var(--error); }
+    .toast.warning { border-color: var(--warning); }
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes toast-out {
+      from { opacity: 1; transform: translateY(0); }
+      to { opacity: 0; transform: translateY(-10px); }
+    }
+
+    /* ---------- 全屏样式 ---------- */
+    .viewer-canvas:fullscreen {
+      background: #000;
+    }
+    .viewer-canvas:fullscreen::before {
+      background:
+        linear-gradient(rgba(59, 130, 246, 0.02) 1px, transparent 1px) 0 0 / 60px 60px,
+        linear-gradient(90deg, rgba(59, 130, 246, 0.02) 1px, transparent 1px) 0 0 / 60px 60px;
+    }
+
+    /* 全屏时隐藏其他元素 */
+    :fullscreen .viewer-toolbar,
+    :fullscreen .slideshow-bar,
+    :fullscreen .thumbnail-bar,
+    :fullscreen .info-bar {
+      display: none !important;
+    }
+    :fullscreen body { padding-top: 0; }
+
+    /* ---------- 右键菜单 ---------- */
+    .im-context-menu {
+      position: fixed;
+      min-width: 168px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      padding: 4px 0;
+      z-index: 12000;
+      display: none;
+      font-size: 12.5px;
+    }
+    .im-context-menu.open { display: block; animation: im-ctx-in 0.12s ease; }
+    .im-context-item {
+      padding: 7px 14px;
+      cursor: pointer;
+      color: var(--text-primary);
+      transition: all var(--transition-fast);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .im-context-item:hover { background: var(--primary-bg); color: var(--primary-dark); }
+    .im-context-item.danger:hover { background: var(--error-light); color: var(--error); }
+    .im-context-item.disabled { color: var(--text-tertiary); cursor: not-allowed; }
+    .im-context-item.disabled:hover { background: transparent; color: var(--text-tertiary); }
+    .im-context-sep { height: 1px; background: var(--border-light); margin: 4px 0; }
+    @keyframes im-ctx-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ---------- 响应式 ---------- */
+    @media (max-width: 768px) {
+      .viewer-toolbar { padding: 6px 8px; gap: 2px; }
+      .viewer-toolbar .btn { padding: 6px 8px; font-size: 11.5px; }
+      .info-bar { font-size: 11px; gap: 10px; padding: 6px 10px; }
+    }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <script src="../frontend/crowl-ui.js"></script>
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <!-- ========== 工具栏 ========== -->
+  <div class="viewer-toolbar">
+    <button class="btn btn-primary" id="btn-open" title="打开图片 (O)">📁 打开</button>
+    <div class="toolbar-divider"></div>
+    <button class="btn btn-secondary btn-icon" id="btn-prev" title="上一张 (←)">◀</button>
+    <button class="btn btn-secondary btn-icon" id="btn-next" title="下一张 (→)">▶</button>
+    <div class="toolbar-divider"></div>
+    <button class="btn btn-secondary btn-icon" id="btn-zoom-out" title="缩小 (-)">−</button>
+    <span class="zoom-display" id="zoom-display">100%</span>
+    <button class="btn btn-secondary btn-icon" id="btn-zoom-in" title="放大 (+)">+</button>
+    <button class="btn btn-secondary" id="btn-fit" title="适应窗口 (F)">适应</button>
+    <button class="btn btn-secondary" id="btn-actual" title="实际大小 1:1 (1)">1:1</button>
+    <div class="toolbar-divider"></div>
+    <button class="btn btn-secondary btn-icon" id="btn-rotate-left" title="左转 90°">↺</button>
+    <button class="btn btn-secondary btn-icon" id="btn-rotate-right" title="右转 90°">↻</button>
+    <button class="btn btn-secondary" id="btn-flip-h" title="水平翻转">⇋ 翻转H</button>
+    <button class="btn btn-secondary" id="btn-flip-v" title="垂直翻转">⇅ 翻转V</button>
+    <div class="toolbar-divider"></div>
+    <button class="btn btn-secondary" id="btn-fullscreen" title="全屏 (F11 或双击)">⛶ 全屏</button>
+    <button class="btn btn-secondary" id="btn-slideshow" title="幻灯片播放">▶ 幻灯片</button>
+    <div class="toolbar-divider"></div>
+    <button class="btn btn-secondary" id="btn-copy" title="复制到剪贴板 (Ctrl+C)">📋 复制</button>
+    <button class="btn btn-secondary" id="btn-rename" title="重命名 (F2)">✎ 重命名</button>
+    <button class="btn btn-danger" id="btn-delete" title="删除（移到回收站）(Del)">🗑 删除</button>
+    <div class="toolbar-spacer"></div>
+    <button class="btn btn-ghost" id="btn-history" title="浏览历史">🕐 历史</button>
+  </div>
+
+  <!-- ========== 幻灯片控制条 ========== -->
+  <div class="slideshow-bar" id="slideshow-bar">
+    <label>📍 幻灯片播放中</label>
+    <label>间隔：</label>
+    <input type="range" id="slideshow-interval" min="1" max="10" value="3" step="1">
+    <span class="slideshow-interval-display" id="slideshow-interval-display">3秒</span>
+    <div class="slideshow-progress">
+      <div class="slideshow-progress-bar" id="slideshow-progress-bar"></div>
+    </div>
+    <button class="btn btn-danger" id="btn-stop-slideshow">■ 停止</button>
+  </div>
+
+  <!-- ========== 图片显示区（深色） ========== -->
+  <div class="viewer-canvas" id="viewer-canvas">
+    <img id="viewer-image" class="hidden" alt="" draggable="false">
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">🖼️</div>
+      <div class="empty-text">拖拽图片到此处，或点击"打开"按钮</div>
+      <div class="empty-hint">支持 PNG / JPG / GIF / BMP / WEBP / SVG</div>
+    </div>
+    <div class="canvas-hint" id="canvas-hint" style="display: none;">
+      ← → 切换 · 滚轮缩放 · 拖动平移 · 双击全屏
+    </div>
+  </div>
+
+  <!-- ========== 缩略图栏 ========== -->
+  <div class="thumbnail-bar" id="thumbnail-bar">
+    <div class="thumbnail-empty">打开图片后将显示同目录所有图片的缩略图</div>
+  </div>
+
+  <!-- ========== 信息栏 ========== -->
+  <div class="info-bar" id="info-bar">
+    <span class="info-item">
+      <span class="info-label">文件名：</span>
+      <span class="info-value" id="info-name">-</span>
+    </span>
+    <span class="info-item">
+      <span class="info-label">尺寸：</span>
+      <span class="info-value" id="info-size">-</span>
+    </span>
+    <span class="info-item">
+      <span class="info-label">文件大小：</span>
+      <span class="info-value" id="info-filesize">-</span>
+    </span>
+    <span class="info-item">
+      <span class="info-label">格式：</span>
+      <span class="info-value" id="info-format">-</span>
+    </span>
+    <span class="info-item">
+      <span class="info-label">EXIF：</span>
+      <span class="info-value" id="info-exif">-</span>
+    </span>
+    <span class="info-spacer"></span>
+    <span class="info-index" id="info-index">0 / 0</span>
+  </div>
+
+  <!-- ========== 隐藏文件输入 ========== -->
+  <input type="file" id="file-input" accept=".png,.jpg,.jpeg,.gif,.bmp,.webp,.svg,image/*" style="display: none;">
+
+  <!-- ========== 重命名弹窗 ========== -->
+  <div class="modal-overlay" id="rename-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span>✎ 重命名图片</span>
+        <button class="modal-close" id="rename-close" title="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="rename-input" class="input" placeholder="输入新文件名（不含扩展名）">
+        <div class="modal-hint">扩展名将自动保留。按 Enter 确认，Esc 取消。</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="rename-cancel">取消</button>
+        <button class="btn btn-primary" id="rename-confirm">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 历史面板 ========== -->
+  <div class="history-panel" id="history-panel">
+    <div class="history-header">
+      <span>🕐 浏览历史</span>
+      <button class="modal-close" id="history-close" title="关闭">×</button>
+    </div>
+    <div class="history-list" id="history-list">
+      <div class="history-empty">暂无浏览历史</div>
+    </div>
+    <div class="history-clear">
+      <button class="btn btn-ghost" id="btn-clear-history">清空历史</button>
+    </div>
+  </div>
+
+  <!-- ========== Toast 容器 ========== -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script>
+    'use strict';
+    /* ============================================================
+     * 图片查看器逻辑
+     * 功能：打开/拖拽/缩略图栏/上一张下一张/缩放/平移/旋转/翻转/
+     *       全屏/幻灯片/信息栏/EXIF/复制/重命名/删除/历史
+     * ============================================================ */
+
+    // ---------- 日志输出（统一格式：[IM][级别] 消息） ----------
+    function log(msg, level) {
+      const prefix = '[IM]';
+      if (level === 'error') console.error(prefix, '[ERROR]', msg);
+      else if (level === 'warning') console.warn(prefix, '[WARN]', msg);
+      else console.log(prefix, '[INFO]', msg);
+    }
+    log('图片查看器脚本启动', 'info');
+
+    // ---------- Electron 模块加载 ----------
+    let fs = null, path = null, electron = null, shell = null, clipboard = null, nativeImage = null;
+    try {
+      if (typeof require === 'function') {
+        fs = require('fs');
+        path = require('path');
+        electron = require('electron');
+        shell = electron.shell;
+        clipboard = electron.clipboard;
+        nativeImage = electron.nativeImage;
+        log('Electron 模块加载成功', 'info');
+      }
+    } catch (e) {
+      log('Electron 模块加载失败（将运行于浏览器降级模式）: ' + e.message, 'warning');
+    }
+
+    // ---------- 常量 ----------
+    const SUPPORTED_EXTS = ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.svg'];
+    const MIN_ZOOM = 0.05;
+    const MAX_ZOOM = 20;
+    const ZOOM_STEP = 0.1;
+    const WHEEL_ZOOM_FACTOR = 1.15;
+    const MAX_HISTORY = 50;
+
+    // ---------- 状态 ----------
+    const state = {
+      currentImagePath: null,
+      imageList: [],
+      currentIndex: -1,
+      zoomFactor: 1.0,
+      fitZoom: 1.0,
+      rotation: 0,        // 0 / 90 / 180 / 270
+      flipH: false,
+      flipV: false,
+      offsetX: 0,
+      offsetY: 0,
+      isDragging: false,
+      dragStartX: 0,
+      dragStartY: 0,
+      dragStartOffsetX: 0,
+      dragStartOffsetY: 0,
+      isFullscreen: false,
+      fitMode: true,      // 是否处于"适应窗口"模式（窗口 resize 时自动 refit）
+      // 幻灯片
+      isSlideshow: false,
+      slideshowInterval: 3,
+      slideshowTimer: null,
+      slideshowProgressTimer: null,
+      slideshowStartTime: 0,
+      // 历史
+      history: []
+    };
+
+    // ---------- DOM 引用 ----------
+    const viewerCanvas = document.getElementById('viewer-canvas');
+    const viewerImage = document.getElementById('viewer-image');
+    const emptyState = document.getElementById('empty-state');
+    const canvasHint = document.getElementById('canvas-hint');
+    const fileInput = document.getElementById('file-input');
+    const thumbnailBar = document.getElementById('thumbnail-bar');
+    const zoomDisplay = document.getElementById('zoom-display');
+
+    // 信息栏
+    const infoName = document.getElementById('info-name');
+    const infoSize = document.getElementById('info-size');
+    const infoFileSize = document.getElementById('info-filesize');
+    const infoFormat = document.getElementById('info-format');
+    const infoExif = document.getElementById('info-exif');
+    const infoIndex = document.getElementById('info-index');
+
+    // 幻灯片
+    const slideshowBar = document.getElementById('slideshow-bar');
+    const slideshowIntervalInput = document.getElementById('slideshow-interval');
+    const slideshowIntervalDisplay = document.getElementById('slideshow-interval-display');
+    const slideshowProgressBar = document.getElementById('slideshow-progress-bar');
+
+    // 重命名弹窗
+    const renameModal = document.getElementById('rename-modal');
+    const renameInput = document.getElementById('rename-input');
+
+    // 历史
+    const historyPanel = document.getElementById('history-panel');
+    const historyList = document.getElementById('history-list');
+
+    // Toast
+    const toastContainer = document.getElementById('toast-container');
+
+    // ---------- Toast 通知（优先使用全局 crowlToast，回退到本地实现） ----------
+    function showToast(message, type) {
+      if (typeof crowlToast === 'function') {
+        crowlToast(message, type || 'info');
+        return;
+      }
+      const toast = document.createElement('div');
+      toast.className = 'toast' + (type ? ' ' + type : '');
+      toast.textContent = message;
+      toastContainer.appendChild(toast);
+      setTimeout(() => {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      }, 2800);
+    }
+
+    // ---------- 文件路径工具 ----------
+    function pathToUrl(p) {
+      if (!p) return '';
+      // Windows 路径转 file:// URL
+      const normalized = p.replace(/\\/g, '/');
+      if (/^[a-zA-Z]:/.test(normalized)) {
+        return 'file:///' + encodeURIComponent(normalized).replace(/%2F/g, '/').replace(/%3A/g, ':');
+      }
+      return 'file://' + encodeURIComponent(normalized).replace(/%2F/g, '/');
+    }
+
+    function formatFileSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+      if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+    }
+
+    // ---------- 应用变换 ----------
+    function applyTransform() {
+      const sx = state.zoomFactor * (state.flipH ? -1 : 1);
+      const sy = state.zoomFactor * (state.flipV ? -1 : 1);
+      viewerImage.style.transform =
+        'translate(-50%, -50%) ' +
+        'translate(' + state.offsetX + 'px, ' + state.offsetY + 'px) ' +
+        'rotate(' + state.rotation + 'deg) ' +
+        'scale(' + sx + ', ' + sy + ')';
+      zoomDisplay.textContent = Math.round(state.zoomFactor * 100) + '%';
+    }
+
+    // ---------- 适应窗口缩放 ----------
+    function computeFitZoom() {
+      if (!viewerImage.naturalWidth || !viewerImage.naturalHeight) return 1.0;
+      const cw = viewerCanvas.clientWidth - 24;
+      const ch = viewerCanvas.clientHeight - 24;
+      const iw = viewerImage.naturalWidth;
+      const ih = viewerImage.naturalHeight;
+      // 旋转 90/270 时显示尺寸宽高互换
+      let displayW = iw, displayH = ih;
+      if (state.rotation === 90 || state.rotation === 270) {
+        displayW = ih;
+        displayH = iw;
+      }
+      if (cw <= 0 || ch <= 0) return 1.0;
+      return Math.min(cw / displayW, ch / displayH);
+    }
+
+    function fitToWindow() {
+      state.fitMode = true;
+      state.zoomFactor = computeFitZoom();
+      state.offsetX = 0;
+      state.offsetY = 0;
+      applyTransform();
+      log('调用 fitToWindow: zoom=' + state.zoomFactor.toFixed(3), 'info');
+    }
+
+    function actualSize() {
+      state.fitMode = false;
+      state.zoomFactor = 1.0;
+      state.offsetX = 0;
+      state.offsetY = 0;
+      applyTransform();
+      log('调用 actualSize: 1:1', 'info');
+    }
+
+    function zoomIn() {
+      if (!state.currentImagePath) return;
+      state.fitMode = false;
+      state.zoomFactor = Math.min(state.zoomFactor * (1 + ZOOM_STEP), MAX_ZOOM);
+      applyTransform();
+    }
+
+    function zoomOut() {
+      if (!state.currentImagePath) return;
+      state.fitMode = false;
+      state.zoomFactor = Math.max(state.zoomFactor / (1 + ZOOM_STEP), MIN_ZOOM);
+      applyTransform();
+    }
+
+    function resetZoom() {
+      if (!state.currentImagePath) return;
+      fitToWindow();
+    }
+
+    // ---------- 旋转/翻转 ----------
+    function rotateLeft() {
+      if (!state.currentImagePath) return;
+      state.rotation = (state.rotation - 90 + 360) % 360;
+      if (state.fitMode) {
+        state.zoomFactor = computeFitZoom();
+      }
+      applyTransform();
+      log('调用 rotateLeft: rotation=' + state.rotation, 'info');
+    }
+
+    function rotateRight() {
+      if (!state.currentImagePath) return;
+      state.rotation = (state.rotation + 90) % 360;
+      if (state.fitMode) {
+        state.zoomFactor = computeFitZoom();
+      }
+      applyTransform();
+      log('调用 rotateRight: rotation=' + state.rotation, 'info');
+    }
+
+    function flipH() {
+      if (!state.currentImagePath) return;
+      state.flipH = !state.flipH;
+      applyTransform();
+      log('调用 flipH: flipH=' + state.flipH, 'info');
+    }
+
+    function flipV() {
+      if (!state.currentImagePath) return;
+      state.flipV = !state.flipV;
+      applyTransform();
+      log('调用 flipV: flipV=' + state.flipV, 'info');
+    }
+
+    // ---------- 加载图片 ----------
+    function loadImage(imagePath) {
+      if (!imagePath) return;
+      log('调用 loadImage: ' + imagePath, 'info');
+
+      // 加入历史
+      addToHistory(imagePath);
+
+      // 加载同目录图片列表
+      loadDirectoryImages(imagePath);
+
+      // 重置变换状态
+      state.currentImagePath = imagePath;
+      state.zoomFactor = 1.0;
+      state.rotation = 0;
+      state.flipH = false;
+      state.flipV = false;
+      state.offsetX = 0;
+      state.offsetY = 0;
+      state.fitMode = true;
+
+      emptyState.style.display = 'none';
+      canvasHint.style.display = 'block';
+      viewerImage.classList.remove('hidden');
+
+      const url = pathToUrl(imagePath);
+      viewerImage.onload = function() {
+        if (state.fitMode) {
+          state.zoomFactor = computeFitZoom();
+        }
+        applyTransform();
+        updateInfoBar();
+        updateThumbnailSelection();
+        log('启动: 图片加载成功 - ' + path.basename(imagePath), 'info');
+      };
+      viewerImage.onerror = function() {
+        showToast('无法加载图片: ' + (path ? path.basename(imagePath) : imagePath), 'error');
+        log('报错: 图片加载失败 - ' + imagePath, 'error');
+        emptyState.style.display = 'block';
+        canvasHint.style.display = 'none';
+        viewerImage.classList.add('hidden');
+      };
+      viewerImage.src = url;
+    }
+
+    // ---------- 加载同目录图片列表 ----------
+    function loadDirectoryImages(imagePath) {
+      if (!fs || !path) {
+        state.imageList = [imagePath];
+        state.currentIndex = 0;
+        renderThumbnails();
+        return;
+      }
+      try {
+        const dir = path.dirname(imagePath);
+        const files = fs.readdirSync(dir);
+        state.imageList = files
+          .filter(f => SUPPORTED_EXTS.includes(path.extname(f).toLowerCase()))
+          .map(f => path.join(dir, f))
+          .sort();
+        state.currentIndex = state.imageList.indexOf(imagePath);
+        if (state.currentIndex === -1) {
+          state.imageList = [imagePath];
+          state.currentIndex = 0;
+        }
+        renderThumbnails();
+      } catch (e) {
+        log('报错: 加载目录图片失败 - ' + e.message, 'error');
+        state.imageList = [imagePath];
+        state.currentIndex = 0;
+        renderThumbnails();
+      }
+    }
+
+    // ---------- 渲染缩略图栏 ----------
+    function renderThumbnails() {
+      thumbnailBar.innerHTML = '';
+      if (state.imageList.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'thumbnail-empty';
+        empty.textContent = '打开图片后将显示同目录所有图片的缩略图';
+        thumbnailBar.appendChild(empty);
+        return;
+      }
+      state.imageList.forEach((imgPath, index) => {
+        const thumb = document.createElement('div');
+        thumb.className = 'thumbnail';
+        if (index === state.currentIndex) thumb.classList.add('active');
+        thumb.dataset.index = index;
+        thumb.title = path ? path.basename(imgPath) : imgPath;
+
+        const img = document.createElement('img');
+        img.src = pathToUrl(imgPath);
+        img.loading = 'lazy';
+        img.onerror = function() {
+          thumb.classList.add('error');
+        };
+
+        thumb.appendChild(img);
+        thumb.addEventListener('click', function() {
+          loadImage(imgPath);
+        });
+        thumbnailBar.appendChild(thumb);
+      });
+    }
+
+    function updateThumbnailSelection() {
+      const thumbs = thumbnailBar.querySelectorAll('.thumbnail');
+      thumbs.forEach((t, i) => {
+        if (i === state.currentIndex) {
+          t.classList.add('active');
+          t.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        } else {
+          t.classList.remove('active');
+        }
+      });
+    }
+
+    // ---------- 上一张/下一张 ----------
+    function prevImage() {
+      if (state.imageList.length === 0) {
+        showToast('没有可浏览的图片', 'warning');
+        return;
+      }
+      state.currentIndex = (state.currentIndex - 1 + state.imageList.length) % state.imageList.length;
+      log('调用 prevImage: index=' + state.currentIndex, 'info');
+      loadImage(state.imageList[state.currentIndex]);
+    }
+
+    function nextImage() {
+      if (state.imageList.length === 0) {
+        showToast('没有可浏览的图片', 'warning');
+        return;
+      }
+      state.currentIndex = (state.currentIndex + 1) % state.imageList.length;
+      log('调用 nextImage: index=' + state.currentIndex, 'info');
+      loadImage(state.imageList[state.currentIndex]);
+    }
+
+    // ---------- 信息栏更新 ----------
+    function updateInfoBar() {
+      if (!state.currentImagePath) {
+        infoName.textContent = '-';
+        infoSize.textContent = '-';
+        infoFileSize.textContent = '-';
+        infoFormat.textContent = '-';
+        infoExif.textContent = '-';
+        infoIndex.textContent = '0 / 0';
+        return;
+      }
+      const p = state.currentImagePath;
+      const basename = path ? path.basename(p) : p.split(/[\\/]/).pop();
+      const ext = path ? path.extname(p).slice(1).toUpperCase() : '';
+      const iw = viewerImage.naturalWidth || 0;
+      const ih = viewerImage.naturalHeight || 0;
+
+      infoName.textContent = basename;
+      infoSize.textContent = iw + ' × ' + ih;
+      infoFormat.textContent = ext || '-';
+      infoIndex.textContent = (state.currentIndex + 1) + ' / ' + state.imageList.length;
+
+      // 文件大小
+      if (fs) {
+        try {
+          const stat = fs.statSync(p);
+          infoFileSize.textContent = formatFileSize(stat.size);
+        } catch (e) {
+          infoFileSize.textContent = '-';
+        }
+      } else {
+        infoFileSize.textContent = '-';
+      }
+
+      // EXIF（仅 JPEG）
+      infoExif.textContent = '检测中...';
+      readExifAsync(p).then(exifInfo => {
+        if (!exifInfo.hasExif) {
+          infoExif.textContent = '无';
+        } else {
+          const parts = [];
+          if (exifInfo.orientation && exifInfo.orientation !== 1) parts.push('方向=' + exifInfo.orientation);
+          if (exifInfo.make) parts.push(exifInfo.make);
+          if (exifInfo.model) parts.push(exifInfo.model);
+          if (exifInfo.dateTime) parts.push(exifInfo.dateTime);
+          infoExif.textContent = parts.length ? parts.join(' · ') : '有';
+        }
+      }).catch(() => {
+        infoExif.textContent = '无';
+      });
+    }
+
+    // ---------- EXIF 解析（JPEG） ----------
+    function readExifAsync(imagePath) {
+      return new Promise((resolve) => {
+        const result = { hasExif: false, orientation: 1, make: '', model: '', dateTime: '' };
+        if (!fs || !path) return resolve(result);
+        const ext = path.extname(imagePath).toLowerCase();
+        // 仅 JPEG 有标准 EXIF
+        if (ext !== '.jpg' && ext !== '.jpeg') return resolve(result);
+
+        try {
+          const buffer = fs.readFileSync(imagePath);
+          const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+          parseExif(arrayBuffer, result);
+        } catch (e) {
+          log('报错: EXIF 读取失败 - ' + e.message, 'warning');
+        }
+        resolve(result);
+      });
+    }
+
+    function parseExif(arrayBuffer, result) {
+      const view = new DataView(arrayBuffer);
+      if (view.byteLength < 4) return;
+      // JPEG SOI
+      if (view.getUint16(0) !== 0xFFD8) return;
+
+      let offset = 2;
+      while (offset < view.byteLength - 4) {
+        const marker = view.getUint16(offset);
+        offset += 2;
+
+        if (marker === 0xFFE1) {  // APP1
+          const length = view.getUint16(offset);
+          offset += 2;
+          // "Exif\0\0"
+          if (view.getUint32(offset) === 0x45786966 && view.getUint16(offset + 4) === 0x0000) {
+            result.hasExif = true;
+            const tiffStart = offset + 6;
+            try {
+              parseTiff(view, tiffStart, result);
+            } catch (e) {
+              log('报错: TIFF 解析失败 - ' + e.message, 'warning');
+            }
+            return;
+          }
+          offset += length - 2;
+        } else if (marker === 0xFFDA) {  // SOS
+          return;
+        } else if ((marker & 0xFF00) !== 0xFF00) {
+          return;
+        } else {
+          const length = view.getUint16(offset);
+          offset += length;
+        }
+      }
+    }
+
+    function parseTiff(view, tiffStart, result) {
+      const byteOrder = view.getUint16(tiffStart);
+      const littleEndian = (byteOrder === 0x4949);
+      // const bigEndian = (byteOrder === 0x4D4D);
+      if (view.getUint16(tiffStart + 2, littleEndian) !== 0x002A) return;
+      const ifdOffset = view.getUint32(tiffStart + 4, littleEndian);
+      parseIfd(view, tiffStart + ifdOffset, littleEndian, tiffStart, result);
+
+      // 解析 EXIF Sub IFD（包含更详细的拍摄信息）
+      // 为简化实现，这里只读取 IFD0 中的基础标签
+    }
+
+    function parseIfd(view, ifdStart, littleEndian, tiffStart, result) {
+      if (ifdStart + 2 > view.byteLength) return;
+      const count = view.getUint16(ifdStart, littleEndian);
+      for (let i = 0; i < count; i++) {
+        const entryOffset = ifdStart + 2 + i * 12;
+        if (entryOffset + 12 > view.byteLength) break;
+        const tag = view.getUint16(entryOffset, littleEndian);
+        const type = view.getUint16(entryOffset + 2, littleEndian);
+        const numValues = view.getUint32(entryOffset + 4, littleEndian);
+        const valueOffset = entryOffset + 8;
+
+        if (tag === 0x0112) {  // Orientation
+          result.orientation = view.getUint16(valueOffset, littleEndian);
+        } else if (tag === 0x010F) {  // Make
+          result.make = readExifString(view, valueOffset, type, numValues, littleEndian, tiffStart);
+        } else if (tag === 0x0110) {  // Model
+          result.model = readExifString(view, valueOffset, type, numValues, littleEndian, tiffStart);
+        } else if (tag === 0x0132) {  // DateTime
+          result.dateTime = readExifString(view, valueOffset, type, numValues, littleEndian, tiffStart);
+        }
+      }
+    }
+
+    function readExifString(view, valueOffset, type, numValues, littleEndian, tiffStart) {
+      try {
+        if (type !== 2) return '';  // 仅 ASCII
+        let strStart = valueOffset;
+        if (numValues > 4) {
+          strStart = tiffStart + view.getUint32(valueOffset, littleEndian);
+        }
+        let str = '';
+        for (let i = 0; i < numValues - 1; i++) {
+          if (strStart + i >= view.byteLength) break;
+          const c = view.getUint8(strStart + i);
+          if (c === 0) break;
+          str += String.fromCharCode(c);
+        }
+        return str.trim();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    // ---------- 复制到剪贴板 ----------
+    async function copyToClipboard() {
+      if (!state.currentImagePath) {
+        showToast('没有图片可复制', 'warning');
+        return;
+      }
+      log('调用 copyToClipboard', 'info');
+
+      // 优先使用 Electron nativeImage（位图最稳）
+      if (nativeImage && state.currentImagePath) {
+        try {
+          const nativeImg = nativeImage.createFromPath(state.currentImagePath);
+          if (!nativeImg.isEmpty()) {
+            clipboard.writeImage(nativeImg);
+            showToast('已复制到剪贴板', 'success');
+            log('启动: nativeImage 复制成功', 'info');
+            return;
+          }
+        } catch (e) {
+          log('报错: nativeImage 复制失败 - ' + e.message + '，尝试 canvas 方式', 'warning');
+        }
+      }
+
+      // 降级：canvas + Clipboard API
+      try {
+        const img = viewerImage;
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        canvas.toBlob(async (blob) => {
+          try {
+            if (navigator.clipboard && navigator.clipboard.write) {
+              await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+              showToast('已复制到剪贴板', 'success');
+              log('启动: canvas + Clipboard API 复制成功', 'info');
+            } else {
+              showToast('剪贴板 API 不可用', 'error');
+              log('报错: navigator.clipboard.write 不可用', 'error');
+            }
+          } catch (err) {
+            showToast('复制失败: ' + err.message, 'error');
+            log('报错: Clipboard API 复制失败 - ' + err.message, 'error');
+          }
+        }, 'image/png');
+      } catch (err) {
+        showToast('复制失败: ' + err.message, 'error');
+        log('报错: 复制失败 - ' + err.message, 'error');
+      }
+    }
+
+    // ---------- 重命名 ----------
+    function showRenameModal() {
+      if (!state.currentImagePath) {
+        showToast('没有图片可重命名', 'warning');
+        return;
+      }
+      const basename = path ? path.basename(state.currentImagePath) : state.currentImagePath.split(/[\\/]/).pop();
+      const ext = path ? path.extname(basename) : '';
+      const nameWithoutExt = basename.slice(0, basename.length - ext.length);
+      renameInput.value = nameWithoutExt;
+      renameModal.classList.add('active');
+      setTimeout(() => {
+        renameInput.focus();
+        renameInput.select();
+      }, 50);
+      log('调用 showRenameModal', 'info');
+    }
+
+    function hideRenameModal() {
+      renameModal.classList.remove('active');
+    }
+
+    function confirmRename() {
+      const newName = renameInput.value.trim();
+      if (!newName) {
+        showToast('文件名不能为空', 'warning');
+        return;
+      }
+      // 禁止非法字符
+      if (/[\\/:*?"<>|]/.test(newName)) {
+        showToast('文件名包含非法字符 \\ / : * ? " < > |', 'error');
+        return;
+      }
+      if (!fs || !path) {
+        showToast('文件系统不可用', 'error');
+        return;
+      }
+      const oldPath = state.currentImagePath;
+      const dir = path.dirname(oldPath);
+      const ext = path.extname(oldPath);
+      const newPath = path.join(dir, newName + ext);
+
+      if (fs.existsSync(newPath)) {
+        showToast('目标文件已存在', 'error');
+        return;
+      }
+      try {
+        fs.renameSync(oldPath, newPath);
+        log('启动: 重命名成功 - ' + oldPath + ' -> ' + newPath, 'info');
+        showToast('重命名成功', 'success');
+        // 更新缩略图栏
+        if (state.currentIndex >= 0 && state.currentIndex < state.imageList.length) {
+          state.imageList[state.currentIndex] = newPath;
+        }
+        hideRenameModal();
+        loadImage(newPath);
+      } catch (e) {
+        showToast('重命名失败: ' + e.message, 'error');
+        log('报错: 重命名失败 - ' + e.message, 'error');
+      }
+    }
+
+    // ---------- 删除（移到回收站） ----------
+    async function deleteImage() {
+      if (!state.currentImagePath) {
+        showToast('没有图片可删除', 'warning');
+        return;
+      }
+      const basename = path ? path.basename(state.currentImagePath) : state.currentImagePath;
+      const ok = await crowlConfirm({
+        title: '确认删除',
+        message: '确认删除 "' + basename + '" 吗？',
+        detail: '文件将被移动到回收站。',
+        tone: 'danger',
+        confirmText: '删除',
+        cancelText: '取消'
+      });
+      if (!ok) return;
+
+      if (!shell || !shell.trashItem) {
+        showToast('shell.trashItem 不可用（需在 Electron 环境运行）', 'error');
+        log('报错: shell.trashItem 不可用', 'error');
+        return;
+      }
+      try {
+        await shell.trashItem(state.currentImagePath);
+        log('启动: 已移到回收站 - ' + state.currentImagePath, 'info');
+        showToast('已移到回收站', 'success');
+
+        // 从列表移除并加载下一张
+        const deletedIndex = state.currentIndex;
+        state.imageList.splice(deletedIndex, 1);
+
+        if (state.imageList.length > 0) {
+          const newIndex = Math.min(deletedIndex, state.imageList.length - 1);
+          state.currentIndex = newIndex - 1; // 因为 loadImage 不会改变 index，nextImage 会 +1
+          // 直接加载 newIndex
+          state.currentIndex = newIndex;
+          loadImage(state.imageList[newIndex]);
+        } else {
+          state.currentImagePath = null;
+          state.currentIndex = -1;
+          viewerImage.src = '';
+          viewerImage.classList.add('hidden');
+          emptyState.style.display = 'block';
+          canvasHint.style.display = 'none';
+          state.zoomFactor = 1.0;
+          state.rotation = 0;
+          state.flipH = false;
+          state.flipV = false;
+          state.offsetX = 0;
+          state.offsetY = 0;
+          applyTransform();
+          updateInfoBar();
+          renderThumbnails();
+        }
+      } catch (e) {
+        showToast('删除失败: ' + e.message, 'error');
+        log('报错: 删除失败 - ' + e.message, 'error');
+      }
+    }
+
+    // ---------- 全屏 ----------
+    function toggleFullscreen() {
+      log('调用 toggleFullscreen', 'info');
+      if (!document.fullscreenElement) {
+        viewerCanvas.requestFullscreen().then(() => {
+          state.isFullscreen = true;
+          log('启动: 进入全屏', 'info');
+          // 全屏后重新适应
+          if (state.fitMode && state.currentImagePath) {
+            setTimeout(() => {
+              state.zoomFactor = computeFitZoom();
+              applyTransform();
+            }, 100);
+          }
+        }).catch(err => {
+          showToast('无法进入全屏: ' + err.message, 'error');
+          log('报错: 进入全屏失败 - ' + err.message, 'error');
+        });
+      } else {
+        document.exitFullscreen().then(() => {
+          state.isFullscreen = false;
+          log('停止: 退出全屏', 'info');
+          if (state.fitMode && state.currentImagePath) {
+            setTimeout(() => {
+              state.zoomFactor = computeFitZoom();
+              applyTransform();
+            }, 100);
+          }
+        });
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      state.isFullscreen = !!document.fullscreenElement;
+    });
+
+    // ---------- 幻灯片 ----------
+    function startSlideshow() {
+      if (state.imageList.length === 0) {
+        showToast('没有可播放的图片', 'warning');
+        return;
+      }
+      state.isSlideshow = true;
+      slideshowBar.classList.add('active');
+      log('启动: 幻灯片播放 - 间隔 ' + state.slideshowInterval + ' 秒', 'info');
+      scheduleNextSlide();
+    }
+
+    function scheduleNextSlide() {
+      if (!state.isSlideshow) return;
+      state.slideshowStartTime = Date.now();
+      const intervalMs = state.slideshowInterval * 1000;
+
+      // 进度条更新
+      if (state.slideshowProgressTimer) clearInterval(state.slideshowProgressTimer);
+      state.slideshowProgressTimer = setInterval(() => {
+        if (!state.isSlideshow) return;
+        const elapsed = Date.now() - state.slideshowStartTime;
+        const pct = Math.min(100, (elapsed / intervalMs) * 100);
+        slideshowProgressBar.style.width = pct + '%';
+      }, 50);
+
+      if (state.slideshowTimer) clearTimeout(state.slideshowTimer);
+      state.slideshowTimer = setTimeout(() => {
+        if (!state.isSlideshow) return;
+        slideshowProgressBar.style.width = '0%';
+        nextImage();
+        scheduleNextSlide();
+      }, intervalMs);
+    }
+
+    function stopSlideshow() {
+      if (!state.isSlideshow) return;
+      state.isSlideshow = false;
+      slideshowBar.classList.remove('active');
+      slideshowProgressBar.style.width = '0%';
+      if (state.slideshowTimer) {
+        clearTimeout(state.slideshowTimer);
+        state.slideshowTimer = null;
+      }
+      if (state.slideshowProgressTimer) {
+        clearInterval(state.slideshowProgressTimer);
+        state.slideshowProgressTimer = null;
+      }
+      log('停止: 幻灯片播放', 'info');
+    }
+
+    // ---------- 历史 ----------
+    function addToHistory(imagePath) {
+      // 去重（移除已存在的）
+      state.history = state.history.filter(h => h.path !== imagePath);
+      // 添加到顶部
+      state.history.unshift({
+        path: imagePath,
+        name: path ? path.basename(imagePath) : imagePath.split(/[\\/]/).pop(),
+        time: new Date()
+      });
+      // 限制长度
+      if (state.history.length > MAX_HISTORY) {
+        state.history = state.history.slice(0, MAX_HISTORY);
+      }
+      renderHistory();
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = '';
+      if (state.history.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'history-empty';
+        empty.textContent = '暂无浏览历史';
+        historyList.appendChild(empty);
+        return;
+      }
+      state.history.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        div.title = item.path;
+
+        const thumb = document.createElement('img');
+        thumb.className = 'history-item-thumb';
+        thumb.src = pathToUrl(item.path);
+        thumb.onerror = function() {
+          this.style.background = 'var(--bg-tertiary)';
+          this.src = '';
+        };
+
+        const info = document.createElement('div');
+        info.className = 'history-item-info';
+        const name = document.createElement('div');
+        name.className = 'history-item-name';
+        name.textContent = item.name;
+        const time = document.createElement('div');
+        time.className = 'history-item-time';
+        time.textContent = formatTime(item.time);
+        info.appendChild(name);
+        info.appendChild(time);
+
+        div.appendChild(thumb);
+        div.appendChild(info);
+        div.addEventListener('click', () => {
+          loadImage(item.path);
+          hideHistoryPanel();
+        });
+        historyList.appendChild(div);
+      });
+    }
+
+    function formatTime(date) {
+      const d = new Date(date);
+      const pad = n => (n < 10 ? '0' + n : n);
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+             ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    function toggleHistoryPanel() {
+      if (historyPanel.classList.contains('active')) {
+        hideHistoryPanel();
+      } else {
+        historyPanel.classList.add('active');
+        log('调用 toggleHistoryPanel: 显示', 'info');
+      }
+    }
+
+    function hideHistoryPanel() {
+      historyPanel.classList.remove('active');
+    }
+
+    function clearHistory() {
+      state.history = [];
+      renderHistory();
+      showToast('历史已清空', 'success');
+      log('调用 clearHistory', 'info');
+    }
+
+    // ---------- 事件绑定 ----------
+
+    // 打开按钮
+    document.getElementById('btn-open').addEventListener('click', () => {
+      fileInput.click();
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file && file.path) {
+        loadImage(file.path);
+      } else if (file) {
+        // 浏览器降级：使用 URL.createObjectURL
+        const url = URL.createObjectURL(file);
+        loadImage(url);
+      }
+      fileInput.value = '';
+    });
+
+    // 上一张/下一张
+    document.getElementById('btn-prev').addEventListener('click', prevImage);
+    document.getElementById('btn-next').addEventListener('click', nextImage);
+
+    // 缩放
+    document.getElementById('btn-zoom-in').addEventListener('click', zoomIn);
+    document.getElementById('btn-zoom-out').addEventListener('click', zoomOut);
+    document.getElementById('btn-fit').addEventListener('click', fitToWindow);
+    document.getElementById('btn-actual').addEventListener('click', actualSize);
+
+    // 旋转/翻转
+    document.getElementById('btn-rotate-left').addEventListener('click', rotateLeft);
+    document.getElementById('btn-rotate-right').addEventListener('click', rotateRight);
+    document.getElementById('btn-flip-h').addEventListener('click', flipH);
+    document.getElementById('btn-flip-v').addEventListener('click', flipV);
+
+    // 全屏/幻灯片
+    document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
+    document.getElementById('btn-slideshow').addEventListener('click', startSlideshow);
+    document.getElementById('btn-stop-slideshow').addEventListener('click', stopSlideshow);
+
+    // 幻灯片间隔
+    slideshowIntervalInput.addEventListener('input', (e) => {
+      state.slideshowInterval = parseInt(e.target.value, 10);
+      slideshowIntervalDisplay.textContent = state.slideshowInterval + '秒';
+      if (state.isSlideshow) {
+        scheduleNextSlide();  // 重新调度
+      }
+    });
+
+    // 复制/重命名/删除
+    document.getElementById('btn-copy').addEventListener('click', copyToClipboard);
+    document.getElementById('btn-rename').addEventListener('click', showRenameModal);
+    document.getElementById('btn-delete').addEventListener('click', deleteImage);
+
+    // 重命名弹窗
+    document.getElementById('rename-close').addEventListener('click', hideRenameModal);
+    document.getElementById('rename-cancel').addEventListener('click', hideRenameModal);
+    document.getElementById('rename-confirm').addEventListener('click', confirmRename);
+    renameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        confirmRename();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        hideRenameModal();
+      }
+    });
+    renameModal.addEventListener('click', (e) => {
+      if (e.target === renameModal) hideRenameModal();
+    });
+
+    // 历史
+    document.getElementById('btn-history').addEventListener('click', toggleHistoryPanel);
+    document.getElementById('history-close').addEventListener('click', hideHistoryPanel);
+    document.getElementById('btn-clear-history').addEventListener('click', clearHistory);
+
+    // ---------- 滚轮缩放 ----------
+    viewerCanvas.addEventListener('wheel', (e) => {
+      if (!state.currentImagePath) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? WHEEL_ZOOM_FACTOR : 1 / WHEEL_ZOOM_FACTOR;
+      const newZoom = state.zoomFactor * delta;
+      if (newZoom < MIN_ZOOM || newZoom > MAX_ZOOM) return;
+      state.fitMode = false;
+      state.zoomFactor = newZoom;
+      applyTransform();
+    }, { passive: false });
+
+    // ---------- 拖动平移 ----------
+    viewerCanvas.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (!state.currentImagePath) return;
+      state.isDragging = true;
+      state.dragStartX = e.clientX;
+      state.dragStartY = e.clientY;
+      state.dragStartOffsetX = state.offsetX;
+      state.dragStartOffsetY = state.offsetY;
+      viewerCanvas.classList.add('dragging');
+      e.preventDefault();
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!state.isDragging) return;
+      state.offsetX = state.dragStartOffsetX + (e.clientX - state.dragStartX);
+      state.offsetY = state.dragStartOffsetY + (e.clientY - state.dragStartY);
+      applyTransform();
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (state.isDragging) {
+        state.isDragging = false;
+        viewerCanvas.classList.remove('dragging');
+      }
+    });
+
+    // ---------- 双击全屏 ----------
+    viewerCanvas.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      toggleFullscreen();
+    });
+
+    // ---------- 拖拽打开 ----------
+    viewerCanvas.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      viewerCanvas.classList.add('drag-over');
+    });
+
+    viewerCanvas.addEventListener('dragleave', () => {
+      viewerCanvas.classList.remove('drag-over');
+    });
+
+    viewerCanvas.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      viewerCanvas.classList.remove('drag-over');
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        const f = files[0];
+        const fp = f.path;
+        if (fp) {
+          loadImage(fp);
+        } else {
+          showToast('无法获取文件路径（可能不在 Electron 环境）', 'warning');
+        }
+      }
+    });
+
+    // ---------- 键盘快捷键 ----------
+    document.addEventListener('keydown', (e) => {
+      // 输入框聚焦时不响应（除非是 Esc）
+      const isInputFocused = document.activeElement &&
+        (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA');
+
+      if (e.key === 'Escape') {
+        if (renameModal.classList.contains('active')) {
+          hideRenameModal();
+          return;
+        }
+        if (historyPanel.classList.contains('active')) {
+          hideHistoryPanel();
+          return;
+        }
+        if (state.isSlideshow) {
+          stopSlideshow();
+          return;
+        }
+        if (state.isFullscreen) {
+          toggleFullscreen();
+          return;
+        }
+      }
+
+      if (isInputFocused) return;
+
+      switch (e.key) {
+        case 'ArrowLeft':
+          e.preventDefault();
+          prevImage();
+          break;
+        case 'ArrowRight':
+        case ' ':
+          e.preventDefault();
+          nextImage();
+          break;
+        case '+':
+        case '=':
+          e.preventDefault();
+          zoomIn();
+          break;
+        case '-':
+          e.preventDefault();
+          zoomOut();
+          break;
+        case '0':
+          e.preventDefault();
+          resetZoom();
+          break;
+        case '1':
+          e.preventDefault();
+          actualSize();
+          break;
+        case 'f':
+        case 'F':
+          e.preventDefault();
+          fitToWindow();
+          break;
+        case 'F11':
+          e.preventDefault();
+          toggleFullscreen();
+          break;
+        case 'F2':
+          e.preventDefault();
+          showRenameModal();
+          break;
+        case 'Delete':
+          e.preventDefault();
+          deleteImage();
+          break;
+        case 'o':
+        case 'O':
+          e.preventDefault();
+          fileInput.click();
+          break;
+        case 's':
+        case 'S':
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            saveAsImage();
+          }
+          break;
+        case 'c':
+        case 'C':
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            copyToClipboard();
+          }
+          break;
+        case 'r':
+        case 'R':
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            rotateRight();
+          } else {
+            e.preventDefault();
+            rotateRight();
+          }
+          break;
+        case 'h':
+        case 'H':
+          e.preventDefault();
+          toggleHistoryPanel();
+          break;
+      }
+    });
+
+    // ---------- 窗口大小变化 ----------
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (state.fitMode && state.currentImagePath) {
+          state.zoomFactor = computeFitZoom();
+          applyTransform();
+        }
+      }, 100);
+    });
+
+    // ---------- 另存为（保存当前变换后的图片） ----------
+    function saveAsImage() {
+      if (!state.currentImagePath) {
+        showToast('没有图片可保存', 'warning');
+        return;
+      }
+      log('调用 saveAsImage', 'info');
+      try {
+        const iw = viewerImage.naturalWidth || viewerImage.width;
+        const ih = viewerImage.naturalHeight || viewerImage.height;
+        if (!iw || !ih) {
+          showToast('图片尚未加载完成', 'warning');
+          return;
+        }
+        // 旋转 90/270 时画布宽高互换
+        let cw = iw, ch = ih;
+        if (state.rotation === 90 || state.rotation === 270) { cw = ih; ch = iw; }
+        const cvs = document.createElement('canvas');
+        cvs.width = cw;
+        cvs.height = ch;
+        const cctx = cvs.getContext('2d');
+        cctx.translate(cw / 2, ch / 2);
+        cctx.rotate(state.rotation * Math.PI / 180);
+        cctx.scale(state.flipH ? -1 : 1, state.flipV ? -1 : 1);
+        cctx.drawImage(viewerImage, -iw / 2, -ih / 2, iw, ih);
+        const dataUrl = cvs.toDataURL('image/png');
+        const origBase = path ? path.basename(state.currentImagePath, path.extname(state.currentImagePath))
+                              : (state.currentImagePath.split(/[\\/]/).pop().replace(/\.[^.]+$/, ''));
+        const fileName = origBase + '_edited.png';
+
+        // 优先写回本地文件系统
+        if (fs && path) {
+          try {
+            const base64 = dataUrl.split(',')[1];
+            const buf = (typeof Buffer !== 'undefined')
+              ? Buffer.from(base64, 'base64')
+              : new Uint8Array(atob(base64).split('').map(c => c.charCodeAt(0)));
+            const savePath = path.join(path.dirname(state.currentImagePath), fileName);
+            fs.writeFileSync(savePath, buf);
+            showToast('已另存为: ' + fileName, 'success');
+            log('启动: 另存为成功 - ' + savePath, 'success');
+            return;
+          } catch (e) {
+            log('报错: fs 写入失败，回退下载 - ' + e.message, 'warning');
+          }
+        }
+        // 浏览器降级：触发下载
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = fileName;
+        a.click();
+        showToast('已下载: ' + fileName, 'success');
+        log('启动: 另存为下载 - ' + fileName, 'success');
+      } catch (err) {
+        showToast('另存为失败: ' + err.message, 'error');
+        log('报错: 另存为失败 - ' + err.message, 'error');
+      }
+    }
+
+    // ---------- 右键菜单（复制 / 旋转 / 另存为 / 删除） ----------
+    const imContextMenu = document.createElement('div');
+    imContextMenu.className = 'im-context-menu';
+    document.body.appendChild(imContextMenu);
+
+    function hideImContextMenu() {
+      imContextMenu.classList.remove('open');
+    }
+
+    function showImContextMenu(x, y) {
+      const hasImage = !!state.currentImagePath;
+      const items = [
+        { label: '📋 复制到剪贴板', disabled: !hasImage, act: copyToClipboard },
+        { sep: true },
+        { label: '↻ 顺时针旋转 90°', disabled: !hasImage, act: rotateRight },
+        { label: '↺ 逆时针旋转 90°', disabled: !hasImage, act: rotateLeft },
+        { sep: true },
+        { label: '💾 另存为 (Ctrl+S)', disabled: !hasImage, act: saveAsImage },
+        { sep: true },
+        { label: '🗑 删除（移到回收站）', danger: true, disabled: !hasImage, act: deleteImage }
+      ];
+      imContextMenu.innerHTML = '';
+      items.forEach((it) => {
+        if (it.sep) {
+          const sep = document.createElement('div');
+          sep.className = 'im-context-sep';
+          imContextMenu.appendChild(sep);
+          return;
+        }
+        const di = document.createElement('div');
+        di.className = 'im-context-item' + (it.danger ? ' danger' : '') + (it.disabled ? ' disabled' : '');
+        di.textContent = it.label;
+        if (!it.disabled) {
+          di.addEventListener('click', () => {
+            hideImContextMenu();
+            if (it.act) it.act();
+          });
+        }
+        imContextMenu.appendChild(di);
+      });
+      imContextMenu.style.left = x + 'px';
+      imContextMenu.style.top = y + 'px';
+      imContextMenu.classList.add('open');
+      const rect = imContextMenu.getBoundingClientRect();
+      if (rect.right > window.innerWidth) imContextMenu.style.left = (x - rect.width) + 'px';
+      if (rect.bottom > window.innerHeight) imContextMenu.style.top = (y - rect.height) + 'px';
+    }
+
+    viewerCanvas.addEventListener('contextmenu', (e) => {
+      if (!state.currentImagePath) return; // 无图片时不弹菜单
+      e.preventDefault();
+      showImContextMenu(e.clientX, e.clientY);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.im-context-menu')) hideImContextMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') hideImContextMenu();
+    });
+
+    // ---------- 帮助注册（含 typeof 重试；F1 由 crowlRegisterHelp 自动绑定） ----------
+    const IM_HELP_OPTS = {
+      title: '帮助 · 图片查看器',
+      about: {
+        name: '图片查看器',
+        version: '1.0',
+        description: '支持 PNG/JPG/GIF/BMP/WEBP/SVG 的图片查看器，提供缩放、平移、旋转、翻转、全屏、幻灯片、缩略图栏、EXIF 解析、复制、重命名、删除与浏览历史。',
+        author: 'Crowl Studio'
+      },
+      sections: [
+        {
+          title: '快捷键',
+          shortcuts: [
+            { action: '打开帮助', keys: 'F1' },
+            { action: '打开图片', keys: 'Ctrl + O' },
+            { action: '另存为（保存当前变换）', keys: 'Ctrl + S' },
+            { action: '退出全屏 / 关闭弹窗', keys: 'Esc' },
+            { action: '上一张', keys: '←' },
+            { action: '下一张', keys: '→' },
+            { action: '放大 / 缩小', keys: '+ / -' },
+            { action: '适应窗口 / 实际大小', keys: 'F / 1' },
+            { action: '旋转', keys: 'R' },
+            { action: '重命名', keys: 'F2' },
+            { action: '删除', keys: 'Delete' }
+          ]
+        },
+        {
+          title: '使用说明',
+          body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                '<li><b>打开</b>：Ctrl+O 或拖拽图片到窗口，自动加载同目录缩略图栏。</li>' +
+                '<li><b>浏览</b>：← / → 切换，滚轮缩放，拖动平移，双击全屏。</li>' +
+                '<li><b>变换</b>：工具栏旋转/翻转，Ctrl+S 另存为 PNG（含变换）。</li>' +
+                '<li><b>右键菜单</b>：在图片上右键可复制、旋转、另存为、删除。</li>' +
+                '<li><b>幻灯片</b>：可调节间隔自动播放，Esc 停止。</li>' +
+                '</ol>'
+        }
+      ]
+    };
+
+    function setupHelp() {
+      if (typeof crowlRegisterHelp !== 'function') {
+        setTimeout(setupHelp, 100);
+        return;
+      }
+      crowlRegisterHelp(IM_HELP_OPTS);
+      log('帮助已注册', 'info');
+    }
+
+    // ---------- 初始化 ----------
+    log('启动: 图片查看器初始化完成', 'info');
+    applyTransform();
+    // 注册帮助（F1 自动绑定）
+    setupHelp();
+
+    // 如果在 Electron 环境，监听主进程可能的打开文件请求
+    try {
+      if (electron && electron.ipcRenderer) {
+        electron.ipcRenderer.on('im-open-file', (event, filePath) => {
+          if (filePath) loadImage(filePath);
+        });
+      }
+    } catch (e) {
+      // 忽略
+    }
+  </script>
+</body>
+</html>

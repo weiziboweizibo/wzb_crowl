@@ -1,0 +1,2697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>表格编辑器</title>
+<link rel="stylesheet" href="../frontend/styles.css">
+<link rel="stylesheet" href="../frontend/titlebar.css">
+<style>
+/* ============ 表格编辑器专属样式 ============ */
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-main);
+}
+body { padding-top: 36px; }
+
+.li-app {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 36px);
+  background: var(--bg-main);
+}
+
+/* ---------- 菜单栏 ---------- */
+.li-menubar {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+  border-bottom: 1px solid var(--border-light);
+  padding: 0 4px;
+  user-select: none;
+  flex-shrink: 0;
+  z-index: 100;
+}
+.li-menu-item {
+  position: relative;
+  padding: 5px 12px;
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background var(--transition-fast), color var(--transition-fast);
+  white-space: nowrap;
+}
+.li-menu-item:hover { background: var(--primary-bg); color: var(--primary-dark); }
+.li-menu-item.active { background: var(--primary-bg); color: var(--primary-dark); }
+
+.li-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 220px;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  padding: 4px 0;
+  z-index: 1000;
+  display: none;
+  animation: li-dropdown-in 0.12s ease;
+}
+.li-dropdown.open { display: block; }
+@keyframes li-dropdown-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.li-dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 14px;
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+.li-dropdown-item:hover { background: var(--primary-bg); color: var(--primary-dark); }
+.li-dropdown-item.disabled { opacity: 0.4; cursor: not-allowed; }
+.li-dropdown-item.disabled:hover { background: transparent; color: var(--text-primary); }
+.li-dropdown-item .shortcut { color: var(--text-tertiary); font-size: 11px; margin-left: 24px; }
+.li-dropdown-separator { height: 1px; background: var(--border-light); margin: 4px 8px; }
+
+/* ---------- 工具栏 ---------- */
+.li-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 42px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-light);
+  padding: 0 8px;
+  flex-shrink: 0;
+  overflow-x: auto;
+  user-select: none;
+}
+.li-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  color: var(--text-primary);
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+.li-tool-btn:hover {
+  background: var(--primary-bg);
+  border-color: var(--primary-light);
+  color: var(--primary-dark);
+  transform: translateY(-1px);
+}
+.li-tool-btn:active { transform: translateY(0) scale(0.97); }
+.li-tool-btn.primary {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: var(--text-inverse);
+  border-color: transparent;
+}
+.li-tool-btn.primary:hover { box-shadow: var(--shadow-glow); }
+.li-tool-btn.danger:hover { background: var(--error-light); border-color: var(--error); color: var(--error); }
+.li-tool-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; flex-shrink: 0; }
+.li-tool-btn .icon { font-size: 14px; line-height: 1; }
+
+/* ---------- 公式栏 ---------- */
+.li-formula-bar {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  background: var(--bg-main);
+  border-bottom: 1px solid var(--border-light);
+  padding: 0 8px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.li-addr-box {
+  width: 70px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary-dark);
+  background: var(--primary-bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 4px 6px;
+  flex-shrink: 0;
+}
+.li-formula-input {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-main);
+}
+.li-formula-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
+  outline: none;
+}
+.li-fx-label {
+  font-family: var(--font-mono);
+  font-style: italic;
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+/* ---------- 表格主体 ---------- */
+.li-table-wrap {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+  background: var(--bg-main);
+  border-bottom: 1px solid var(--border-light);
+}
+.li-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 12.5px;
+  font-family: var(--font-family);
+}
+.li-table th, .li-table td {
+  border-right: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-light);
+  padding: 0;
+  position: relative;
+}
+.li-table th {
+  background: linear-gradient(180deg, #EFF6FF 0%, #DBEAFE 100%);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 12px;
+  height: 26px;
+  text-align: center;
+  user-select: none;
+  cursor: pointer;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  border-bottom: 1px solid var(--primary-light);
+}
+.li-table th.li-corner {
+  background: linear-gradient(180deg, #DBEAFE 0%, #BFDBFE 100%);
+  width: 40px;
+  min-width: 40px;
+  cursor: default;
+  z-index: 7;
+  left: 0;
+  position: sticky;
+}
+.li-table th.li-col-header {
+  min-width: 80px;
+  width: 100px;
+}
+.li-table th.li-col-header:hover { background: linear-gradient(180deg, #DBEAFE 0%, #93C5FD 100%); }
+.li-table th.li-col-header .sort-arrow { font-size: 10px; margin-left: 4px; color: var(--primary-dark); }
+.li-table th.li-col-header .col-name { display: inline-block; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+
+.li-row-header {
+  background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: center;
+  user-select: none;
+  cursor: pointer;
+  width: 40px;
+  min-width: 40px;
+  position: sticky;
+  left: 0;
+  z-index: 4;
+}
+.li-row-header:hover { background: linear-gradient(180deg, #EFF6FF 0%, #DBEAFE 100%); color: var(--primary-dark); }
+
+.li-cell {
+  min-height: 24px;
+  padding: 3px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: cell;
+  user-select: none;
+  background: var(--bg-main);
+  outline: none;
+}
+.li-cell.editing { padding: 0; }
+.li-cell.selected { box-shadow: inset 0 0 0 2px var(--primary); z-index: 2; }
+.li-cell.range-start { box-shadow: inset 0 0 0 2px var(--primary-dark); background: var(--primary-bg); z-index: 2; }
+.li-cell.in-range { background: rgba(59, 130, 246, 0.10); }
+.li-cell.col-selected { background: rgba(59, 130, 246, 0.08); }
+.li-cell.row-selected { background: rgba(59, 130, 246, 0.08); }
+.li-cell:nth-child(even) { background: var(--bg-secondary); }
+.li-table tr:nth-child(even) .li-cell { background: var(--bg-secondary); }
+.li-table tr:nth-child(even) .li-cell.in-range { background: rgba(59, 130, 246, 0.12); }
+.li-table tr:nth-child(even) .li-cell.col-selected,
+.li-table tr:nth-child(even) .li-cell.row-selected { background: rgba(59, 130, 246, 0.12); }
+
+/* 斑马纹：奇数行保持白色 */
+.li-table tr .li-cell { background: var(--bg-main); }
+.li-table tr:nth-child(even) .li-cell { background: var(--bg-secondary); }
+
+.li-cell-input {
+  width: 100%;
+  height: 100%;
+  border: none;
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  font-size: 12.5px;
+  font-family: var(--font-family);
+  padding: 3px 6px;
+  background: var(--bg-main);
+}
+.li-cell-input.li-formula { font-family: var(--font-mono); color: var(--primary-dark); }
+
+/* 冻结首行首列 */
+.li-table.freeze-row th.li-col-header { position: sticky; top: 0; }
+.li-table.freeze-col .li-row-header,
+.li-table.freeze-col th.li-corner { position: sticky; left: 0; }
+
+/* 格式化 */
+.li-cell.fmt-bold { font-weight: 700; }
+.li-cell.fmt-italic { font-style: italic; }
+.li-cell.fmt-left { text-align: left; }
+.li-cell.fmt-center { text-align: center; }
+.li-cell.fmt-right { text-align: right; }
+
+/* ---------- 状态栏 ---------- */
+.li-statusbar {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
+  border-top: 1px solid var(--border-light);
+  padding: 0 12px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  gap: 16px;
+  flex-shrink: 0;
+  user-select: none;
+}
+.li-status-item { display: flex; align-items: center; gap: 5px; }
+.li-status-item .label { color: var(--text-tertiary); }
+.li-status-item .value { color: var(--primary-dark); font-weight: 600; font-family: var(--font-mono); }
+.li-status-divider { width: 1px; height: 14px; background: var(--border); }
+.li-status-msg { flex: 1; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 模态对话框 ---------- */
+.li-modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(30, 41, 59, 0.35);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  display: none;
+}
+.li-modal-mask.open { display: flex; }
+.li-modal {
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  min-width: 360px;
+  max-width: 90vw;
+  max-height: 85vh;
+  overflow: auto;
+  animation: li-modal-in 0.18s ease;
+}
+@keyframes li-modal-in {
+  from { opacity: 0; transform: scale(0.96) translateY(-8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.li-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-light);
+}
+.li-modal-title { font-size: 15px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+.li-modal-title::before {
+  content: '';
+  width: 4px; height: 16px;
+  background: linear-gradient(180deg, var(--primary-light), var(--accent));
+  border-radius: 2px;
+}
+.li-modal-close {
+  width: 26px; height: 26px;
+  border: none; background: transparent; cursor: pointer;
+  color: var(--text-tertiary); font-size: 18px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+}
+.li-modal-close:hover { background: var(--error-light); color: var(--error); }
+.li-modal-body { padding: 18px; }
+.li-modal-footer {
+  display: flex; justify-content: flex-end; gap: 8px;
+  padding: 12px 18px; border-top: 1px solid var(--border-light);
+}
+.li-form-row { display: grid; grid-template-columns: 90px 1fr; gap: 10px; align-items: center; margin-bottom: 12px; }
+.li-form-row label { font-size: 13px; color: var(--text-secondary); font-weight: 500; }
+.li-form-row input, .li-form-row select { width: 100%; }
+.li-form-hint { font-size: 11px; color: var(--text-tertiary); margin-top: 4px; grid-column: 2; }
+
+/* 查找替换 */
+.li-find-row { display: grid; grid-template-columns: 80px 1fr; gap: 10px; align-items: center; margin-bottom: 10px; }
+.li-find-row label { font-size: 13px; color: var(--text-secondary); }
+
+/* 格式化对话框 */
+.li-fmt-section { margin-bottom: 16px; }
+.li-fmt-section-title { font-size: 12px; font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+.li-fmt-color-row { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.li-fmt-color-row label { font-size: 13px; color: var(--text-secondary); width: 70px; }
+.li-fmt-color-row input[type="color"] { width: 50px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 5px; cursor: pointer; background: transparent; }
+.li-fmt-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.li-fmt-toggle {
+  padding: 5px 12px; font-size: 12px; border: 1px solid var(--border); border-radius: 5px;
+  background: var(--bg-main); cursor: pointer; transition: all 0.15s;
+}
+.li-fmt-toggle.active { background: var(--primary); color: var(--text-inverse); border-color: var(--primary); }
+
+/* 颜色选择器快捷按钮（工具栏） */
+.li-color-pick {
+  width: 30px; height: 30px; padding: 0; border: 1px solid var(--border);
+  border-radius: 6px; cursor: pointer; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  position: relative;
+}
+.li-color-pick input[type="color"] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+.li-color-pick .swatch { width: 16px; height: 16px; border-radius: 3px; border: 1px solid var(--border); }
+
+/* 提示信息 */
+.li-toast {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: rgba(30, 41, 59, 0.92);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  z-index: 3000;
+  opacity: 0;
+  transition: all 0.25s ease;
+  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+}
+.li-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.li-toast.success { background: linear-gradient(135deg, var(--success) 0%, #059669 100%); }
+.li-toast.error { background: linear-gradient(135deg, var(--error) 0%, #DC2626 100%); }
+.li-toast.warning { background: linear-gradient(135deg, var(--warning) 0%, #D97706 100%); }
+
+/* 滚动条 */
+.li-table-wrap::-webkit-scrollbar { width: 10px; height: 10px; }
+
+/* 空状态 */
+.li-empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; color: var(--text-tertiary); gap: 12px;
+}
+.li-empty-state .icon { font-size: 48px; opacity: 0.4; }
+.li-empty-state .text { font-size: 14px; }
+.li-empty-state .hint { font-size: 12px; color: var(--text-tertiary); }
+
+/* ---------- 右键菜单 ---------- */
+.li-ctx-menu {
+  position: fixed;
+  z-index: 10002;
+  min-width: 180px;
+  background: var(--bg-main, #FFFFFF);
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 6px;
+  box-shadow: 0 10px 32px rgba(15, 23, 42, 0.18);
+  padding: 4px 0;
+  font-size: 12.5px;
+  color: var(--text-primary, #1E293B);
+  animation: li-ctx-in 0.12s ease;
+  user-select: none;
+}
+@keyframes li-ctx-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.li-ctx-item {
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.li-ctx-item:hover { background: var(--primary-bg, #EFF6FF); color: var(--primary-dark, #1D4ED8); }
+.li-ctx-item.disabled { opacity: 0.45; cursor: default; font-weight: 600; color: var(--text-secondary, #64748B); }
+.li-ctx-item.disabled:hover { background: transparent; color: var(--text-secondary, #64748B); }
+.li-ctx-sep { height: 1px; background: var(--border-light, #F1F5F9); margin: 4px 8px; }
+</style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <script src="../frontend/crowl-ui.js"></script>
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+
+<div class="li-app">
+  <!-- 菜单栏 -->
+  <div class="li-menubar" id="liMenubar">
+    <div class="li-menu-item" data-menu="file">文件
+      <div class="li-dropdown">
+        <div class="li-dropdown-item" data-action="new"><span>新建表格</span><span class="shortcut">Ctrl+N</span></div>
+        <div class="li-dropdown-item" data-action="open"><span>打开文件...</span><span class="shortcut">Ctrl+O</span></div>
+        <div class="li-dropdown-separator"></div>
+        <div class="li-dropdown-item" data-action="save-csv"><span>保存为 CSV</span><span class="shortcut">Ctrl+S</span></div>
+        <div class="li-dropdown-item" data-action="save-xlsx"><span>保存为 XLSX</span></div>
+        <div class="li-dropdown-item" data-action="save-json"><span>保存为 JSON</span></div>
+      </div>
+    </div>
+    <div class="li-menu-item" data-menu="edit">编辑
+      <div class="li-dropdown">
+        <div class="li-dropdown-item" data-action="undo"><span>撤销</span><span class="shortcut">Ctrl+Z</span></div>
+        <div class="li-dropdown-item" data-action="redo"><span>重做</span><span class="shortcut">Ctrl+Y</span></div>
+        <div class="li-dropdown-separator"></div>
+        <div class="li-dropdown-item" data-action="copy"><span>复制</span><span class="shortcut">Ctrl+C</span></div>
+        <div class="li-dropdown-item" data-action="cut"><span>剪切</span><span class="shortcut">Ctrl+X</span></div>
+        <div class="li-dropdown-item" data-action="paste"><span>粘贴</span><span class="shortcut">Ctrl+V</span></div>
+        <div class="li-dropdown-item" data-action="select-all"><span>全选</span><span class="shortcut">Ctrl+A</span></div>
+        <div class="li-dropdown-separator"></div>
+        <div class="li-dropdown-item" data-action="find"><span>查找替换...</span><span class="shortcut">Ctrl+F</span></div>
+      </div>
+    </div>
+    <div class="li-menu-item" data-menu="insert">插入
+      <div class="li-dropdown">
+        <div class="li-dropdown-item" data-action="insert-row-above"><span>在上方插入行</span></div>
+        <div class="li-dropdown-item" data-action="insert-row-below"><span>在下方插入行</span></div>
+        <div class="li-dropdown-separator"></div>
+        <div class="li-dropdown-item" data-action="insert-col-left"><span>在左侧插入列</span></div>
+        <div class="li-dropdown-item" data-action="insert-col-right"><span>在右侧插入列</span></div>
+      </div>
+    </div>
+    <div class="li-menu-item" data-menu="data">数据
+      <div class="li-dropdown">
+        <div class="li-dropdown-item" data-action="sort-asc"><span>升序排序</span></div>
+        <div class="li-dropdown-item" data-action="sort-desc"><span>降序排序</span></div>
+        <div class="li-dropdown-separator"></div>
+        <div class="li-dropdown-item" data-action="filter"><span>筛选...</span></div>
+        <div class="li-dropdown-item" data-action="clear-filter"><span>清除筛选</span></div>
+      </div>
+    </div>
+    <div class="li-menu-item" data-menu="format">格式
+      <div class="li-dropdown">
+        <div class="li-dropdown-item" data-action="format-cell"><span>设置单元格格式...</span></div>
+        <div class="li-dropdown-separator"></div>
+        <div class="li-dropdown-item" data-action="rename-col"><span>重命名列</span></div>
+      </div>
+    </div>
+    <div class="li-menu-item" data-menu="view">视图
+      <div class="li-dropdown">
+        <div class="li-dropdown-item" data-action="toggle-freeze-row"><span>冻结/解冻首行</span></div>
+        <div class="li-dropdown-item" data-action="toggle-freeze-col"><span>冻结/解冻首列</span></div>
+      </div>
+    </div>
+    <div class="li-menu-item" data-menu="help">帮助
+      <div class="li-dropdown">
+        <div class="li-dropdown-item" data-action="show-help"><span>使用帮助</span></div>
+        <div class="li-dropdown-item" data-action="show-about"><span>关于</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 工具栏 -->
+  <div class="li-toolbar" id="liToolbar">
+    <button class="li-tool-btn primary" data-action="new"><span class="icon">+</span>新建</button>
+    <button class="li-tool-btn" data-action="open"><span class="icon">📂</span>打开</button>
+    <button class="li-tool-btn" data-action="save-csv"><span class="icon">💾</span>保存CSV</button>
+    <div class="li-tool-sep"></div>
+    <button class="li-tool-btn" data-action="undo" title="撤销 Ctrl+Z"><span class="icon">↶</span></button>
+    <button class="li-tool-btn" data-action="redo" title="重做 Ctrl+Y"><span class="icon">↷</span></button>
+    <div class="li-tool-sep"></div>
+    <button class="li-tool-btn" data-action="copy" title="复制 Ctrl+C"><span class="icon">⎘</span></button>
+    <button class="li-tool-btn" data-action="cut" title="剪切 Ctrl+X"><span class="icon">✂</span></button>
+    <button class="li-tool-btn" data-action="paste" title="粘贴 Ctrl+V"><span class="icon">📋</span></button>
+    <div class="li-tool-sep"></div>
+    <button class="li-tool-btn" data-action="insert-row-below" title="插入行"><span class="icon">⬇</span>插行</button>
+    <button class="li-tool-btn danger" data-action="delete-row" title="删除行"><span class="icon">✕</span>删行</button>
+    <button class="li-tool-btn" data-action="insert-col-right" title="插入列"><span class="icon">⮕</span>插列</button>
+    <button class="li-tool-btn danger" data-action="delete-col" title="删除列"><span class="icon">✕</span>删列</button>
+    <div class="li-tool-sep"></div>
+    <button class="li-tool-btn" data-action="move-row-up" title="上移行"><span class="icon">↑</span></button>
+    <button class="li-tool-btn" data-action="move-row-down" title="下移行"><span class="icon">↓</span></button>
+    <button class="li-tool-btn" data-action="move-col-left" title="左移列"><span class="icon">←</span></button>
+    <button class="li-tool-btn" data-action="move-col-right" title="右移列"><span class="icon">→</span></button>
+    <div class="li-tool-sep"></div>
+    <button class="li-tool-btn" data-action="sort-asc" title="升序"><span class="icon">↑↑</span></button>
+    <button class="li-tool-btn" data-action="sort-desc" title="降序"><span class="icon">↓↓</span></button>
+    <button class="li-tool-btn" data-action="filter" title="筛选"><span class="icon">▽</span>筛选</button>
+    <button class="li-tool-btn" data-action="find" title="查找替换"><span class="icon">🔍</span>查找</button>
+    <div class="li-tool-sep"></div>
+    <label class="li-color-pick" title="背景色"><span class="swatch" id="liBgSwatch" style="background:#EFF6FF"></span><input type="color" id="liBgColor" value="#EFF6FF"></label>
+    <label class="li-color-pick" title="文字色"><span class="swatch" id="liFgSwatch" style="background:#1E293B"></span><input type="color" id="liFgColor" value="#1E293B"></label>
+    <button class="li-tool-btn" data-action="fmt-bold" title="加粗"><b>B</b></button>
+    <button class="li-tool-btn" data-action="fmt-italic" title="斜体"><i>I</i></button>
+    <div class="li-tool-sep"></div>
+    <button class="li-tool-btn" data-action="toggle-freeze-row" title="冻结首行">冻结行</button>
+    <button class="li-tool-btn" data-action="toggle-freeze-col" title="冻结首列">冻结列</button>
+    <div class="li-tool-sep"></div>
+    <button class="li-tool-btn primary" data-action="stats" title="统计">统计</button>
+  </div>
+
+  <!-- 公式栏 -->
+  <div class="li-formula-bar">
+    <div class="li-addr-box" id="liAddrBox">A1</div>
+    <span class="li-fx-label">fx</span>
+    <input type="text" class="li-formula-input" id="liFormulaInput" placeholder="输入内容或公式（如 =SUM(A1:A10)）">
+  </div>
+
+  <!-- 表格主体 -->
+  <div class="li-table-wrap" id="liTableWrap">
+    <div class="li-empty-state" id="liEmptyState">
+      <div class="icon">📊</div>
+      <div class="text">暂无数据</div>
+      <div class="hint">点击「新建」创建表格，或「打开」加载 CSV/XLSX 文件</div>
+    </div>
+  </div>
+
+  <!-- 状态栏 -->
+  <div class="li-statusbar">
+    <div class="li-status-item"><span class="label">行数:</span><span class="value" id="liStatRows">0</span></div>
+    <div class="li-status-divider"></div>
+    <div class="li-status-item"><span class="label">列数:</span><span class="value" id="liStatCols">0</span></div>
+    <div class="li-status-divider"></div>
+    <div class="li-status-item"><span class="label">非空:</span><span class="value" id="liStatNonEmpty">0</span></div>
+    <div class="li-status-divider"></div>
+    <div class="li-status-item"><span class="label">选择:</span><span class="value" id="liStatSelection">-</span></div>
+    <div class="li-status-divider"></div>
+    <div class="li-status-msg" id="liStatusMsg">就绪</div>
+  </div>
+</div>
+
+<!-- 新建表格对话框 -->
+<div class="li-modal-mask" id="liModalNew">
+  <div class="li-modal">
+    <div class="li-modal-header">
+      <div class="li-modal-title">新建表格</div>
+      <button class="li-modal-close" data-close-modal="liModalNew">×</button>
+    </div>
+    <div class="li-modal-body">
+      <div class="li-form-row">
+        <label>行数</label>
+        <input type="number" id="liNewRows" value="10" min="1" max="10000">
+      </div>
+      <div class="li-form-row">
+        <label>列数</label>
+        <input type="number" id="liNewCols" value="5" min="1" max="1000">
+      </div>
+      <div class="li-form-hint">将创建指定大小的空表格，单元格内容为空</div>
+    </div>
+    <div class="li-modal-footer">
+      <button class="btn btn-secondary" data-close-modal="liModalNew">取消</button>
+      <button class="btn btn-primary" id="liNewConfirm">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- 查找替换对话框 -->
+<div class="li-modal-mask" id="liModalFind">
+  <div class="li-modal">
+    <div class="li-modal-header">
+      <div class="li-modal-title">查找与替换</div>
+      <button class="li-modal-close" data-close-modal="liModalFind">×</button>
+    </div>
+    <div class="li-modal-body">
+      <div class="li-find-row">
+        <label>查找内容</label>
+        <input type="text" id="liFindText" placeholder="输入要查找的文本">
+      </div>
+      <div class="li-find-row">
+        <label>替换为</label>
+        <input type="text" id="liReplaceText" placeholder="输入替换文本（可选）">
+      </div>
+      <div class="li-form-row" style="margin-top:8px;">
+        <label>选项</label>
+        <div style="display:flex; gap:12px; font-size:12px;">
+          <label><input type="checkbox" id="liFindCase"> 区分大小写</label>
+          <label><input type="checkbox" id="liFindWhole"> 全字匹配</label>
+        </div>
+      </div>
+      <div class="li-form-hint">查找下一个将定位到匹配单元格；全部替换会替换所有匹配项</div>
+    </div>
+    <div class="li-modal-footer">
+      <button class="btn btn-secondary" data-close-modal="liModalFind">关闭</button>
+      <button class="btn btn-ghost" id="liFindNext">查找下一个</button>
+      <button class="btn btn-primary" id="liReplaceAll">全部替换</button>
+    </div>
+  </div>
+</div>
+
+<!-- 筛选对话框 -->
+<div class="li-modal-mask" id="liModalFilter">
+  <div class="li-modal">
+    <div class="li-modal-header">
+      <div class="li-modal-title">筛选数据</div>
+      <button class="li-modal-close" data-close-modal="liModalFilter">×</button>
+    </div>
+    <div class="li-modal-body">
+      <div class="li-form-row">
+        <label>筛选列</label>
+        <select id="liFilterCol"></select>
+      </div>
+      <div class="li-form-row">
+        <label>匹配方式</label>
+        <select id="liFilterMode">
+          <option value="contains">包含</option>
+          <option value="equals">等于</option>
+          <option value="starts">开头是</option>
+          <option value="ends">结尾是</option>
+          <option value="notcontains">不包含</option>
+        </select>
+      </div>
+      <div class="li-form-row">
+        <label>筛选值</label>
+        <input type="text" id="liFilterText" placeholder="输入筛选值">
+      </div>
+      <div class="li-form-hint">筛选后只显示匹配的行；清除筛选恢复全部数据</div>
+    </div>
+    <div class="li-modal-footer">
+      <button class="btn btn-secondary" data-close-modal="liModalFilter">取消</button>
+      <button class="btn btn-ghost" id="liClearFilterBtn">清除筛选</button>
+      <button class="btn btn-primary" id="liApplyFilter">应用筛选</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置单元格格式对话框 -->
+<div class="li-modal-mask" id="liModalFormat">
+  <div class="li-modal">
+    <div class="li-modal-header">
+      <div class="li-modal-title">设置单元格格式</div>
+      <button class="li-modal-close" data-close-modal="liModalFormat">×</button>
+    </div>
+    <div class="li-modal-body">
+      <div class="li-fmt-section">
+        <div class="li-fmt-section-title">颜色</div>
+        <div class="li-fmt-color-row">
+          <label>背景色</label>
+          <input type="color" id="liFmtBg" value="#FFFFFF">
+          <button class="li-fmt-toggle" id="liFmtBgClear">清除</button>
+        </div>
+        <div class="li-fmt-color-row">
+          <label>文字颜色</label>
+          <input type="color" id="liFmtFg" value="#1E293B">
+          <button class="li-fmt-toggle" id="liFmtFgClear">清除</button>
+        </div>
+      </div>
+      <div class="li-fmt-section">
+        <div class="li-fmt-section-title">字体</div>
+        <div class="li-fmt-btns">
+          <button class="li-fmt-toggle" id="liFmtBold">加粗 B</button>
+          <button class="li-fmt-toggle" id="liFmtItalic">斜体 I</button>
+        </div>
+      </div>
+      <div class="li-fmt-section">
+        <div class="li-fmt-section-title">对齐</div>
+        <div class="li-fmt-btns" id="liFmtAlign">
+          <button class="li-fmt-toggle" data-align="left">左对齐</button>
+          <button class="li-fmt-toggle" data-align="center">居中</button>
+          <button class="li-fmt-toggle" data-align="right">右对齐</button>
+          <button class="li-fmt-toggle" data-align="none">默认</button>
+        </div>
+      </div>
+    </div>
+    <div class="li-modal-footer">
+      <button class="btn btn-secondary" data-close-modal="liModalFormat">取消</button>
+      <button class="btn btn-primary" id="liApplyFormat">应用到选中区域</button>
+    </div>
+  </div>
+</div>
+
+<!-- 重命名列对话框 -->
+<div class="li-modal-mask" id="liModalRename">
+  <div class="li-modal">
+    <div class="li-modal-header">
+      <div class="li-modal-title">重命名列</div>
+      <button class="li-modal-close" data-close-modal="liModalRename">×</button>
+    </div>
+    <div class="li-modal-body">
+      <div class="li-form-row">
+        <label>选择列</label>
+        <select id="liRenameCol"></select>
+      </div>
+      <div class="li-form-row">
+        <label>新名称</label>
+        <input type="text" id="liRenameName" placeholder="输入列显示名称">
+      </div>
+      <div class="li-form-hint">列名仅用于显示，公式引用仍使用字母（A、B、C...）</div>
+    </div>
+    <div class="li-modal-footer">
+      <button class="btn btn-secondary" data-close-modal="liModalRename">取消</button>
+      <button class="btn btn-primary" id="liRenameConfirm">重命名</button>
+    </div>
+  </div>
+</div>
+
+<!-- 统计对话框 -->
+<div class="li-modal-mask" id="liModalStats">
+  <div class="li-modal">
+    <div class="li-modal-header">
+      <div class="li-modal-title">数据统计</div>
+      <button class="li-modal-close" data-close-modal="liModalStats">×</button>
+    </div>
+    <div class="li-modal-body" id="liStatsBody"></div>
+    <div class="li-modal-footer">
+      <button class="btn btn-primary" data-close-modal="liModalStats">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 帮助对话框 -->
+<div class="li-modal-mask" id="liModalHelp">
+  <div class="li-modal" style="min-width:480px;">
+    <div class="li-modal-header">
+      <div class="li-modal-title">使用帮助</div>
+      <button class="li-modal-close" data-close-modal="liModalHelp">×</button>
+    </div>
+    <div class="li-modal-body" style="font-size:13px; line-height:1.8; color:var(--text-primary);">
+      <div class="section-title">基本操作</div>
+      <div>• <b>新建</b>：指定行列数创建空表格</div>
+      <div>• <b>打开</b>：加载 CSV / XLSX 文件</div>
+      <div>• <b>保存</b>：导出为 CSV / XLSX / JSON</div>
+      <div>• <b>双击单元格</b>进入编辑，Enter 确认，Esc 取消</div>
+      <div class="section-title" style="margin-top:14px;">选择与导航</div>
+      <div>• 单击选中单元格，拖拽选择区域</div>
+      <div>• <b>Ctrl+A</b> 全选，点击列头/行头选中整列/整行</div>
+      <div>• 方向键移动选择，Tab/Enter 移动到下一格</div>
+      <div class="section-title" style="margin-top:14px;">复制粘贴</div>
+      <div>• <b>Ctrl+C/V</b> 复制粘贴，支持与 Excel 互操作（TSV）</div>
+      <div class="section-title" style="margin-top:14px;">公式</div>
+      <div>• 以 <code>=</code> 开头输入公式</div>
+      <div>• 支持：=SUM(A1:A10)、=AVG、=MAX、=MIN、=COUNT</div>
+      <div>• 支持：=A1+B1、=A1*B2 等四则运算</div>
+      <div class="section-title" style="margin-top:14px;">快捷键</div>
+      <div>• Ctrl+Z/Y 撤销重做，Ctrl+F 查找替换</div>
+      <div>• Delete 清除单元格内容，F2 编辑当前格</div>
+    </div>
+    <div class="li-modal-footer">
+      <button class="btn btn-primary" data-close-modal="liModalHelp">知道了</button>
+    </div>
+  </div>
+</div>
+
+<div class="li-toast" id="liToast"></div>
+
+<script src="../frontend/titlebar.js"></script>
+<script src="../frontend/click-sound.js"></script>
+<script>
+'use strict';
+/* ============================================================
+ * 表格编辑器 - 主逻辑
+ * 基于 HTML/CSS/JS 单文件实现，Electron 渲染进程运行
+ * 支持：CSV/XLSX 读写、公式、排序筛选、撤销重做等
+ * ============================================================ */
+
+(function () {
+  /* ---------- 统一日志输出 ---------- */
+  const LOG_PREFIX = '[TableEditor]';
+  function log(msg, level) {
+    const t = new Date().toISOString().split('T')[1].slice(0, 12);
+    const lv = (level || 'info').toUpperCase();
+    console.log(`${LOG_PREFIX} [${t}] [${lv}] ${msg}`);
+    const statusMsg = document.getElementById('liStatusMsg');
+    if (statusMsg && level !== 'debug') {
+      statusMsg.textContent = msg;
+      clearTimeout(statusMsg._timer);
+      statusMsg._timer = setTimeout(() => { statusMsg.textContent = '就绪'; }, 4000);
+    }
+  }
+  log('表格编辑器启动', 'info');
+
+  /* ---------- XLSX 模块检测 ---------- */
+  let XLSX = null;
+  try {
+    if (typeof require === 'function') {
+      XLSX = require('xlsx');
+      log('xlsx 模块加载成功', 'info');
+    }
+  } catch (e) {
+    log('xlsx 模块不可用，仅支持 CSV/JSON：' + e.message, 'warning');
+  }
+
+  /* ---------- Electron 文件对话框 ---------- */
+  let electronDialog = null;
+  try {
+    if (typeof require === 'function') {
+      const { remote } = require('@electron/remote');
+      electronDialog = remote.dialog;
+    }
+  } catch (e1) {
+    try {
+      if (typeof require === 'function') {
+        electronDialog = require('electron').remote.dialog;
+      }
+    } catch (e2) { /* 无对话框则使用 input */ }
+  }
+  const fs = (typeof require === 'function') ? (() => { try { return require('fs'); } catch (e) { return null; } })() : null;
+  const path = (typeof require === 'function') ? (() => { try { return require('path'); } catch (e) { return null; } })() : null;
+
+  /* ---------- 状态 ---------- */
+  const state = {
+    data: [],            // 二维数组（含表头行作为 data[0]）
+    rows: 0,             // 数据行数（不含表头）
+    cols: 0,
+    colNames: [],        // 列显示名（可选）
+    cellFormats: {},     // "r,c" -> {bg, fg, bold, italic, align}
+    sel: { sr: 0, sc: 0, er: 0, ec: 0 },  // 选择区域（含起止）
+    active: { r: 0, c: 0 },
+    freezeRow: false,
+    freezeCol: false,
+    filter: null,        // {col, mode, text}
+    sort: { col: -1, dir: null },
+    history: [],
+    histIdx: -1,
+    currentFile: null,
+    editing: false
+  };
+  const MAX_HISTORY = 100;
+
+  /* ---------- 工具函数 ---------- */
+  function colToLetter(n) {
+    let s = '';
+    n = Math.max(0, n);
+    while (true) {
+      s = String.fromCharCode(65 + (n % 26)) + s;
+      n = Math.floor(n / 26) - 1;
+      if (n < 0) break;
+    }
+    return s;
+  }
+  function letterToCol(s) {
+    let n = 0;
+    s = s.toUpperCase();
+    for (let i = 0; i < s.length; i++) {
+      n = n * 26 + (s.charCodeAt(i) - 64);
+    }
+    return n - 1;
+  }
+  function cellAddr(r, c) { return colToLetter(c) + (r + 1); }
+  function fmtKey(r, c) { return r + ',' + c; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  /* ---------- CSV 解析与序列化 ---------- */
+  function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+    let i = 0;
+    // 处理 BOM
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    while (i < text.length) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+          inQuotes = false; i++; continue;
+        }
+        field += ch; i++; continue;
+      } else {
+        if (ch === '"') { inQuotes = true; i++; continue; }
+        if (ch === ',') { row.push(field); field = ''; i++; continue; }
+        if (ch === '\r') { i++; continue; }
+        if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+        field += ch; i++; continue;
+      }
+    }
+    if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+    return rows;
+  }
+  function toCSV(data) {
+    return data.map(row =>
+      row.map(cell => {
+        const s = String(cell == null ? '' : cell);
+        if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+        return s;
+      }).join(',')
+    ).join('\r\n');
+  }
+
+  /* ---------- 公式求值 ---------- */
+  const formulaCache = {};
+  function getDisplayValue(r, c) {
+    if (r < 0 || r >= state.data.length || c < 0 || c >= (state.data[r] ? state.data[r].length : 0)) return '';
+    const raw = state.data[r][c];
+    if (raw == null) return '';
+    const s = String(raw);
+    if (s.charAt(0) === '=') {
+      try {
+        const v = evalFormula(s, r, c);
+        return (v === null || v === undefined) ? '' : String(v);
+      } catch (e) {
+        return '#ERROR';
+      }
+    }
+    return s;
+  }
+  function evalFormula(formula, r, c) {
+    const expr = formula.substring(1).trim();
+    if (!expr) return '';
+
+    // 函数调用
+    const funcMatch = expr.match(/^(SUM|AVG|AVERAGE|MAX|MIN|COUNT|COUNTA|ABS|ROUND|INT|PRODUCT)\((.*)\)$/i);
+    if (funcMatch) {
+      const func = funcMatch[1].toUpperCase();
+      const argsStr = funcMatch[2];
+      const values = resolveArgs(argsStr, r, c);
+      const nums = values.map(v => parseFloat(v)).filter(v => !isNaN(v));
+      switch (func) {
+        case 'SUM': return nums.reduce((a, b) => a + b, 0);
+        case 'AVG':
+        case 'AVERAGE': return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0;
+        case 'MAX': return nums.length ? Math.max.apply(null, nums) : 0;
+        case 'MIN': return nums.length ? Math.min.apply(null, nums) : 0;
+        case 'COUNT': return nums.length;
+        case 'COUNTA': return values.filter(v => v !== '' && v != null).length;
+        case 'ABS': return Math.abs(nums[0] || 0);
+        case 'ROUND': return Math.round((nums[0] || 0) * Math.pow(10, nums[1] || 0)) / Math.pow(10, nums[1] || 0);
+        case 'INT': return Math.floor(nums[0] || 0);
+        case 'PRODUCT': return nums.reduce((a, b) => a * b, 1);
+      }
+    }
+
+    // 算术表达式：替换单元格引用
+    let arithmetic = expr;
+    // 替换范围（不支持范围在算术中，跳过）
+    arithmetic = arithmetic.replace(/\$?([A-Z]+)\$?(\d+)/g, (m, col, row) => {
+      const rr = parseInt(row, 10) - 1;
+      const cc = letterToCol(col);
+      const v = getDisplayValue(rr, cc);
+      const n = parseFloat(v);
+      return isNaN(n) ? '0' : '(' + n + ')';
+    });
+    // 安全检查：只允许数字和运算符
+    if (/^[-+*/().\d\s,!<>=&|?:]+$/.test(arithmetic)) {
+      // 进一步限制，不允许 ! < > = & | ? :
+      if (/[!<>=&|?:]/.test(arithmetic)) throw new Error('unsupported');
+      const result = Function('"use strict";return (' + arithmetic + ')')();
+      if (typeof result === 'number' && !isFinite(result)) return '#DIV/0';
+      return result;
+    }
+    throw new Error('invalid formula');
+  }
+  function resolveArgs(argsStr, curR, curC) {
+    // 拆分参数（考虑范围）
+    const parts = splitArgs(argsStr);
+    const values = [];
+    parts.forEach(p => {
+      p = p.trim();
+      const rangeMatch = p.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/i);
+      if (rangeMatch) {
+        const c1 = letterToCol(rangeMatch[1]);
+        const r1 = parseInt(rangeMatch[2], 10) - 1;
+        const c2 = letterToCol(rangeMatch[3]);
+        const r2 = parseInt(rangeMatch[4], 10) - 1;
+        const rMin = Math.min(r1, r2), rMax = Math.max(r1, r2);
+        const cMin = Math.min(c1, c2), cMax = Math.max(c1, c2);
+        for (let rr = rMin; rr <= rMax; rr++) {
+          for (let cc = cMin; cc <= cMax; cc++) {
+            values.push(getDisplayValue(rr, cc));
+          }
+        }
+      } else {
+        const cellMatch = p.match(/^([A-Z]+)(\d+)$/i);
+        if (cellMatch) {
+          values.push(getDisplayValue(parseInt(cellMatch[2], 10) - 1, letterToCol(cellMatch[1])));
+        } else {
+          // 字面值
+          values.push(p.replace(/^"|"$/g, ''));
+        }
+      }
+    });
+    return values;
+  }
+  function splitArgs(s) {
+    const parts = [];
+    let depth = 0, cur = '', inQ = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '"' ) { inQ = !inQ; cur += ch; continue; }
+      if (!inQ) {
+        if (ch === '(') depth++;
+        if (ch === ')') depth--;
+        if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; continue; }
+      }
+      cur += ch;
+    }
+    if (cur.trim()) parts.push(cur);
+    return parts;
+  }
+
+  /* ---------- 历史管理 ---------- */
+  function snapshot() {
+    return {
+      data: state.data.map(r => r.slice()),
+      rows: state.rows,
+      cols: state.cols,
+      colNames: state.colNames.slice(),
+      cellFormats: JSON.parse(JSON.stringify(state.cellFormats))
+    };
+  }
+  function pushHistory() {
+    // 截断后续历史
+    state.history = state.history.slice(0, state.histIdx + 1);
+    state.history.push(snapshot());
+    if (state.history.length > MAX_HISTORY) state.history.shift();
+    else state.histIdx++;
+    log('历史记录已保存（idx=' + state.histIdx + '）', 'debug');
+  }
+  function undo() {
+    if (state.histIdx <= 0) { toast('无可撤销操作', 'warning'); return; }
+    state.histIdx--;
+    restoreSnapshot(state.history[state.histIdx]);
+    log('撤销', 'info');
+    renderAll();
+  }
+  function redo() {
+    if (state.histIdx >= state.history.length - 1) { toast('无可重做操作', 'warning'); return; }
+    state.histIdx++;
+    restoreSnapshot(state.history[state.histIdx]);
+    log('重做', 'info');
+    renderAll();
+  }
+  function restoreSnapshot(snap) {
+    state.data = snap.data.map(r => r.slice());
+    state.rows = snap.rows;
+    state.cols = snap.cols;
+    state.colNames = snap.colNames.slice();
+    state.cellFormats = JSON.parse(JSON.stringify(snap.cellFormats));
+  }
+
+  /* ---------- 新建表格 ---------- */
+  function newTable(rows, cols) {
+    state.data = [];
+    // 表头行（data[0]）使用列字母
+    const header = [];
+    for (let c = 0; c < cols; c++) header.push(colToLetter(c));
+    state.data.push(header);
+    for (let r = 0; r < rows; r++) {
+      const row = new Array(cols).fill('');
+      state.data.push(row);
+    }
+    state.rows = rows;
+    state.cols = cols;
+    state.colNames = [];
+    state.cellFormats = {};
+    state.filter = null;
+    state.sort = { col: -1, dir: null };
+    state.sel = { sr: 0, sc: 0, er: 0, ec: 0 };
+    state.active = { r: 0, c: 0 };
+    state.currentFile = null;
+    state.history = [];
+    state.histIdx = -1;
+    pushHistory();
+    log('新建表格：' + rows + ' 行 × ' + cols + ' 列', 'info');
+    renderAll();
+  }
+
+  /* ---------- 打开文件 ---------- */
+  function openFile() {
+    if (electronDialog) {
+      electronDialog.showOpenDialog({
+        title: '打开文件',
+        filters: [
+          { name: '表格文件', extensions: ['csv', 'xlsx', 'xls', 'json'] },
+          { name: 'CSV', extensions: ['csv'] },
+          { name: 'Excel', extensions: ['xlsx', 'xls'] },
+          { name: 'JSON', extensions: ['json'] },
+          { name: '所有文件', extensions: ['*'] }
+        ]
+      }).then(result => {
+        if (!result.canceled && result.filePaths.length > 0) {
+          loadFile(result.filePaths[0]);
+        }
+      }).catch(e => { toast('打开失败：' + e.message, 'error'); });
+    } else {
+      // 浏览器环境使用 input
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = '.csv,.xlsx,.xls,.json';
+      inp.onchange = () => {
+        if (inp.files.length > 0) {
+          const f = inp.files[0];
+          const reader = new FileReader();
+          reader.onload = () => {
+            loadFromContent(f.name, reader.result);
+          };
+          reader.readAsArrayBuffer(f);
+        }
+      };
+      inp.click();
+    }
+  }
+  function loadFile(filePath) {
+    const loadingClose = window.crowlLoading ? window.crowlLoading('正在打开文件', filePath) : null;
+    try {
+      const buf = fs.readFileSync(filePath);
+      loadFromContent(filePath, buf);
+      // 记录最近文件
+      pushRecentFile(filePath);
+    } catch (e) {
+      toast('读取文件失败：' + e.message, 'error');
+      log('读取文件失败：' + e.message, 'error');
+    } finally {
+      if (loadingClose) loadingClose();
+    }
+  }
+  function loadFromContent(fileName, content) {
+    const ext = fileName.split('.').pop().toLowerCase();
+    log('加载文件：' + fileName, 'info');
+    if (ext === 'csv') {
+      const text = typeof content === 'string' ? content : new TextDecoder('utf-8').decode(content);
+      const rows = parseCSV(text);
+      if (rows.length === 0) { toast('CSV 文件为空', 'warning'); return; }
+      loadData(rows);
+      state.currentFile = fileName;
+      toast('已加载 CSV：' + rows.length + ' 行', 'success');
+    } else if (ext === 'json') {
+      const text = typeof content === 'string' ? content : new TextDecoder('utf-8').decode(content);
+      const obj = JSON.parse(text);
+      let rows;
+      if (Array.isArray(obj) && obj.length > 0 && Array.isArray(obj[0])) {
+        rows = obj;
+      } else if (Array.isArray(obj) && obj.length > 0 && typeof obj[0] === 'object') {
+        const keys = Object.keys(obj[0]);
+        rows = [keys].concat(obj.map(o => keys.map(k => o[k] == null ? '' : String(o[k]))));
+      } else {
+        toast('JSON 格式不支持', 'error'); return;
+      }
+      loadData(rows);
+      state.currentFile = fileName;
+      toast('已加载 JSON：' + rows.length + ' 行', 'success');
+    } else if (ext === 'xlsx' || ext === 'xls') {
+      if (!XLSX) { toast('xlsx 模块不可用，无法打开 Excel 文件', 'error'); return; }
+      const data = new Uint8Array(content instanceof ArrayBuffer ? content : content.buffer || content);
+      const wb = XLSX.read(data, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+      if (rows.length === 0) { toast('Excel 文件为空', 'warning'); return; }
+      // 确保所有行长度一致
+      const maxCols = Math.max.apply(null, rows.map(r => r.length));
+      rows.forEach(r => { while (r.length < maxCols) r.push(''); });
+      loadData(rows);
+      state.currentFile = fileName;
+      toast('已加载 XLSX：' + rows.length + ' 行', 'success');
+    } else {
+      toast('不支持的文件格式', 'error');
+    }
+  }
+  function loadData(rows) {
+    state.data = rows.map(r => r.map(c => c == null ? '' : String(c)));
+    state.rows = Math.max(0, state.data.length - 1);
+    state.cols = state.data.length > 0 ? state.data[0].length : 0;
+    state.colNames = [];
+    state.cellFormats = {};
+    state.filter = null;
+    state.sort = { col: -1, dir: null };
+    state.sel = { sr: 0, sc: 0, er: 0, ec: 0 };
+    state.active = { r: 0, c: 0 };
+    state.history = [];
+    state.histIdx = -1;
+    pushHistory();
+    renderAll();
+  }
+
+  /* ---------- 保存文件 ---------- */
+  function saveFile(format) {
+    // 导出时计算公式值
+    const outData = state.data.map((r, ri) => r.map((c, ci) => {
+      if (c && String(c).charAt(0) === '=') return getDisplayValue(ri, ci);
+      return c;
+    }));
+
+    if (electronDialog) {
+      const filters = format === 'csv' ? [{ name: 'CSV', extensions: ['csv'] }]
+        : format === 'xlsx' ? [{ name: 'Excel', extensions: ['xlsx'] }]
+        : [{ name: 'JSON', extensions: ['json'] }];
+      electronDialog.showSaveDialog({
+        title: '保存文件',
+        defaultPath: state.currentFile || ('table.' + format),
+        filters: filters
+      }).then(result => {
+        if (result.canceled) return;
+        let filePath = result.filePath;
+        if (!filePath.endsWith('.' + format)) filePath += '.' + format;
+        writeExport(filePath, format, outData);
+      }).catch(e => toast('保存失败：' + e.message, 'error'));
+    } else {
+      // 浏览器环境：下载
+      let content, mime, ext;
+      if (format === 'csv') {
+        content = toCSV(outData);
+        mime = 'text/csv'; ext = 'csv';
+      } else if (format === 'json') {
+        content = JSON.stringify(outData, null, 2);
+        mime = 'application/json'; ext = 'json';
+      } else if (format === 'xlsx' && XLSX) {
+        const ws = XLSX.utils.aoa_to_sheet(outData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+        const arr = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+        const blob = new Blob([arr], { type: 'application/octet-stream' });
+        triggerDownload(blob, (state.currentFile || 'table') + '.xlsx');
+        return;
+      } else {
+        toast('xlsx 模块不可用', 'error'); return;
+      }
+      const blob = new Blob([content], { type: mime + ';charset=utf-8' });
+      triggerDownload(blob, (state.currentFile || 'table') + '.' + ext);
+    }
+  }
+  function writeExport(filePath, format, outData) {
+    const loadingClose = window.crowlLoading ? window.crowlLoading('正在保存文件', filePath) : null;
+    try {
+      if (format === 'csv') {
+        fs.writeFileSync(filePath, '\ufeff' + toCSV(outData), 'utf-8');
+      } else if (format === 'json') {
+        fs.writeFileSync(filePath, JSON.stringify(outData, null, 2), 'utf-8');
+      } else if (format === 'xlsx') {
+        if (!XLSX) { toast('xlsx 模块不可用', 'error'); return; }
+        const ws = XLSX.utils.aoa_to_sheet(outData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+        XLSX.writeFile(wb, filePath);
+      }
+      toast('已保存到 ' + filePath, 'success');
+      log('保存文件：' + filePath + ' (' + format + ')', 'info');
+    } catch (e) {
+      toast('保存失败：' + e.message, 'error');
+      log('保存失败：' + e.message, 'error');
+    } finally {
+      if (loadingClose) loadingClose();
+    }
+  }
+  function triggerDownload(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast('已下载 ' + fileName, 'success');
+  }
+
+  /* ---------- 渲染 ---------- */
+  function renderAll() {
+    renderTable();
+    updateFormulaBar();
+    updateStatus();
+  }
+
+  function renderTable() {
+    const wrap = document.getElementById('liTableWrap');
+    if (state.data.length === 0) {
+      wrap.innerHTML = '';
+      const empty = document.createElement('div');
+      empty.className = 'li-empty-state';
+      empty.id = 'liEmptyState';
+      empty.innerHTML = '<div class="icon">📊</div><div class="text">暂无数据</div><div class="hint">点击「新建」创建表格，或「打开」加载 CSV/XLSX 文件</div>';
+      wrap.appendChild(empty);
+      return;
+    }
+
+    // 计算可见行（筛选）
+    const visibleRows = getVisibleRowIndices();
+
+    const table = document.createElement('table');
+    table.className = 'li-table';
+    if (state.freezeRow) table.classList.add('freeze-row');
+    if (state.freezeCol) table.classList.add('freeze-col');
+
+    // 表头
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    // 角落
+    const corner = document.createElement('th');
+    corner.className = 'li-corner';
+    corner.textContent = '';
+    headRow.appendChild(corner);
+    // 列头
+    for (let c = 0; c < state.cols; c++) {
+      const th = document.createElement('th');
+      th.className = 'li-col-header';
+      th.dataset.col = c;
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'col-name';
+      const dispName = state.colNames[c] || colToLetter(c);
+      nameSpan.textContent = dispName;
+      th.appendChild(nameSpan);
+      if (state.sort.col === c && state.sort.dir) {
+        const arrow = document.createElement('span');
+        arrow.className = 'sort-arrow';
+        arrow.textContent = state.sort.dir === 'asc' ? '▲' : '▼';
+        th.appendChild(arrow);
+      }
+      if (state.sort.col === c) th.style.background = 'linear-gradient(180deg, #DBEAFE 0%, #93C5FD 100%)';
+      headRow.appendChild(th);
+    }
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    // 表体
+    const tbody = document.createElement('tbody');
+    visibleRows.forEach(dataRowIdx => {
+      const tr = document.createElement('tr');
+      // 行头
+      const rh = document.createElement('th');
+      rh.className = 'li-row-header';
+      rh.dataset.row = dataRowIdx;
+      rh.textContent = dataRowIdx + 1;
+      tr.appendChild(rh);
+      // 数据格
+      for (let c = 0; c < state.cols; c++) {
+        const td = document.createElement('td');
+        const cell = document.createElement('div');
+        cell.className = 'li-cell';
+        cell.dataset.row = dataRowIdx;
+        cell.dataset.col = c;
+        const val = getDisplayValue(dataRowIdx, c);
+        cell.textContent = val;
+        // 应用格式
+        const fmt = state.cellFormats[fmtKey(dataRowIdx, c)];
+        if (fmt) {
+          if (fmt.bg) cell.style.background = fmt.bg;
+          if (fmt.fg) cell.style.color = fmt.fg;
+          if (fmt.bold) cell.classList.add('fmt-bold');
+          if (fmt.italic) cell.classList.add('fmt-italic');
+          if (fmt.align) cell.classList.add('fmt-' + fmt.align);
+        }
+        // 公式高亮
+        const raw = state.data[dataRowIdx] ? state.data[dataRowIdx][c] : '';
+        if (raw && String(raw).charAt(0) === '=') {
+          cell.style.color = cell.style.color || 'var(--primary-dark)';
+          cell.title = raw;
+        }
+        td.appendChild(cell);
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+
+    wrap.innerHTML = '';
+    wrap.appendChild(table);
+    highlightSelection();
+  }
+
+  function getVisibleRowIndices() {
+    // 数据行从 1 开始（0 是表头）
+    const all = [];
+    for (let r = 1; r < state.data.length; r++) all.push(r);
+    if (!state.filter) return all;
+    const { col, mode, text } = state.filter;
+    return all.filter(r => {
+      const v = String(getDisplayValue(r, col) || '').toLowerCase();
+      const t = (text || '').toLowerCase();
+      switch (mode) {
+        case 'contains': return v.indexOf(t) >= 0;
+        case 'equals': return v === t;
+        case 'starts': return v.startsWith(t);
+        case 'ends': return v.endsWith(t);
+        case 'notcontains': return v.indexOf(t) < 0;
+        default: return true;
+      }
+    });
+  }
+
+  /* ---------- 选择 ---------- */
+  function setSelection(sr, sc, er, ec, anchor) {
+    state.sel = { sr, sc, er, ec };
+    if (anchor) state.active = { r: anchor.r, c: anchor.c };
+    else state.active = { r: sr, c: sc };
+    highlightSelection();
+    updateFormulaBar();
+    updateStatus();
+  }
+  function normalizeSel() {
+    const r1 = Math.min(state.sel.sr, state.sel.er);
+    const r2 = Math.max(state.sel.sr, state.sel.er);
+    const c1 = Math.min(state.sel.sc, state.sel.ec);
+    const c2 = Math.max(state.sel.sc, state.sel.ec);
+    return { r1, r2, c1, c2 };
+  }
+  function highlightSelection() {
+    // 清除高亮
+    document.querySelectorAll('.li-cell.selected, .li-cell.range-start, .li-cell.in-range, .li-cell.col-selected, .li-cell.row-selected')
+      .forEach(el => {
+        el.classList.remove('selected', 'range-start', 'in-range', 'col-selected', 'row-selected');
+      });
+    document.querySelectorAll('.li-col-header, .li-row-header').forEach(el => {
+      el.style.background = '';
+    });
+
+    const { r1, r2, c1, c2 } = normalizeSel();
+    // 单格 vs 区域
+    for (let r = r1; r <= r2; r++) {
+      for (let c = c1; c <= c2; c++) {
+        const cell = document.querySelector('.li-cell[data-row="' + r + '"][data-col="' + c + '"]');
+        if (cell) {
+          if (r === state.active.r && c === state.active.c) cell.classList.add('range-start');
+          else cell.classList.add('in-range');
+        }
+      }
+    }
+    // 活动单元格加选中框
+    const activeCell = document.querySelector('.li-cell[data-row="' + state.active.r + '"][data-col="' + state.active.c + '"]');
+    if (activeCell) {
+      activeCell.classList.add('selected');
+    }
+    // 列头/行头高亮
+    document.querySelectorAll('.li-col-header[data-col="' + state.active.c + '"]').forEach(el => {
+      el.style.background = 'linear-gradient(180deg, #BFDBFE 0%, #93C5FD 100%)';
+    });
+    document.querySelectorAll('.li-row-header[data-row="' + state.active.r + '"]').forEach(el => {
+      el.style.background = 'linear-gradient(180deg, #DBEAFE 0%, #BFDBFE 100%)';
+    });
+  }
+
+  function updateFormulaBar() {
+    document.getElementById('liAddrBox').textContent = cellAddr(state.active.r, state.active.c);
+    const raw = state.data[state.active.r] ? state.data[state.active.r][state.active.c] : '';
+    document.getElementById('liFormulaInput').value = raw || '';
+  }
+
+  function updateStatus() {
+    document.getElementById('liStatRows').textContent = state.rows;
+    document.getElementById('liStatCols').textContent = state.cols;
+    // 非空计数（不含表头）
+    let nonEmpty = 0;
+    for (let r = 1; r < state.data.length; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        const v = getDisplayValue(r, c);
+        if (v !== '' && v != null) nonEmpty++;
+      }
+    }
+    document.getElementById('liStatNonEmpty').textContent = nonEmpty;
+    const { r1, r2, c1, c2 } = normalizeSel();
+    if (r1 === r2 && c1 === c2) {
+      document.getElementById('liStatSelection').textContent = cellAddr(r1, c1);
+    } else {
+      document.getElementById('liStatSelection').textContent = cellAddr(r1, c1) + ':' + cellAddr(r2, c2);
+    }
+  }
+
+  /* ---------- 单元格编辑 ---------- */
+  function startEdit(r, c, initialValue) {
+    if (state.editing) return;
+    state.editing = true;
+    const cell = document.querySelector('.li-cell[data-row="' + r + '"][data-col="' + c + '"]');
+    if (!cell) { state.editing = false; return; }
+    cell.classList.add('editing');
+    cell.textContent = '';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'li-cell-input';
+    const raw = state.data[r] ? state.data[r][c] : '';
+    if (raw && String(raw).charAt(0) === '=') input.classList.add('li-formula');
+    input.value = initialValue != null ? initialValue : (raw || '');
+    cell.appendChild(input);
+    input.focus();
+    if (initialValue == null) input.select();
+
+    let committed = false;
+    function commit(cancel) {
+      if (committed) return;
+      committed = true;
+      state.editing = false;
+      cell.classList.remove('editing');
+      const newVal = cancel ? raw : input.value;
+      if (!cancel && newVal !== raw) {
+        pushHistory();
+        if (!state.data[r]) state.data[r] = [];
+        state.data[r][c] = newVal;
+        log('编辑单元格 ' + cellAddr(r, c) + ' = ' + newVal, 'debug');
+      }
+      cell.textContent = getDisplayValue(r, c);
+      // 重新应用格式
+      const fmt = state.cellFormats[fmtKey(r, c)];
+      if (fmt) {
+        if (fmt.bg) cell.style.background = fmt.bg;
+        if (fmt.fg) cell.style.color = fmt.fg;
+        if (fmt.bold) cell.classList.add('fmt-bold');
+        if (fmt.italic) cell.classList.add('fmt-italic');
+        if (fmt.align) cell.classList.add('fmt-' + fmt.align);
+      }
+      const rawNew = state.data[r] ? state.data[r][c] : '';
+      if (rawNew && String(rawNew).charAt(0) === '=') {
+        cell.style.color = cell.style.color || 'var(--primary-dark)';
+        cell.title = rawNew;
+      }
+      // 重算依赖（简单做法：全表重绘）
+      renderAll();
+    }
+
+    input.addEventListener('blur', () => commit(false));
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); commit(false); moveActive(1, 0); }
+      else if (e.key === 'Tab') { e.preventDefault(); commit(false); moveActive(0, e.shiftKey ? -1 : 1); }
+      else if (e.key === 'Escape') { e.preventDefault(); commit(true); }
+    });
+  }
+  function moveActive(dr, dc) {
+    const nr = clamp(state.active.r + dr, 0, state.data.length - 1);
+    const nc = clamp(state.active.c + dc, 0, state.cols - 1);
+    setSelection(nr, nc, nr, nc, { r: nr, c: nc });
+    // 滚动到可见
+    const cell = document.querySelector('.li-cell[data-row="' + nr + '"][data-col="' + nc + '"]');
+    if (cell) cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  /* ---------- 剪贴板（TSV 格式，兼容 Excel） ---------- */
+  function copySelection() {
+    const { r1, r2, c1, c2 } = normalizeSel();
+    const lines = [];
+    for (let r = r1; r <= r2; r++) {
+      const cells = [];
+      for (let c = c1; c <= c2; c++) {
+        cells.push(getDisplayValue(r, c));
+      }
+      lines.push(cells.join('\t'));
+    }
+    const text = lines.join('\r\n');
+    writeToClipboard(text);
+    log('复制 ' + (r2 - r1 + 1) + '×' + (c2 - c1 + 1) + ' 区域', 'info');
+    toast('已复制', 'success');
+  }
+  function cutSelection() {
+    copySelection();
+    const { r1, r2, c1, c2 } = normalizeSel();
+    pushHistory();
+    for (let r = r1; r <= r2; r++) {
+      for (let c = c1; c <= c2; c++) {
+        if (state.data[r]) state.data[r][c] = '';
+      }
+    }
+    renderAll();
+    log('剪切区域', 'info');
+  }
+  function paste() {
+    readFromClipboard((text) => {
+      if (!text) return;
+      const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+      if (lines.length === 0) return;
+      const rows = lines.map(l => l.split('\t'));
+      const pasteRows = rows.length;
+      const pasteCols = Math.max.apply(null, rows.map(r => r.length));
+
+      pushHistory();
+      const startR = state.active.r;
+      const startC = state.active.c;
+      // 扩展表格容量
+      const needRows = startR + pasteRows;
+      const needCols = startC + pasteCols;
+      while (state.data.length < needRows) {
+        state.data.push(new Array(state.cols).fill(''));
+      }
+      if (needCols > state.cols) {
+        // 扩展所有行
+        for (let r = 0; r < state.data.length; r++) {
+          while (state.data[r].length < needCols) state.data[r].push('');
+        }
+        state.cols = needCols;
+        // 更新表头
+        for (let c = 0; c < state.cols; c++) {
+          if (!state.data[0][c]) state.data[0][c] = colToLetter(c);
+        }
+        state.rows = state.data.length - 1;
+      }
+      // 写入
+      for (let i = 0; i < pasteRows; i++) {
+        for (let j = 0; j < pasteCols; j++) {
+          const r = startR + i;
+          const c = startC + j;
+          if (r < state.data.length && c < state.cols) {
+            state.data[r][c] = rows[i][j] != null ? rows[i][j] : '';
+          }
+        }
+      }
+      setSelection(startR, startC, startR + pasteRows - 1, startC + pasteCols - 1, { r: startR, c: startC });
+      log('粘贴 ' + pasteRows + '×' + pasteCols + ' 区域', 'info');
+      renderAll();
+    });
+  }
+  function writeToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+  function readFromClipboard(callback) {
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(callback).catch(() => {
+        // 降级：提示用户手动粘贴
+        toast('请按 Ctrl+V 粘贴', 'info');
+      });
+    } else {
+      toast('请按 Ctrl+V 粘贴', 'info');
+    }
+  }
+
+  /* ---------- 查找替换 ---------- */
+  let findMatches = [];
+  let findIdx = -1;
+  function findNext(text, caseSensitive, wholeMatch) {
+    if (!text) return;
+    findMatches = [];
+    for (let r = 0; r < state.data.length; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        const v = String(getDisplayValue(r, c) || '');
+        let match = false;
+        if (wholeMatch) {
+          match = caseSensitive ? v === text : v.toLowerCase() === text.toLowerCase();
+        } else {
+          match = caseSensitive ? v.indexOf(text) >= 0 : v.toLowerCase().indexOf(text.toLowerCase()) >= 0;
+        }
+        if (match) findMatches.push({ r, c });
+      }
+    }
+    if (findMatches.length === 0) {
+      toast('未找到匹配项', 'warning');
+      return;
+    }
+    findIdx = (findIdx + 1) % findMatches.length;
+    const m = findMatches[findIdx];
+    setSelection(m.r, m.c, m.r, m.c, { r: m.r, c: m.c });
+    const cell = document.querySelector('.li-cell[data-row="' + m.r + '"][data-col="' + m.c + '"]');
+    if (cell) cell.scrollIntoView({ block: 'center', inline: 'center' });
+    log('查找：第 ' + (findIdx + 1) + '/' + findMatches.length + ' 个匹配', 'info');
+  }
+  function replaceAll(findText, replaceText, caseSensitive, wholeMatch) {
+    if (!findText) return;
+    let count = 0;
+    pushHistory();
+    for (let r = 0; r < state.data.length; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        const raw = state.data[r] ? state.data[r][c] : '';
+        if (!raw || typeof raw !== 'string') continue;
+        if (raw.charAt(0) === '=') continue; // 跳过公式
+        let newV;
+        if (wholeMatch) {
+          const match = caseSensitive ? raw === findText : raw.toLowerCase() === findText.toLowerCase();
+          if (match) { newV = replaceText; count++; }
+        } else {
+          if (caseSensitive) {
+            if (raw.indexOf(findText) >= 0) { newV = raw.split(findText).join(replaceText); count++; }
+          } else {
+            const lower = raw.toLowerCase();
+            const fl = findText.toLowerCase();
+            if (lower.indexOf(fl) >= 0) {
+              let result = ''; let i = 0;
+              while (i < raw.length) {
+                const seg = raw.substr(i, findText.length);
+                if (seg.toLowerCase() === fl) { result += replaceText; i += findText.length; }
+                else { result += raw[i]; i++; }
+              }
+              newV = result; count++;
+            }
+          }
+        }
+        if (newV !== undefined) state.data[r][c] = newV;
+      }
+    }
+    renderAll();
+    toast('已替换 ' + count + ' 处', 'success');
+    log('全部替换：' + count + ' 处', 'info');
+  }
+
+  /* ---------- 排序 ---------- */
+  function sortData(col, dir) {
+    if (col < 0 || col >= state.cols) return;
+    pushHistory();
+    state.sort = { col, dir };
+    // 分离表头与数据
+    const header = state.data[0];
+    const body = state.data.slice(1);
+    body.sort((a, b) => {
+      const va = a[col] == null ? '' : String(a[col]);
+      const vb = b[col] == null ? '' : String(b[col]);
+      const na = parseFloat(va), nb = parseFloat(vb);
+      let cmp;
+      if (!isNaN(na) && !isNaN(nb)) cmp = na - nb;
+      else cmp = va.localeCompare(vb, 'zh-CN');
+      return dir === 'asc' ? cmp : -cmp;
+    });
+    state.data = [header].concat(body);
+    renderAll();
+    log('按列 ' + colToLetter(col) + ' ' + (dir === 'asc' ? '升序' : '降序') + ' 排序', 'info');
+  }
+
+  /* ---------- 筛选 ---------- */
+  function applyFilter(col, mode, text) {
+    state.filter = { col, mode, text };
+    renderAll();
+    const visible = getVisibleRowIndices().length;
+    log('筛选列 ' + colToLetter(col) + '：' + visible + ' 行匹配', 'info');
+    toast('筛选完成：' + visible + ' 行', 'success');
+  }
+  function clearFilter() {
+    if (!state.filter) { toast('无筛选', 'warning'); return; }
+    state.filter = null;
+    renderAll();
+    log('清除筛选', 'info');
+    toast('已清除筛选', 'success');
+  }
+
+  /* ---------- 行列操作 ---------- */
+  function insertRow(at) {
+    pushHistory();
+    if (at == null) at = state.active.r + 1;
+    state.data.splice(at, 0, new Array(state.cols).fill(''));
+    state.rows = state.data.length - 1;
+    renderAll();
+    log('在第 ' + at + ' 行插入新行', 'info');
+  }
+  function deleteRow(at) {
+    if (state.data.length <= 1) { toast('不能删除表头', 'warning'); return; }
+    pushHistory();
+    if (at == null) at = state.active.r;
+    if (at === 0) at = 1; // 不删表头
+    state.data.splice(at, 1);
+    state.rows = state.data.length - 1;
+    if (state.active.r >= state.data.length) state.active.r = state.data.length - 1;
+    renderAll();
+    log('删除第 ' + at + ' 行', 'info');
+  }
+  function moveRow(from, to) {
+    if (from <= 0 || to <= 0) return; // 不移动表头
+    if (to >= state.data.length) return;
+    pushHistory();
+    const row = state.data.splice(from, 1)[0];
+    state.data.splice(to, 0, row);
+    state.active.r = to;
+    renderAll();
+    log('移动行 ' + (from + 1) + ' → ' + (to + 1), 'info');
+  }
+  function insertCol(at) {
+    pushHistory();
+    if (at == null) at = state.active.c + 1;
+    for (let r = 0; r < state.data.length; r++) {
+      state.data[r].splice(at, 0, '');
+    }
+    // 更新表头
+    state.data[0][at] = colToLetter(at);
+    state.cols++;
+    // 重命名表头字母
+    refreshHeaderLetters();
+    renderAll();
+    log('在第 ' + colToLetter(at) + ' 列插入新列', 'info');
+  }
+  function deleteCol(at) {
+    if (state.cols <= 1) { toast('仅剩一列，不能删除', 'warning'); return; }
+    pushHistory();
+    if (at == null) at = state.active.c;
+    for (let r = 0; r < state.data.length; r++) {
+      state.data[r].splice(at, 1);
+    }
+    state.cols--;
+    // 删除该列格式
+    for (const key in state.cellFormats) {
+      const [r, c] = key.split(',').map(Number);
+      if (c === at) delete state.cellFormats[key];
+      else if (c > at) {
+        state.cellFormats[r + ',' + (c - 1)] = state.cellFormats[key];
+        delete state.cellFormats[key];
+      }
+    }
+    if (state.colNames[at]) state.colNames.splice(at, 1);
+    refreshHeaderLetters();
+    if (state.active.c >= state.cols) state.active.c = state.cols - 1;
+    renderAll();
+    log('删除第 ' + colToLetter(at) + ' 列', 'info');
+  }
+  function moveCol(from, to) {
+    if (from < 0 || to < 0 || from >= state.cols || to >= state.cols) return;
+    pushHistory();
+    for (let r = 0; r < state.data.length; r++) {
+      const v = state.data[r].splice(from, 1)[0];
+      state.data[r].splice(to, 0, v);
+    }
+    // 移动格式
+    const newFormats = {};
+    for (const key in state.cellFormats) {
+      const [r, c] = key.split(',').map(Number);
+      let nc = c;
+      if (c === from) nc = to;
+      else if (from < to) { if (c > from && c <= to) nc = c - 1; }
+      else { if (c >= to && c < from) nc = c + 1; }
+      newFormats[r + ',' + nc] = state.cellFormats[key];
+    }
+    state.cellFormats = newFormats;
+    refreshHeaderLetters();
+    state.active.c = to;
+    renderAll();
+    log('移动列 ' + colToLetter(from) + ' → ' + colToLetter(to), 'info');
+  }
+  function refreshHeaderLetters() {
+    if (state.data[0]) {
+      for (let c = 0; c < state.cols; c++) {
+        if (!state.colNames[c]) state.data[0][c] = colToLetter(c);
+      }
+    }
+  }
+  function renameCol(c, name) {
+    if (c < 0 || c >= state.cols) return;
+    pushHistory();
+    if (!name) {
+      state.colNames[c] = '';
+      state.data[0][c] = colToLetter(c);
+    } else {
+      state.colNames[c] = name;
+      state.data[0][c] = name;
+    }
+    renderAll();
+    log('重命名列 ' + colToLetter(c) + ' → ' + (name || colToLetter(c)), 'info');
+  }
+
+  /* ---------- 格式化 ---------- */
+  function applyFormatToFmt(format) {
+    const { r1, r2, c1, c2 } = normalizeSel();
+    pushHistory();
+    for (let r = r1; r <= r2; r++) {
+      for (let c = c1; c <= c2; c++) {
+        const key = fmtKey(r, c);
+        if (!state.cellFormats[key]) state.cellFormats[key] = {};
+        Object.assign(state.cellFormats[key], format);
+        // 清除空值
+        if (format.bg === null) delete state.cellFormats[key].bg;
+        if (format.fg === null) delete state.cellFormats[key].fg;
+        if (Object.keys(state.cellFormats[key]).length === 0) delete state.cellFormats[key];
+      }
+    }
+    renderAll();
+    log('应用格式到 ' + (r2 - r1 + 1) + '×' + (c2 - c1 + 1) + ' 区域', 'info');
+  }
+
+  /* ---------- 统计 ---------- */
+  function showStats() {
+    const body = document.getElementById('liStatsBody');
+    let nonEmpty = 0, numCount = 0, textCount = 0, formulaCount = 0;
+    let allNums = [];
+    for (let r = 1; r < state.data.length; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        const raw = state.data[r] ? state.data[r][c] : '';
+        const v = getDisplayValue(r, c);
+        if (v !== '' && v != null) {
+          nonEmpty++;
+          if (raw && String(raw).charAt(0) === '=') formulaCount++;
+          const n = parseFloat(v);
+          if (!isNaN(n)) { numCount++; allNums.push(n); }
+          else textCount++;
+        }
+      }
+    }
+    let html = '<div style="font-size:13px; line-height:1.9;">';
+    html += '<div><b style="color:var(--primary-dark)">总行数：</b>' + state.rows + '</div>';
+    html += '<div><b style="color:var(--primary-dark)">总列数：</b>' + state.cols + '</div>';
+    html += '<div><b style="color:var(--primary-dark)">非空单元格：</b>' + nonEmpty + '</div>';
+    html += '<div><b style="color:var(--primary-dark)">数值单元格：</b>' + numCount + '</div>';
+    html += '<div><b style="color:var(--primary-dark)">文本单元格：</b>' + textCount + '</div>';
+    html += '<div><b style="color:var(--primary-dark)">公式单元格：</b>' + formulaCount + '</div>';
+    if (allNums.length > 0) {
+      const sum = allNums.reduce((a, b) => a + b, 0);
+      const avg = sum / allNums.length;
+      html += '<hr style="margin:10px 0; border:none; border-top:1px solid var(--border-light);">';
+      html += '<div><b style="color:var(--accent)">数值统计</b></div>';
+      html += '<div>求和：' + sum.toFixed(4).replace(/\.?0+$/, '') + '</div>';
+      html += '<div>平均：' + avg.toFixed(4).replace(/\.?0+$/, '') + '</div>';
+      html += '<div>最大：' + Math.max.apply(null, allNums) + '</div>';
+      html += '<div>最小：' + Math.min.apply(null, allNums) + '</div>';
+      html += '<div>计数：' + allNums.length + '</div>';
+    }
+    html += '</div>';
+    body.innerHTML = html;
+    openModal('liModalStats');
+    log('显示统计信息', 'info');
+  }
+
+  /* ---------- Toast 提示（委托给 crowlToast，降级到内部 liToast）---------- */
+  let toastTimer = null;
+  function toast(msg, type) {
+    // 优先使用全局 crowlToast
+    if (window.crowlToast) {
+      window.crowlToast(msg, type || 'info');
+      return;
+    }
+    // 降级：内部 liToast 元素
+    const el = document.getElementById('liToast');
+    el.textContent = msg;
+    el.className = 'li-toast show ' + (type || '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = 'li-toast'; }, 2500);
+  }
+
+  /* ---------- 模态对话框 ---------- */
+  function openModal(id) {
+    document.getElementById(id).classList.add('open');
+    log('打开对话框：' + id, 'debug');
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  /* ---------- 菜单与工具栏 ---------- */
+  function setupMenu() {
+    const menubar = document.getElementById('liMenubar');
+    let openMenu = null;
+    // 菜单项点击
+    menubar.querySelectorAll('.li-menu-item').forEach(item => {
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const dropdown = item.querySelector('.li-dropdown');
+        if (openMenu && openMenu !== dropdown) openMenu.classList.remove('open');
+        if (dropdown) {
+          dropdown.classList.toggle('open');
+          openMenu = dropdown.classList.contains('open') ? dropdown : null;
+          item.classList.toggle('active', openMenu === dropdown);
+        }
+      });
+      item.addEventListener('mouseenter', () => {
+        if (openMenu) {
+          const dropdown = item.querySelector('.li-dropdown');
+          if (dropdown && dropdown !== openMenu) {
+            openMenu.classList.remove('open');
+            dropdown.classList.add('open');
+            openMenu = dropdown;
+          }
+        }
+      });
+    });
+    // 下拉项点击
+    menubar.querySelectorAll('.li-dropdown-item').forEach(dItem => {
+      dItem.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const action = dItem.dataset.action;
+        if (openMenu) { openMenu.classList.remove('open'); openMenu = null; }
+        menubar.querySelectorAll('.li-menu-item').forEach(m => m.classList.remove('active'));
+        handleAction(action);
+      });
+    });
+    // 点击外部关闭
+    document.addEventListener('click', () => {
+      if (openMenu) { openMenu.classList.remove('open'); openMenu = null; }
+      menubar.querySelectorAll('.li-menu-item').forEach(m => m.classList.remove('active'));
+    });
+  }
+
+  function setupToolbar() {
+    document.getElementById('liToolbar').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (btn) handleAction(btn.dataset.action);
+    });
+    // 颜色选择
+    const bgPicker = document.getElementById('liBgColor');
+    bgPicker.addEventListener('input', () => {
+      document.getElementById('liBgSwatch').style.background = bgPicker.value;
+    });
+    bgPicker.addEventListener('change', () => {
+      applyFormatToFmt({ bg: bgPicker.value });
+    });
+    const fgPicker = document.getElementById('liFgColor');
+    fgPicker.addEventListener('input', () => {
+      document.getElementById('liFgSwatch').style.background = fgPicker.value;
+    });
+    fgPicker.addEventListener('change', () => {
+      applyFormatToFmt({ fg: fgPicker.value });
+    });
+  }
+
+  function handleAction(action) {
+    log('执行操作：' + action, 'debug');
+    switch (action) {
+      case 'new': openModal('liModalNew'); break;
+      case 'open': openFile(); break;
+      case 'save-csv': saveFile('csv'); break;
+      case 'save-xlsx': saveFile('xlsx'); break;
+      case 'save-json': saveFile('json'); break;
+      case 'undo': undo(); break;
+      case 'redo': redo(); break;
+      case 'copy': copySelection(); break;
+      case 'cut': cutSelection(); break;
+      case 'paste': paste(); break;
+      case 'select-all': selectAll(); break;
+      case 'find': openFind(); break;
+      case 'insert-row-above': insertRow(state.active.r); break;
+      case 'insert-row-below': insertRow(state.active.r + 1); break;
+      case 'insert-col-left': insertCol(state.active.c); break;
+      case 'insert-col-right': insertCol(state.active.c + 1); break;
+      case 'delete-row': deleteRow(); break;
+      case 'delete-col': deleteCol(); break;
+      case 'move-row-up': moveRow(state.active.r, state.active.r - 1); break;
+      case 'move-row-down': moveRow(state.active.r, state.active.r + 1); break;
+      case 'move-col-left': moveCol(state.active.c, state.active.c - 1); break;
+      case 'move-col-right': moveCol(state.active.c, state.active.c + 1); break;
+      case 'sort-asc': sortData(state.active.c, 'asc'); break;
+      case 'sort-desc': sortData(state.active.c, 'desc'); break;
+      case 'filter': openFilter(); break;
+      case 'clear-filter': clearFilter(); break;
+      case 'format-cell': openFormat(); break;
+      case 'rename-col': openRename(); break;
+      case 'toggle-freeze-row': toggleFreezeRow(); break;
+      case 'toggle-freeze-col': toggleFreezeCol(); break;
+      case 'fmt-bold': applyFormatToFmt({ bold: !getCurrentFmt().bold }); break;
+      case 'fmt-italic': applyFormatToFmt({ italic: !getCurrentFmt().italic }); break;
+      case 'stats': showStats(); break;
+      case 'show-help': openModal('liModalHelp'); break;
+      case 'show-about': toast('表格编辑器 v1.0 · 浅蓝白极简风', 'info'); break;
+      default: log('未知操作：' + action, 'warning');
+    }
+  }
+  function getCurrentFmt() {
+    return state.cellFormats[fmtKey(state.active.r, state.active.c)] || {};
+  }
+  function selectAll() {
+    if (state.data.length <= 1) return;
+    setSelection(1, 0, state.data.length - 1, state.cols - 1, { r: state.active.r, c: state.active.c });
+  }
+  function openFind() {
+    openModal('liModalFind');
+    setTimeout(() => document.getElementById('liFindText').focus(), 100);
+  }
+  function openFilter() {
+    // 填充列选择
+    const sel = document.getElementById('liFilterCol');
+    sel.innerHTML = '';
+    for (let c = 0; c < state.cols; c++) {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = state.colNames[c] || colToLetter(c);
+      sel.appendChild(opt);
+    }
+    if (state.filter) {
+      sel.value = state.filter.col;
+      document.getElementById('liFilterMode').value = state.filter.mode;
+      document.getElementById('liFilterText').value = state.filter.text;
+    } else {
+      sel.value = state.active.c;
+    }
+    openModal('liModalFilter');
+  }
+  function openFormat() {
+    const fmt = getCurrentFmt();
+    document.getElementById('liFmtBg').value = fmt.bg ? rgbToHex(fmt.bg) : '#FFFFFF';
+    document.getElementById('liFmtFg').value = fmt.fg ? rgbToHex(fmt.fg) : '#1E293B';
+    document.getElementById('liFmtBold').classList.toggle('active', !!fmt.bold);
+    document.getElementById('liFmtItalic').classList.toggle('active', !!fmt.italic);
+    document.querySelectorAll('#liFmtAlign .li-fmt-toggle').forEach(b => {
+      b.classList.toggle('active', b.dataset.align === fmt.align || (b.dataset.align === 'none' && !fmt.align));
+    });
+    openModal('liModalFormat');
+  }
+  function openRename() {
+    const sel = document.getElementById('liRenameCol');
+    sel.innerHTML = '';
+    for (let c = 0; c < state.cols; c++) {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = (state.colNames[c] || colToLetter(c)) + ' (列 ' + colToLetter(c) + ')';
+      sel.appendChild(opt);
+    }
+    sel.value = state.active.c;
+    document.getElementById('liRenameName').value = state.colNames[state.active.c] || '';
+    openModal('liModalRename');
+  }
+  function rgbToHex(rgb) {
+    if (rgb.charAt(0) === '#') return rgb;
+    const m = rgb.match(/\d+/g);
+    if (!m || m.length < 3) return '#FFFFFF';
+    return '#' + m.slice(0, 3).map(n => parseInt(n).toString(16).padStart(2, '0')).join('');
+  }
+  function toggleFreezeRow() {
+    state.freezeRow = !state.freezeRow;
+    toast(state.freezeRow ? '已冻结首行' : '已解冻首行', 'success');
+    log('冻结首行：' + state.freezeRow, 'info');
+    renderAll();
+  }
+  function toggleFreezeCol() {
+    state.freezeCol = !state.freezeCol;
+    toast(state.freezeCol ? '已冻结首列' : '已解冻首列', 'success');
+    log('冻结首列：' + state.freezeCol, 'info');
+    renderAll();
+  }
+
+  /* ---------- 表格交互 ---------- */
+  function setupTableEvents() {
+    const wrap = document.getElementById('liTableWrap');
+    let isDragging = false;
+    let dragStart = null;
+
+    wrap.addEventListener('mousedown', (e) => {
+      const cell = e.target.closest('.li-cell');
+      const colHeader = e.target.closest('.li-col-header');
+      const rowHeader = e.target.closest('.li-row-header');
+
+      if (colHeader) {
+        e.preventDefault();
+        const c = parseInt(colHeader.dataset.col, 10);
+        if (e.shiftKey) {
+          state.sel.er = state.data.length - 1;
+          state.sel.ec = c;
+          setSelection(state.sel.sr, state.sel.sc, state.data.length - 1, c, state.active);
+        } else {
+          setSelection(1, c, state.data.length - 1, c, { r: 1, c: c });
+        }
+        return;
+      }
+      if (rowHeader) {
+        e.preventDefault();
+        const r = parseInt(rowHeader.dataset.row, 10);
+        if (e.shiftKey) {
+          state.sel.er = r;
+          state.sel.ec = state.cols - 1;
+          setSelection(state.sel.sr, state.sel.sc, r, state.cols - 1, state.active);
+        } else {
+          setSelection(r, 0, r, state.cols - 1, { r: r, c: 0 });
+        }
+        return;
+      }
+      if (cell) {
+        e.preventDefault();
+        const r = parseInt(cell.dataset.row, 10);
+        const c = parseInt(cell.dataset.col, 10);
+        if (e.shiftKey) {
+          state.sel.er = r;
+          state.sel.ec = c;
+          setSelection(state.sel.sr, state.sel.sc, r, c, state.active);
+        } else {
+          setSelection(r, c, r, c, { r, c });
+          isDragging = true;
+          dragStart = { r, c };
+        }
+      }
+    });
+
+    wrap.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const cell = e.target.closest('.li-cell');
+      if (!cell) return;
+      const r = parseInt(cell.dataset.row, 10);
+      const c = parseInt(cell.dataset.col, 10);
+      if (dragStart) {
+        setSelection(dragStart.r, dragStart.c, r, c, dragStart);
+      }
+    });
+
+    document.addEventListener('mouseup', () => {
+      isDragging = false;
+      dragStart = null;
+    });
+
+    // 双击编辑
+    wrap.addEventListener('dblclick', (e) => {
+      const cell = e.target.closest('.li-cell');
+      if (!cell) return;
+      const r = parseInt(cell.dataset.row, 10);
+      const c = parseInt(cell.dataset.col, 10);
+      startEdit(r, c);
+    });
+
+    // 列头双击重命名
+    wrap.addEventListener('dblclick', (e) => {
+      const colHeader = e.target.closest('.li-col-header');
+      if (colHeader) {
+        openRename();
+        setTimeout(() => {
+          document.getElementById('liRenameCol').value = colHeader.dataset.col;
+          document.getElementById('liRenameName').focus();
+        }, 150);
+      }
+    });
+
+    // 键盘导航
+    wrap.addEventListener('keydown', (e) => {
+      if (state.editing) return;
+      if (state.data.length === 0) return;
+      const key = e.key;
+      let handled = false;
+      switch (key) {
+        case 'ArrowUp': moveActive(-1, 0); handled = true; break;
+        case 'ArrowDown': moveActive(1, 0); handled = true; break;
+        case 'ArrowLeft': moveActive(0, -1); handled = true; break;
+        case 'ArrowRight': moveActive(0, 1); handled = true; break;
+        case 'Tab': moveActive(0, e.shiftKey ? -1 : 1); handled = true; break;
+        case 'Enter': moveActive(1, 0); handled = true; break;
+        case 'F2': startEdit(state.active.r, state.active.c); handled = true; break;
+        case 'Delete':
+        case 'Backspace':
+          clearSelectionContent(); handled = true; break;
+        default:
+          // 可见字符开始编辑
+          if (key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            startEdit(state.active.r, state.active.c, key);
+            handled = true;
+          }
+      }
+      if (handled) e.preventDefault();
+    });
+
+    // 让 wrap 可聚焦
+    wrap.setAttribute('tabindex', '0');
+  }
+
+  function clearSelectionContent() {
+    const { r1, r2, c1, c2 } = normalizeSel();
+    pushHistory();
+    for (let r = r1; r <= r2; r++) {
+      for (let c = c1; c <= c2; c++) {
+        if (state.data[r]) state.data[r][c] = '';
+      }
+    }
+    renderAll();
+    log('清除区域内容', 'info');
+  }
+
+  /* ---------- 公式栏交互 ---------- */
+  function setupFormulaBar() {
+    const input = document.getElementById('liFormulaInput');
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const r = state.active.r, c = state.active.c;
+        const oldVal = state.data[r] ? state.data[r][c] : '';
+        if (input.value !== oldVal) {
+          pushHistory();
+          if (!state.data[r]) state.data[r] = [];
+          state.data[r][c] = input.value;
+          log('公式栏编辑 ' + cellAddr(r, c) + ' = ' + input.value, 'debug');
+        }
+        renderAll();
+        wrap().focus();
+      } else if (e.key === 'Escape') {
+        updateFormulaBar();
+        wrap().focus();
+      }
+    });
+    function wrap() { return document.getElementById('liTableWrap'); }
+  }
+
+  /* ---------- 模态对话框事件 ---------- */
+  function setupModals() {
+    // 关闭按钮
+    document.querySelectorAll('[data-close-modal]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+    });
+    // 点击遮罩关闭
+    document.querySelectorAll('.li-modal-mask').forEach(mask => {
+      mask.addEventListener('click', (e) => {
+        if (e.target === mask) mask.classList.remove('open');
+      });
+    });
+
+    // 新建
+    document.getElementById('liNewConfirm').addEventListener('click', () => {
+      const r = parseInt(document.getElementById('liNewRows').value, 10) || 10;
+      const c = parseInt(document.getElementById('liNewCols').value, 10) || 5;
+      if (r < 1 || c < 1 || r > 10000 || c > 1000) {
+        toast('行列数超出范围（行 1-10000，列 1-1000）', 'warning'); return;
+      }
+      closeModal('liModalNew');
+      newTable(r, c);
+    });
+
+    // 查找替换
+    document.getElementById('liFindNext').addEventListener('click', () => {
+      const text = document.getElementById('liFindText').value;
+      const cs = document.getElementById('liFindCase').checked;
+      const wm = document.getElementById('liFindWhole').checked;
+      findNext(text, cs, wm);
+    });
+    document.getElementById('liReplaceAll').addEventListener('click', () => {
+      const ft = document.getElementById('liFindText').value;
+      const rt = document.getElementById('liReplaceText').value;
+      const cs = document.getElementById('liFindCase').checked;
+      const wm = document.getElementById('liFindWhole').checked;
+      replaceAll(ft, rt, cs, wm);
+    });
+
+    // 筛选
+    document.getElementById('liApplyFilter').addEventListener('click', () => {
+      const col = parseInt(document.getElementById('liFilterCol').value, 10);
+      const mode = document.getElementById('liFilterMode').value;
+      const text = document.getElementById('liFilterText').value;
+      closeModal('liModalFilter');
+      applyFilter(col, mode, text);
+    });
+    document.getElementById('liClearFilterBtn').addEventListener('click', () => {
+      closeModal('liModalFilter');
+      clearFilter();
+    });
+
+    // 格式化
+    document.getElementById('liFmtBold').addEventListener('click', (e) => {
+      e.target.classList.toggle('active');
+    });
+    document.getElementById('liFmtItalic').addEventListener('click', (e) => {
+      e.target.classList.toggle('active');
+    });
+    document.getElementById('liFmtBgClear').addEventListener('click', () => {
+      document.getElementById('liFmtBg').value = '#FFFFFF';
+    });
+    document.getElementById('liFmtFgClear').addEventListener('click', () => {
+      document.getElementById('liFmtFg').value = '#1E293B';
+    });
+    document.querySelectorAll('#liFmtAlign .li-fmt-toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#liFmtAlign .li-fmt-toggle').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+    document.getElementById('liApplyFormat').addEventListener('click', () => {
+      const fmt = {};
+      const bg = document.getElementById('liFmtBg').value;
+      const fg = document.getElementById('liFmtFg').value;
+      if (bg && bg !== '#FFFFFF' && bg.toUpperCase() !== '#FFFFFF') fmt.bg = bg;
+      if (fg && fg !== '#1E293B' && fg.toUpperCase() !== '#1E293B') fmt.fg = fg;
+      if (document.getElementById('liFmtBold').classList.contains('active')) fmt.bold = true;
+      if (document.getElementById('liFmtItalic').classList.contains('active')) fmt.italic = true;
+      const alignBtn = document.querySelector('#liFmtAlign .li-fmt-toggle.active');
+      if (alignBtn && alignBtn.dataset.align !== 'none') fmt.align = alignBtn.dataset.align;
+      closeModal('liModalFormat');
+      applyFormatToFmt(fmt);
+    });
+
+    // 重命名
+    document.getElementById('liRenameConfirm').addEventListener('click', () => {
+      const c = parseInt(document.getElementById('liRenameCol').value, 10);
+      const name = document.getElementById('liRenameName').value.trim();
+      closeModal('liModalRename');
+      renameCol(c, name);
+    });
+  }
+
+  /* ---------- 全局快捷键 ---------- */
+  function setupShortcuts() {
+    document.addEventListener('keydown', (e) => {
+      const ctrl = e.ctrlKey || e.metaKey;
+      // F1 帮助
+      if (e.key === 'F1') {
+        e.preventDefault();
+        if (window.crowlHelp) window.crowlHelp();
+        else openModal('liModalHelp');
+        return;
+      }
+      if (ctrl && !e.shiftKey && !e.altKey) {
+        switch (e.key.toLowerCase()) {
+          case 'n': e.preventDefault(); openModal('liModalNew'); return;
+          case 'o': e.preventDefault(); openFile(); return;
+          case 's': e.preventDefault(); saveFile('csv'); return;
+          case 'z': e.preventDefault(); undo(); return;
+          case 'y': e.preventDefault(); redo(); return;
+          case 'c': if (!state.editing) { e.preventDefault(); copySelection(); } return;
+          case 'x': if (!state.editing) { e.preventDefault(); cutSelection(); } return;
+          case 'v': if (!state.editing) { e.preventDefault(); paste(); } return;
+          case 'a': if (!state.editing) { e.preventDefault(); selectAll(); } return;
+          case 'f': e.preventDefault(); openFind(); return;
+        }
+      }
+      if (ctrl && e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault(); redo();
+      }
+    });
+  }
+
+  /* ============================================================
+   * UI 增强：localStorage 最近文件 / 拖放 / 右键菜单 / Resize / 帮助注册
+   * ============================================================ */
+
+  // ---------- 最近文件（localStorage）----------
+  const RECENT_KEY = "password";
+  function pushRecentFile(filePath) {
+    try {
+      let list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      list = list.filter(p => p !== filePath);
+      list.unshift(filePath);
+      if (list.length > 5) list = list.slice(0, 5);
+      localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+    } catch (e) { /* 忽略存储错误 */ }
+  }
+  function getRecentFiles() {
+    try {
+      return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    } catch (e) { return []; }
+  }
+  function openRecentFile(filePath) {
+    if (!filePath) return;
+    if (!fs) { toast('需要 Electron 环境才能打开本地文件', 'warning'); return; }
+    try {
+      if (!fs.existsSync(filePath)) {
+        toast('文件不存在: ' + filePath, 'warning');
+        // 从最近列表中移除失效项
+        let list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+        list = list.filter(p => p !== filePath);
+        localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+        return;
+      }
+      loadFile(filePath);
+    } catch (e) {
+      toast('打开失败: ' + e.message, 'error');
+    }
+  }
+
+  // ---------- 拖放支持（CSV/XLSX/JSON）----------
+  const tableWrap = document.getElementById('liTableWrap');
+  tableWrap.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    tableWrap.style.outline = '2px dashed var(--primary)';
+    tableWrap.style.outlineOffset = '-4px';
+  });
+  tableWrap.addEventListener('dragleave', () => {
+    tableWrap.style.outline = '';
+  });
+  tableWrap.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    tableWrap.style.outline = '';
+    const files = Array.from(e.dataTransfer.files || []);
+    if (files.length === 0) return;
+    const f = files[0];
+    const ext = f.name.split('.').pop().toLowerCase();
+    if (!['csv', 'xlsx', 'xls', 'json'].includes(ext)) {
+      toast('仅支持 CSV / XLSX / JSON 文件', 'warning');
+      return;
+    }
+    const loadingClose = window.crowlLoading ? window.crowlLoading('正在加载文件', f.name) : null;
+    try {
+      const buf = await f.arrayBuffer();
+      loadFromContent(f.name, buf);
+    } catch (err) {
+      toast('加载失败: ' + err.message, 'error');
+      log('拖放加载失败: ' + err.message, 'error');
+    } finally {
+      if (loadingClose) loadingClose();
+    }
+  });
+
+  // ---------- 右键菜单 ----------
+  let ctxMenu = null;
+  function hideCtxMenu() {
+    if (ctxMenu && ctxMenu.parentNode) ctxMenu.parentNode.removeChild(ctxMenu);
+    ctxMenu = null;
+  }
+  function showCtxMenu(x, y, onCell) {
+    hideCtxMenu();
+    ctxMenu = document.createElement('div');
+    ctxMenu.className = 'li-ctx-menu';
+    const items = [];
+    if (onCell) {
+      items.push({ label: '在上方插入行', action: () => insertRow(state.active.r) });
+      items.push({ label: '在下方插入行', action: () => insertRow(state.active.r + 1) });
+      items.push({ sep: true });
+      items.push({ label: '在左侧插入列', action: () => insertCol(state.active.c) });
+      items.push({ label: '在右侧插入列', action: () => insertCol(state.active.c + 1) });
+      items.push({ sep: true });
+      items.push({ label: '删除当前行', action: () => deleteRow(state.active.r) });
+      items.push({ label: '删除当前列', action: () => deleteCol(state.active.c) });
+      items.push({ sep: true });
+      items.push({ label: '升序排序', action: () => sortData(state.active.c, 'asc') });
+      items.push({ label: '降序排序', action: () => sortData(state.active.c, 'desc') });
+      items.push({ sep: true });
+      items.push({ label: '重命名列', action: () => openRename() });
+    } else {
+      items.push({ label: '新建表格', action: () => openModal('liModalNew') });
+      items.push({ label: '打开文件…', action: () => openFile() });
+      items.push({ sep: true });
+      const recents = getRecentFiles();
+      if (recents.length > 0) {
+        items.push({ label: '最近打开', disabled: true });
+        recents.forEach(p => {
+          const baseName = p.split(/[\\/]/).pop();
+          items.push({ label: '  ' + baseName, sub: p, action: () => openRecentFile(p) });
+        });
+        items.push({ sep: true });
+      }
+      items.push({ label: '保存为 CSV (Ctrl+S)', action: () => saveFile('csv') });
+      items.push({ label: '保存为 XLSX', action: () => saveFile('xlsx') });
+      items.push({ label: '保存为 JSON', action: () => saveFile('json') });
+    }
+    items.push({ sep: true });
+    items.push({ label: '帮助 (F1)', action: () => {
+      if (window.crowlHelp) window.crowlHelp();
+      else openModal('liModalHelp');
+    } });
+
+    items.forEach(it => {
+      if (it.sep) {
+        const sep = document.createElement('div');
+        sep.className = 'li-ctx-sep';
+        ctxMenu.appendChild(sep);
+        return;
+      }
+      const el = document.createElement('div');
+      el.className = 'li-ctx-item' + (it.disabled ? ' disabled' : '');
+      el.textContent = it.label;
+      if (it.sub) el.title = it.sub;
+      if (!it.disabled) {
+        el.addEventListener('click', () => { hideCtxMenu(); it.action(); });
+      }
+      ctxMenu.appendChild(el);
+    });
+    document.body.appendChild(ctxMenu);
+    const rect = ctxMenu.getBoundingClientRect();
+    const px = Math.min(x, window.innerWidth - rect.width - 4);
+    const py = Math.min(y, window.innerHeight - rect.height - 4);
+    ctxMenu.style.left = px + 'px';
+    ctxMenu.style.top = py + 'px';
+  }
+  // 表格单元格右键
+  tableWrap.addEventListener('contextmenu', (e) => {
+    const cell = e.target.closest('.li-cell');
+    if (cell) {
+      e.preventDefault();
+      const r = parseInt(cell.dataset.row, 10);
+      const c = parseInt(cell.dataset.col, 10);
+      if (!isNaN(r) && !isNaN(c)) {
+        state.active = { r, c };
+        renderTable();
+      }
+      showCtxMenu(e.clientX, e.clientY, true);
+      return;
+    }
+    // 表格区域右键（非单元格）
+    if (e.target.closest('.li-table-wrap')) {
+      e.preventDefault();
+      showCtxMenu(e.clientX, e.clientY, false);
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (ctxMenu && !ctxMenu.contains(e.target)) hideCtxMenu();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (ctxMenu && e.key === 'Escape') hideCtxMenu();
+  });
+
+  // ---------- ResizeObserver ----------
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => {
+      // 表格自适应已由 CSS 处理，此处仅触发状态栏更新
+      updateStatus();
+    });
+    ro.observe(tableWrap);
+  }
+
+  // ---------- 帮助注册（typeof 重试机制）----------
+  function registerHelp() {
+    if (typeof window.crowlRegisterHelp !== 'function') {
+      setTimeout(registerHelp, 200);
+      return;
+    }
+    window.crowlRegisterHelp({
+      title: '表格编辑器 · 帮助',
+      about: {
+        name: '表格编辑器',
+        version: '1.0',
+        description: '轻量级表格编辑器，支持 CSV / XLSX / JSON 格式的打开、编辑、保存，提供公式计算、查找替换、排序筛选、冻结窗格等功能。',
+        author: 'Crowl Studio',
+        links: []
+      },
+      sections: [
+        {
+          title: '快捷键',
+          body: '',
+          shortcuts: [
+            { action: '打开帮助', keys: 'F1', keysHtml: '<kbd>F1</kbd>' },
+            { action: '新建表格', keys: 'Ctrl+N', keysHtml: '<kbd>Ctrl</kbd>+<kbd>N</kbd>' },
+            { action: '打开文件', keys: 'Ctrl+O', keysHtml: '<kbd>Ctrl</kbd>+<kbd>O</kbd>' },
+            { action: '保存为 CSV', keys: 'Ctrl+S', keysHtml: '<kbd>Ctrl</kbd>+<kbd>S</kbd>' },
+            { action: '撤销', keys: 'Ctrl+Z', keysHtml: '<kbd>Ctrl</kbd>+<kbd>Z</kbd>' },
+            { action: '重做', keys: 'Ctrl+Y', keysHtml: '<kbd>Ctrl</kbd>+<kbd>Y</kbd>' },
+            { action: '复制/剪切/粘贴', keys: 'Ctrl+C/X/V', keysHtml: '<kbd>Ctrl</kbd>+<kbd>C/X/V</kbd>' },
+            { action: '全选', keys: 'Ctrl+A', keysHtml: '<kbd>Ctrl</kbd>+<kbd>A</kbd>' },
+            { action: '查找替换', keys: 'Ctrl+F', keysHtml: '<kbd>Ctrl</kbd>+<kbd>F</kbd>' },
+            { action: '右键菜单', keys: '右键', keysHtml: '<kbd>右键</kbd>' }
+          ]
+        },
+        {
+          title: '使用提示',
+          body: '<ul><li>支持拖放 CSV / XLSX / JSON 文件到表格区域直接打开</li><li>右键单元格可快速插入/删除行列、排序、重命名列</li><li>右键表格空白区域可访问最近文件与保存选项</li><li>最近 5 个文件路径会自动保存在本地</li><li>公式以 = 开头，如 =SUM(A1:A10)</li></ul>'
+        }
+      ]
+    });
+  }
+  registerHelp();
+
+  /* ---------- 初始化 ---------- */
+  function init() {
+    setupMenu();
+    setupToolbar();
+    setupTableEvents();
+    setupFormulaBar();
+    setupModals();
+    setupShortcuts();
+    // 初始创建一个默认表格
+    newTable(10, 5);
+    log('表格编辑器初始化完成', 'info');
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

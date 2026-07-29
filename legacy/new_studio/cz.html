@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7z 压缩工具 - Crowl</title>
+<!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+<link rel="stylesheet" href="../frontend/styles.css">
+<link rel="stylesheet" href="../frontend/titlebar.css">
+<!-- 共享点击音效与标题栏脚本 -->
+<script src="../frontend/click-sound.js"></script>
+<script src="../frontend/titlebar.js"></script>
+<style>
+/* ============ 7z 压缩工具专属样式 ============ */
+html, body {
+  height: 100%;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+body { padding-top: 36px; }
+
+.cz-app {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 18px 22px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.page-title {
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+
+/* ---------- 模式切换 ---------- */
+.mode-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-light);
+}
+.mode-tab {
+  flex: 1;
+  padding: 9px 16px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.mode-tab:hover { color: var(--primary-dark); background: rgba(255,255,255,0.6); }
+.mode-tab.active {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: var(--text-inverse);
+  box-shadow: var(--shadow-md);
+}
+
+/* ---------- 配置区 ---------- */
+.cz-card {
+  background: rgba(255,255,255,0.85);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(8px);
+}
+.cz-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cz-card-title::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--primary);
+  border-radius: 50%;
+  box-shadow: 0 0 6px var(--primary-glow);
+}
+
+.cz-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px 16px;
+}
+.cz-grid .full { grid-column: 1 / -1; }
+.cz-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 5px;
+}
+.cz-field input,
+.cz-field select {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-primary);
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.cz-field input:focus,
+.cz-field select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+}
+.cz-field .hint {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: 3px;
+}
+.cz-field input[type="checkbox"] {
+  width: auto;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+/* ---------- 拖拽区 ---------- */
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-md);
+  padding: 24px 18px;
+  text-align: center;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  position: relative;
+}
+.drop-zone:hover {
+  border-color: var(--primary-light);
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+}
+.drop-zone.dragover {
+  border-color: var(--primary);
+  background: rgba(59,130,246,0.08);
+  box-shadow: 0 0 0 4px rgba(59,130,246,0.1);
+  color: var(--primary-dark);
+}
+.drop-zone .dz-icon {
+  font-size: 28px;
+  margin-bottom: 6px;
+  display: block;
+}
+.drop-zone .dz-text { font-size: 13px; font-weight: 500; }
+.drop-zone .dz-sub { font-size: 11px; color: var(--text-tertiary); margin-top: 4px; }
+.drop-zone input[type="file"] { display: none; }
+
+/* ---------- 文件列表 ---------- */
+.file-list {
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  background: var(--bg-main);
+}
+.file-list-empty {
+  padding: 16px;
+  text-align: center;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border-light);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+}
+.file-item:last-child { border-bottom: none; }
+.file-item:hover { background: var(--primary-bg); }
+.file-item .fi-icon {
+  width: 16px;
+  text-align: center;
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.file-item .fi-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-item .fi-meta {
+  color: var(--text-tertiary);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.file-item .fi-remove {
+  cursor: pointer;
+  color: var(--text-tertiary);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+  transition: all var(--transition-fast);
+}
+.file-item .fi-remove:hover {
+  color: var(--error);
+  background: var(--error-light);
+}
+.list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.list-header .count-badge {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 11px;
+}
+
+/* ---------- 输出路径 ---------- */
+.output-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.output-row input { flex: 1; }
+.output-row .btn { white-space: nowrap; }
+
+/* ---------- 进度条 ---------- */
+.progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.progress-track {
+  width: 100%;
+  height: 14px;
+  background: var(--bg-tertiary);
+  border-radius: 7px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--primary-light) 0%, var(--primary) 50%, var(--accent) 100%);
+  border-radius: 7px;
+  transition: width 0.2s ease;
+  box-shadow: 0 0 12px var(--primary-glow);
+}
+.progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+/* ---------- 日志 ---------- */
+.log-area {
+  height: 180px;
+  overflow-y: auto;
+  background: #FAFCFE;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+.log-line { padding: 1px 0; word-break: break-all; }
+.log-line .log-time { color: var(--text-tertiary); margin-right: 6px; }
+.log-line.info { color: var(--text-primary); }
+.log-line.success { color: var(--success); }
+.log-line.error { color: var(--error); }
+.log-line.warn { color: var(--warning); }
+.log-line.cmd { color: var(--accent); }
+
+/* ---------- 操作按钮区 ---------- */
+.action-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.action-row .btn { min-width: 130px; padding: 10px 22px; font-size: 14px; }
+
+/* ---------- 历史 ---------- */
+.history-list {
+  max-height: 200px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  cursor: default;
+  transition: all var(--transition-fast);
+}
+.history-item:hover { background: var(--primary-bg); border-color: var(--primary-light); }
+.history-item .hi-type {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 8px;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+.history-item .hi-type.compress { background: var(--primary-bg); color: var(--primary-dark); }
+.history-item .hi-type.extract { background: var(--accent-bg); color: var(--accent); }
+.history-item .hi-type.fail { background: var(--error-light); color: var(--error); }
+.history-item .hi-info { flex: 1; overflow: hidden; }
+.history-item .hi-path {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.history-item .hi-meta { font-size: 10px; color: var(--text-tertiary); margin-top: 2px; }
+.history-empty {
+  padding: 16px;
+  text-align: center;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+.clear-history {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: all var(--transition-fast);
+}
+.clear-history:hover { color: var(--error); background: var(--error-light); }
+
+/* ---------- 状态徽标 ---------- */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 10px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+}
+.status-pill.ok { background: var(--success-light); color: var(--success); }
+.status-pill.err { background: var(--error-light); color: var(--error); }
+
+/* ---------- 状态栏（页面级微调，主体样式来自 crowl-ui.css） ---------- */
+body { padding-bottom: 28px; }
+.crowl-statusbar .sb-label { color: var(--text-tertiary); margin-right: 2px; }
+.crowl-statusbar .sb-divider {
+  width: 1px; height: 12px;
+  background: var(--border-light);
+}
+.crowl-statusbar .sb-file,
+.crowl-statusbar .sb-output {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+.crowl-statusbar .status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.crowl-statusbar .status-dot.idle { background: #94A3B8; }
+.crowl-statusbar .status-dot.running {
+  background: var(--primary);
+  box-shadow: 0 0 6px var(--primary-glow);
+  animation: cz-sb-pulse 1.2s ease-in-out infinite;
+}
+.crowl-statusbar .status-dot.done { background: var(--success); }
+.crowl-statusbar .status-dot.error { background: var(--error); }
+@keyframes cz-sb-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ---------- 右键菜单 ---------- */
+.cz-context-menu {
+  position: fixed;
+  min-width: 160px;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  padding: 4px 0;
+  z-index: 9999;
+  display: none;
+  font-size: 12px;
+}
+.cz-context-menu.open { display: block; animation: cz-ctx-in 0.12s ease; }
+.cz-context-item {
+  padding: 7px 14px;
+  cursor: pointer;
+  color: var(--text-primary);
+  transition: all var(--transition-fast);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cz-context-item:hover { background: var(--primary-bg); color: var(--primary-dark); }
+.cz-context-item.danger:hover { background: var(--error-light); color: var(--error); }
+.cz-context-sep { height: 1px; background: var(--border-light); margin: 4px 0; }
+@keyframes cz-ctx-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 768px) {
+  .cz-grid { grid-template-columns: 1fr; }
+  .mode-tab { padding: 8px 10px; font-size: 12px; }
+  .cz-app { padding: 14px 14px 30px; }
+  .crowl-statusbar .sb-label { display: none; }
+  .crowl-statusbar { gap: 8px; font-size: 10px; }
+}
+</style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+<div class="cz-app">
+
+  <h1 class="page-title">7z 压缩工具</h1>
+
+  <!-- 7z 引擎状态 -->
+  <div class="cz-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-size:13px;color:var(--text-secondary);font-weight:600;">引擎状态：</span>
+      <span id="engineStatus" class="status-pill">检测中…</span>
+      <span id="enginePath" style="font-size:11px;color:var(--text-tertiary);font-family:var(--font-mono);"></span>
+    </div>
+    <button id="recheckEngine" class="btn btn-ghost" style="font-size:11px;padding:5px 10px;">重新检测</button>
+  </div>
+
+  <!-- 模式切换 -->
+  <div class="mode-tabs">
+    <div id="modeCompress" class="mode-tab active" data-mode="compress">📦 压缩</div>
+    <div id="modeExtract" class="mode-tab" data-mode="extract">📂 解压</div>
+  </div>
+
+  <!-- 配置区 -->
+  <div class="cz-card">
+    <div class="cz-card-title">压缩配置</div>
+    <div class="cz-grid">
+      <div class="cz-field">
+        <label for="fmt">压缩格式</label>
+        <select id="fmt">
+          <option value="7z">7z（推荐，最高压缩率）</option>
+          <option value="zip">zip（兼容性最佳）</option>
+          <option value="tar">tar（无压缩归档）</option>
+          <option value="gzip">gzip（仅单文件）</option>
+        </select>
+      </div>
+      <div class="cz-field">
+        <label for="level">压缩等级</label>
+        <select id="level">
+          <option value="0">存储（-mx0，不压缩）</option>
+          <option value="1">最快（-mx1）</option>
+          <option value="3">快速（-mx3）</option>
+          <option value="5" selected>正常（-mx5）</option>
+          <option value="9">最大（-mx9，最慢）</option>
+        </select>
+      </div>
+      <div class="cz-field">
+        <label for="password">密码（可选）</label>
+        <input type="password" id="password" placeholder="留空表示不加密">
+        <div class="hint">加密后解压需输入相同密码</div>
+      </div>
+      <div class="cz-field">
+        <label for="volume">分卷大小（可选）</label>
+        <input type="text" id="volume" placeholder="例如：100m、1g，留空不分卷">
+        <div class="hint">单位：b/k/m/g，仅 7z 格式</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 源文件选择 -->
+  <div class="cz-card">
+    <div class="cz-card-title">源文件 / 文件夹</div>
+    <div id="dropZone" class="drop-zone">
+      <span class="dz-icon">📁</span>
+      <div class="dz-text" id="dzText">将文件或文件夹拖拽到此处，或点击选择</div>
+      <div class="dz-sub" id="dzSub">支持多个文件 / 单个文件夹</div>
+      <input type="file" id="fileInput" multiple>
+    </div>
+    <div class="list-header" style="margin-top:10px;">
+      <span>待处理列表</span>
+      <span><span id="fileCount" class="count-badge">0</span> <button id="clearFiles" class="clear-history">清空列表</button></span>
+    </div>
+    <div id="fileList" class="file-list">
+      <div class="file-list-empty">列表为空</div>
+    </div>
+  </div>
+
+  <!-- 输出路径 -->
+  <div class="cz-card">
+    <div class="cz-card-title">输出路径</div>
+    <div class="output-row">
+      <input type="text" id="outputPath" placeholder="压缩：选择输出 .7z/.zip 文件路径；解压：选择输出目录">
+      <button id="browseOutput" class="btn btn-secondary">浏览…</button>
+    </div>
+    <div class="hint" style="font-size:11px;color:var(--text-tertiary);margin-top:6px;">压缩模式可省略扩展名，将根据格式自动补全。</div>
+  </div>
+
+  <!-- 进度 + 日志 -->
+  <div class="cz-card">
+    <div class="cz-card-title">进度与日志</div>
+    <div class="progress-block">
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      <div class="progress-meta">
+        <span id="progressLabel">就绪</span>
+        <span id="progressPercent">0%</span>
+      </div>
+    </div>
+    <div class="log-area" id="logArea" style="margin-top:10px;"></div>
+  </div>
+
+  <!-- 操作按钮 -->
+  <div class="action-row">
+    <button id="startBtn" class="btn btn-primary">▶ 开始</button>
+    <button id="cancelBtn" class="btn btn-danger" disabled>■ 取消</button>
+    <button id="clearLogBtn" class="btn btn-secondary">清空日志</button>
+  </div>
+
+  <!-- 历史 -->
+  <div class="cz-card">
+    <div class="cz-card-title" style="justify-content:space-between;display:flex;">
+      <span style="display:flex;align-items:center;gap:6px;">最近操作历史</span>
+      <button id="clearHistory" class="clear-history">清空历史</button>
+    </div>
+    <div id="historyList" class="history-list">
+      <div class="history-empty">暂无历史记录</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ============ 状态栏 ============ -->
+<div class="crowl-statusbar" id="statusbar">
+  <div class="crowl-statusbar-item">
+    <span class="status-dot idle" id="sbDot"></span>
+    <span id="sbStatus">就绪</span>
+  </div>
+  <div class="sb-divider"></div>
+  <div class="crowl-statusbar-item">
+    <span class="sb-label">当前文件：</span><span id="sbFile" class="sb-file">—</span>
+  </div>
+  <div class="sb-divider"></div>
+  <div class="crowl-statusbar-item">
+    <span class="sb-label">进度：</span><span id="sbPercent">0%</span>
+  </div>
+  <div class="sb-divider"></div>
+  <div class="crowl-statusbar-item">
+    <span class="sb-label">总大小：</span><span id="sbSize">—</span>
+  </div>
+  <div class="sb-divider"></div>
+  <div class="crowl-statusbar-item">
+    <span class="sb-label">输出：</span><span id="sbOutput" class="sb-output">—</span>
+  </div>
+  <div class="crowl-statusbar-spacer"></div>
+  <div class="crowl-statusbar-item">
+    <span class="sb-label">快捷键：</span>
+    <span style="color:var(--text-tertiary)">F1 帮助 · Ctrl+S 压缩 · Ctrl+E 解压 · Esc 取消</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ============================================================
+  // Electron / Node 模块加载
+  // ============================================================
+  let fs = null, path = null, childProcess = null, electron = null;
+  try { fs = require('fs'); } catch (e) {}
+  try { path = require('path'); } catch (e) {}
+  try { childProcess = require('child_process'); } catch (e) {}
+  try { electron = require('electron'); } catch (e) {}
+
+  // ============================================================
+  // 状态
+  // ============================================================
+  const STATE = {
+    mode: 'compress',          // 'compress' | 'extract'
+    sources: [],               // [{ path, name, size, isDir }]
+    archiveFiles: [],          // 解压模式：列表展示用
+    sevenZipPath: null,        // 7z 可执行文件路径
+    sevenZipVersion: null,
+    proc: null,                // 当前子进程
+    running: false,
+    cancelRequested: false,
+  };
+
+  // 7z 候选路径（按优先级）
+  const SEVENZIP_CANDIDATES = [
+    'C:\\Program Files\\7-Zip\\7z.exe',
+    'C:\\Program Files (x86)\\7-Zip\\7z.exe',
+    '7z',
+    '7za',
+    '7z.exe'
+  ];
+
+  // 历史存储键
+  const HISTORY_KEY = "password";
+  const MAX_HISTORY = 20;
+
+  // ============================================================
+  // DOM 引用
+  // ============================================================
+  const $ = (id) => document.getElementById(id);
+  const engineStatus = $('engineStatus');
+  const enginePath = $('enginePath');
+  const recheckEngine = $('recheckEngine');
+  const modeCompress = $('modeCompress');
+  const modeExtract = $('modeExtract');
+  const fmt = $('fmt');
+  const level = $('level');
+  const password = $('password');
+  const volume = $('volume');
+  const dropZone = $('dropZone');
+  const dzText = $('dzText');
+  const dzSub = $('dzSub');
+  const fileInput = $('fileInput');
+  const fileList = $('fileList');
+  const fileCount = $('fileCount');
+  const clearFilesBtn = $('clearFiles');
+  const outputPath = $('outputPath');
+  const browseOutput = $('browseOutput');
+  const progressFill = $('progressFill');
+  const progressLabel = $('progressLabel');
+  const progressPercent = $('progressPercent');
+  const logArea = $('logArea');
+  const startBtn = $('startBtn');
+  const cancelBtn = $('cancelBtn');
+  const clearLogBtn = $('clearLogBtn');
+  const historyList = $('historyList');
+  const clearHistoryBtn = $('clearHistory');
+  // 状态栏
+  const sbDot = $('sbDot');
+  const sbStatus = $('sbStatus');
+  const sbFile = $('sbFile');
+  const sbPercent = $('sbPercent');
+  const sbSize = $('sbSize');
+  const sbOutput = $('sbOutput');
+
+  // ============================================================
+  // Toast 便捷封装（crowl-ui.js 由 titlebar.js 自动加载）
+  // ============================================================
+  function toast(msg, type, opts) {
+    if (typeof window.crowlToast === 'function') window.crowlToast(msg, type, opts);
+    else if (typeof window.showToast === 'function') window.showToast(msg, type, opts);
+  }
+
+  // ============================================================
+  // 日志
+  // ============================================================
+  function log(msg, type) {
+    type = type || 'info';
+    const now = new Date();
+    const ts = pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds());
+    const line = document.createElement('div');
+    line.className = 'log-line ' + type;
+    line.innerHTML = '<span class="log-time">[' + ts + ']</span>' + escapeHtml(msg);
+    logArea.appendChild(line);
+    logArea.scrollTop = logArea.scrollHeight;
+    // 控制台同步输出，便于调试
+    try {
+      const m = '[' + ts + '] ' + msg;
+      if (type === 'error') console.error(m);
+      else if (type === 'warn') console.warn(m);
+      else console.log(m);
+    } catch (e) {}
+  }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[c]));
+  }
+
+  // ============================================================
+  // 7z 引擎检测
+  // ============================================================
+  function detectSevenZip() {
+    engineStatus.textContent = '检测中…';
+    engineStatus.className = 'status-pill';
+    enginePath.textContent = '';
+
+    if (!childProcess) {
+      engineStatus.textContent = '不可用（非 Electron 环境）';
+      engineStatus.className = 'status-pill err';
+      STATE.sevenZipPath = null;
+      return;
+    }
+
+    // 1. 优先检查本地候选路径是否存在
+    for (const candidate of SEVENZIP_CANDIDATES) {
+      if (/^[A-Za-z]:[\\/]/.test(candidate) && fs && fs.existsSync(candidate)) {
+        verifyAndSetEngine(candidate);
+        return;
+      }
+    }
+
+    // 2. 用 where/which 查找 PATH 中的 7z / 7za
+    findInPath(['7z.exe', '7z', '7za.exe', '7za'], (found) => {
+      if (found) {
+        verifyAndSetEngine(found);
+      } else {
+        // 3. 最后兜底：直接尝试 7z
+        verifyAndSetEngine('7z');
+      }
+    });
+  }
+
+  function findInPath(names, cb) {
+    if (!childProcess) { cb(null); return; }
+    const isWin = process && process.platform === 'win32';
+    const cmd = isWin ? 'where' : 'which';
+    let idx = 0;
+    function tryNext() {
+      if (idx >= names.length) { cb(null); return; }
+      const name = names[idx++];
+      const p = childProcess.spawn(cmd, [name], { windowsHide: true });
+      let out = '';
+      p.stdout.on('data', (d) => out += d.toString());
+      p.on('error', () => tryNext());
+      p.on('close', (code) => {
+        if (code === 0 && out.trim()) {
+          cb(out.split(/\r?\n/)[0].trim());
+        } else {
+          tryNext();
+        }
+      });
+    }
+    tryNext();
+  }
+
+  function verifyAndSetEngine(p) {
+    if (!childProcess) return;
+    const proc = childProcess.spawn(p, [], { windowsHide: true });
+    let out = '';
+    let errOut = '';
+    proc.stdout.on('data', (d) => out += d.toString());
+    proc.stderr.on('data', (d) => errOut += d.toString());
+    proc.on('error', () => {
+      engineStatus.textContent = '未找到 7z';
+      engineStatus.className = 'status-pill err';
+      STATE.sevenZipPath = null;
+      log('未检测到 7z 引擎，请安装 7-Zip 后点击"重新检测"', 'error');
+      toast('未检测到 7z 引擎，请安装 7-Zip', 'error', { duration: 4000 });
+      updateStatusBar();
+    });
+    proc.on('close', (code) => {
+      // 7z 不带参数运行会返回非 0 但会输出帮助信息
+      const text = (out + '\n' + errOut).trim();
+      const m = text.match(/7-Zip\s+(?:\[[\d-]+\]\s+)?(\d+\.\d+)/i);
+      if (m) {
+        STATE.sevenZipPath = p;
+        STATE.sevenZipVersion = m[1];
+        engineStatus.textContent = '已就绪 v' + m[1];
+        engineStatus.className = 'status-pill ok';
+        enginePath.textContent = p;
+        log('7z 引擎就绪：' + p + ' (v' + m[1] + ')', 'success');
+        toast('7z 引擎就绪 v' + m[1], 'success', { duration: 2500 });
+      } else {
+        engineStatus.textContent = '未找到 7z';
+        engineStatus.className = 'status-pill err';
+        STATE.sevenZipPath = null;
+        log('未检测到 7z 引擎，请安装 7-Zip（https://www.7-zip.org/）', 'error');
+        toast('未检测到 7z 引擎，请安装 7-Zip', 'error', { duration: 4000 });
+      }
+      updateStatusBar();
+    });
+  }
+
+  recheckEngine.addEventListener('click', detectSevenZip);
+
+  // ============================================================
+  // 模式切换
+  // ============================================================
+  function setMode(m) {
+    STATE.mode = m;
+    if (m === 'compress') {
+      modeCompress.classList.add('active');
+      modeExtract.classList.remove('active');
+      dzText.textContent = '将文件或文件夹拖拽到此处，或点击选择';
+      dzSub.textContent = '支持多个文件 / 单个文件夹';
+      fileInput.removeAttribute('webkitdirectory');
+      outputPath.placeholder = '压缩：选择输出 .7z/.zip 文件路径；解压：选择输出目录';
+    } else {
+      modeExtract.classList.add('active');
+      modeCompress.classList.remove('active');
+      dzText.textContent = '将压缩包拖拽到此处，或点击选择';
+      dzSub.textContent = '支持 .7z / .zip / .rar';
+      outputPath.placeholder = '选择解压输出目录';
+    }
+    STATE.sources = [];
+    STATE.archiveFiles = [];
+    renderFileList();
+    updateProgress(0, '就绪');
+    updateStatusBar();
+  }
+  modeCompress.addEventListener('click', () => setMode('compress'));
+  modeExtract.addEventListener('click', () => setMode('extract'));
+
+  // ============================================================
+  // 文件路径获取（Electron）
+  // ============================================================
+  function getPathForFile(file) {
+    try {
+      if (electron && electron.webUtils && electron.webUtils.getPathForFile) {
+        return electron.webUtils.getPathForFile(file);
+      }
+    } catch (e) {}
+    if (file.path) return file.path;
+    return null;
+  }
+
+  // ============================================================
+  // 拖拽 & 文件选择
+  // ============================================================
+  dropZone.addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', (e) => {
+    const files = Array.from(e.target.files || []);
+    handleFiles(files);
+    fileInput.value = ''; // 允许重复选择同一文件
+  });
+
+  ['dragenter', 'dragover'].forEach((ev) => {
+    dropZone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropZone.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'dragend'].forEach((ev) => {
+    dropZone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.target === dropZone) dropZone.classList.remove('dragover');
+    });
+  });
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dropZone.classList.remove('dragover');
+    const files = Array.from(e.dataTransfer.files || []);
+    if (files.length > 0) handleFiles(files);
+  });
+
+  // 阻止页面其它位置默认拖拽行为
+  ['dragover', 'drop'].forEach((ev) => {
+    document.addEventListener(ev, (e) => {
+      if (e.target.closest('.drop-zone')) return;
+      e.preventDefault();
+    });
+  });
+
+  function handleFiles(files) {
+    if (STATE.mode === 'compress') {
+      // 压缩模式：累积多个源
+      files.forEach((f) => {
+        const p = getPathForFile(f);
+        if (!p) {
+          log('无法获取文件路径：' + f.name, 'warn');
+          return;
+        }
+        addSource(p, f.name, f.size, false);
+      });
+      renderFileList();
+    } else {
+      // 解压模式：只保留压缩包
+      STATE.sources = [];
+      STATE.archiveFiles = [];
+      const supported = ['7z', 'zip', 'rar', 'tar', 'gz', 'gzip', 'bz2', 'xz'];
+      files.forEach((f) => {
+        const p = getPathForFile(f);
+        if (!p) {
+          log('无法获取文件路径：' + f.name, 'warn');
+          return;
+        }
+        const ext = (p.split('.').pop() || '').toLowerCase();
+        if (supported.indexOf(ext) < 0) {
+          log('不支持的压缩包格式：' + f.name, 'warn');
+          return;
+        }
+        addSource(p, f.name, f.size, false);
+      });
+      renderFileList();
+      // 自动列出压缩包内容
+      if (STATE.sources.length > 0) {
+        listArchiveContents(STATE.sources[0].path);
+      }
+    }
+  }
+
+  function addSource(p, name, size, isDir) {
+    // 去重
+    for (const s of STATE.sources) {
+      if (s.path === p) return;
+    }
+    STATE.sources.push({ path: p, name: name, size: size, isDir: isDir });
+    log('已添加：' + p, 'info');
+  }
+
+  function renderFileList() {
+    fileCount.textContent = STATE.sources.length;
+    if (STATE.sources.length === 0) {
+      fileList.innerHTML = '<div class="file-list-empty">列表为空</div>';
+      updateStatusBar();
+      return;
+    }
+    let html = '';
+    STATE.sources.forEach((s, i) => {
+      const icon = STATE.mode === 'extract' ? '📦' : (s.isDir ? '📁' : '📄');
+      const meta = s.size ? formatSize(s.size) : '';
+      html += '<div class="file-item">'
+        + '<span class="fi-icon">' + icon + '</span>'
+        + '<span class="fi-name" title="' + escapeHtml(s.path) + '">' + escapeHtml(s.path) + '</span>'
+        + (meta ? '<span class="fi-meta">' + meta + '</span>' : '')
+        + '<span class="fi-remove" data-idx="' + i + '" title="移除">✕</span>'
+        + '</div>';
+    });
+    fileList.innerHTML = html;
+    Array.from(fileList.querySelectorAll('.fi-remove')).forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = parseInt(el.getAttribute('data-idx'), 10);
+        STATE.sources.splice(idx, 1);
+        renderFileList();
+      });
+    });
+    updateStatusBar();
+  }
+
+  clearFilesBtn.addEventListener('click', () => {
+    STATE.sources = [];
+    STATE.archiveFiles = [];
+    renderFileList();
+    toast('已清空文件列表', 'info', { duration: 2000 });
+  });
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+    return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+  }
+
+  // ============================================================
+  // 状态栏更新
+  // ============================================================
+  function updateStatusBar() {
+    if (!sbStatus) return;
+    // 操作状态
+    if (STATE.running) {
+      sbDot.className = 'status-dot running';
+      sbStatus.textContent = STATE.mode === 'compress' ? '压缩中…' : '解压中…';
+    } else if (STATE.sevenZipPath) {
+      sbDot.className = 'status-dot idle';
+      sbStatus.textContent = '就绪';
+    } else {
+      sbDot.className = 'status-dot error';
+      sbStatus.textContent = '引擎未就绪';
+    }
+    // 当前文件
+    const curFile = STATE.sources.length > 0 ? STATE.sources[0].name : '—';
+    sbFile.textContent = curFile;
+    sbFile.title = STATE.sources.length > 0 ? STATE.sources[0].path : '';
+    // 进度百分比
+    sbPercent.textContent = progressPercent.textContent;
+    // 总大小
+    const totalSize = STATE.sources.reduce((s, it) => s + (it.size || 0), 0);
+    sbSize.textContent = totalSize > 0 ? formatSize(totalSize) : '—';
+    // 输出路径
+    const out = outputPath.value.trim() || '—';
+    sbOutput.textContent = out;
+    sbOutput.title = out;
+  }
+
+  // ============================================================
+  // 右键菜单（文件列表项：移除 / 查看详情）
+  // ============================================================
+  const contextMenu = document.createElement('div');
+  contextMenu.className = 'cz-context-menu';
+  document.body.appendChild(contextMenu);
+
+  function hideContextMenu() {
+    contextMenu.classList.remove('open');
+  }
+
+  function showFileDetails(idx) {
+    const item = STATE.sources[idx];
+    if (!item) return;
+    const detail = [
+      '路径：' + item.path,
+      '名称：' + item.name,
+      '大小：' + (item.size ? formatSize(item.size) : '未知'),
+      '类型：' + (item.isDir ? '文件夹' : '文件'),
+      '模式：' + (STATE.mode === 'compress' ? '压缩' : '解压')
+    ].join('\n');
+    if (typeof window.crowlAlert === 'function') {
+      window.crowlAlert({ title: '文件详情', message: item.name, detail: detail });
+    } else {
+      log(detail, 'info');
+    }
+  }
+
+  function showFileContextMenu(x, y, idx) {
+    const item = STATE.sources[idx];
+    if (!item) return;
+    contextMenu.innerHTML = '';
+    const items = [
+      { label: '📋 查看详情', act: () => showFileDetails(idx) },
+      { sep: true },
+      { label: '✕ 移除', danger: true, act: () => {
+        STATE.sources.splice(idx, 1);
+        renderFileList();
+        toast('已移除：' + item.name, 'info', { duration: 2000 });
+      }}
+    ];
+    items.forEach((it) => {
+      if (it.sep) {
+        const sep = document.createElement('div');
+        sep.className = 'cz-context-sep';
+        contextMenu.appendChild(sep);
+        return;
+      }
+      const di = document.createElement('div');
+      di.className = 'cz-context-item' + (it.danger ? ' danger' : '');
+      di.textContent = it.label;
+      di.addEventListener('click', () => {
+        hideContextMenu();
+        if (it.act) it.act();
+      });
+      contextMenu.appendChild(di);
+    });
+    contextMenu.style.left = x + 'px';
+    contextMenu.style.top = y + 'px';
+    contextMenu.classList.add('open');
+    // 边界调整
+    const rect = contextMenu.getBoundingClientRect();
+    if (rect.right > window.innerWidth) contextMenu.style.left = (x - rect.width) + 'px';
+    if (rect.bottom > window.innerHeight) contextMenu.style.top = (y - rect.height) + 'px';
+  }
+
+  // 文件列表右键（事件委托）
+  fileList.addEventListener('contextmenu', (e) => {
+    const item = e.target.closest('.file-item');
+    if (!item) return;
+    const removeBtn = item.querySelector('.fi-remove[data-idx]');
+    if (!removeBtn) return; // 解压模式归档列表项无 data-idx，不弹菜单
+    e.preventDefault();
+    const idx = parseInt(removeBtn.getAttribute('data-idx'), 10);
+    if (isNaN(idx)) return;
+    showFileContextMenu(e.clientX, e.clientY, idx);
+  });
+
+  // 点击空白处关闭右键菜单
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.cz-context-menu')) hideContextMenu();
+  });
+  document.addEventListener('contextmenu', (e) => {
+    if (!e.target.closest('.file-item')) hideContextMenu();
+  });
+
+  // 输出路径输入时更新状态栏
+  outputPath.addEventListener('input', updateStatusBar);
+
+  // ============================================================
+  // 输出路径选择
+  // ============================================================
+  browseOutput.addEventListener('click', () => {
+    if (STATE.mode === 'compress') {
+      // 输出文件
+      const defaultName = suggestOutputName();
+      const filter = buildSaveFilter();
+      // 优先尝试 Electron remote dialog
+      tryElectronSaveDialog(defaultName, filter, (p) => {
+        if (p) outputPath.value = p;
+      });
+    } else {
+      // 输出目录
+      tryElectronOpenDialog({ properties: ['openDirectory'] }, (p) => {
+        if (p) outputPath.value = p;
+      });
+    }
+  });
+
+  function suggestOutputName() {
+    if (STATE.sources.length === 0) return 'archive.' + fmt.value;
+    const first = STATE.sources[0].name;
+    const dot = first.lastIndexOf('.');
+    const base = dot > 0 ? first.substring(0, dot) : first;
+    return base + '.' + fmt.value;
+  }
+
+  function buildSaveFilter() {
+    const f = fmt.value;
+    if (f === '7z') return [{ name: '7z 压缩包', extensions: ['7z'] }];
+    if (f === 'zip') return [{ name: 'ZIP 压缩包', extensions: ['zip'] }];
+    if (f === 'tar') return [{ name: 'TAR 归档', extensions: ['tar'] }];
+    if (f === 'gzip') return [{ name: 'GZIP 文件', extensions: ['gz', 'gzip'] }];
+    return [{ name: '所有文件', extensions: ['*'] }];
+  }
+
+  function tryElectronSaveDialog(defaultName, filters, cb) {
+    // 优先用 @electron/remote 或 electron.remote
+    try {
+      const remote = (electron && electron.remote) || (require && require('@electron/remote'));
+      if (remote && remote.dialog) {
+        remote.dialog.showSaveDialog({
+          defaultPath: defaultName,
+          filters: filters
+        }).then((r) => cb(r && !r.canceled ? r.filePath : null)).catch(() => fallbackInputSave(defaultName, cb));
+        return;
+      }
+    } catch (e) {}
+    // 尝试 ipcRenderer.invoke('dialog:save')
+    if (electron && electron.ipcRenderer) {
+      electron.ipcRenderer.invoke('dialog:save', { defaultPath: defaultName, filters: filters })
+        .then((r) => cb(r && !r.canceled ? r.filePath : null))
+        .catch(() => fallbackInputSave(defaultName, cb));
+      return;
+    }
+    fallbackInputSave(defaultName, cb);
+  }
+
+  function fallbackInputSave(defaultName, cb) {
+    // 兜底：用 prompt 输入路径
+    const p = window.prompt('请输入输出文件路径：', defaultName || '');
+    cb(p || null);
+  }
+
+  function tryElectronOpenDialog(opts, cb) {
+    try {
+      const remote = (electron && electron.remote) || (require && require('@electron/remote'));
+      if (remote && remote.dialog) {
+        remote.dialog.showOpenDialog(opts).then((r) => cb(r && !r.canceled && r.filePaths ? r.filePaths[0] : null)).catch(() => fallbackInputDir(cb));
+        return;
+      }
+    } catch (e) {}
+    if (electron && electron.ipcRenderer) {
+      electron.ipcRenderer.invoke('dialog:open', opts)
+        .then((r) => cb(r && !r.canceled && r.filePaths ? r.filePaths[0] : null))
+        .catch(() => fallbackInputDir(cb));
+      return;
+    }
+    fallbackInputDir(cb);
+  }
+
+  function fallbackInputDir(cb) {
+    const p = window.prompt('请输入输出目录路径：', '');
+    cb(p || null);
+  }
+
+  // ============================================================
+  // 列出压缩包内容
+  // ============================================================
+  function listArchiveContents(archivePath) {
+    if (!STATE.sevenZipPath) {
+      log('7z 引擎未就绪，无法列出压缩包内容', 'warn');
+      return;
+    }
+    if (!childProcess) return;
+    log('正在读取压缩包内容：' + archivePath, 'info');
+    const args = ['l', '-slt', archivePath];
+    if (password.value) args.splice(1, 0, '-p' + password.value);
+    const proc = childProcess.spawn(STATE.sevenZipPath, args, { windowsHide: true });
+    let out = '';
+    proc.stdout.on('data', (d) => out += d.toString());
+    let errOut = '';
+    proc.stderr.on('data', (d) => errOut += d.toString());
+    proc.on('error', (e) => log('读取压缩包失败：' + e.message, 'error'));
+    proc.on('close', (code) => {
+      if (code !== 0 && !out) {
+        log('读取压缩包失败：' + errOut || ('退出码 ' + code), 'error');
+        return;
+      }
+      const items = parseListOutput(out);
+      STATE.archiveFiles = items;
+      log('压缩包内共 ' + items.length + ' 项', 'success');
+      // 在文件列表中展示压缩包内容
+      renderArchiveList(items);
+    });
+  }
+
+  function parseListOutput(text) {
+    // -slt 输出每个条目以 Path = ... 形式
+    const items = [];
+    const blocks = text.split(/\r?\n\r?\n/);
+    blocks.forEach((b) => {
+      const m = b.match(/^Path\s*=\s*(.+)$/m);
+      if (m && m[1] !== '') {
+        const sizeM = b.match(/^Size\s*=\s*(\d+)/m);
+        const typeM = b.match(/^Type\s*=\s*(\w+)/m);
+        items.push({
+          path: m[1],
+          size: sizeM ? parseInt(sizeM[1], 10) : 0,
+          isDir: typeM && typeM[1] === 'Directory'
+        });
+      }
+    });
+    return items;
+  }
+
+  function renderArchiveList(items) {
+    if (items.length === 0) {
+      fileList.innerHTML = '<div class="file-list-empty">无法读取内容</div>';
+      return;
+    }
+    fileCount.textContent = items.length;
+    let html = '';
+    items.slice(0, 500).forEach((it) => {
+      const icon = it.isDir ? '📁' : '📄';
+      const meta = it.size ? formatSize(it.size) : '';
+      html += '<div class="file-item">'
+        + '<span class="fi-icon">' + icon + '</span>'
+        + '<span class="fi-name" title="' + escapeHtml(it.path) + '">' + escapeHtml(it.path) + '</span>'
+        + (meta ? '<span class="fi-meta">' + meta + '</span>' : '')
+        + '</div>';
+    });
+    if (items.length > 500) {
+      html += '<div class="file-item" style="justify-content:center;color:var(--text-tertiary);">… 还有 ' + (items.length - 500) + ' 项未显示</div>';
+    }
+    fileList.innerHTML = html;
+  }
+
+  // ============================================================
+  // 启动压缩 / 解压
+  // ============================================================
+  startBtn.addEventListener('click', () => {
+    if (STATE.running) {
+      log('已有任务在运行', 'warn');
+      toast('已有任务在运行', 'warning', { duration: 2000 });
+      return;
+    }
+    if (!STATE.sevenZipPath) {
+      log('7z 引擎未就绪，请先点击"重新检测"', 'error');
+      toast('7z 引擎未就绪，请先重新检测', 'error', { duration: 3000 });
+      return;
+    }
+    if (STATE.sources.length === 0) {
+      log('请先选择源文件', 'warn');
+      toast('请先选择源文件', 'warning', { duration: 2500 });
+      return;
+    }
+    if (!outputPath.value.trim()) {
+      log('请指定输出路径', 'warn');
+      toast('请指定输出路径', 'warning', { duration: 2500 });
+      return;
+    }
+
+    if (STATE.mode === 'compress') {
+      startCompress();
+    } else {
+      startExtract();
+    }
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    if (!STATE.running || !STATE.proc) return;
+    STATE.cancelRequested = true;
+    log('正在取消任务…', 'warn');
+    toast('正在取消任务…', 'warning', { duration: 2000 });
+    try { STATE.proc.kill(); } catch (e) {}
+  });
+
+  clearLogBtn.addEventListener('click', () => {
+    logArea.innerHTML = '';
+  });
+
+  function startCompress() {
+    const format = fmt.value;
+    const lv = level.value;
+    const pw = password.value.trim();
+    const vol = volume.value.trim();
+    let outPath = outputPath.value.trim();
+
+    // 自动补全扩展名
+    if (!hasExt(outPath)) {
+      outPath += '.' + (format === 'gzip' ? 'gz' : format);
+      outputPath.value = outPath;
+    }
+
+    // 构造命令参数
+    const args = ['a', '-t' + format, '-mx' + lv, '-y'];
+    // 加密：仅 7z / zip 支持
+    if (pw && (format === '7z' || format === 'zip')) {
+      args.push('-p' + pw, '-mhe=on');
+    } else if (pw) {
+      log('注意：' + format + ' 格式不支持密码，已忽略密码', 'warn');
+    }
+    // 分卷：仅 7z
+    if (vol) {
+      if (format === '7z') {
+        args.push('-v' + vol);
+      } else {
+        log('注意：' + format + ' 格式不支持分卷，已忽略分卷设置', 'warn');
+      }
+    }
+    args.push(outPath);
+    STATE.sources.forEach((s) => args.push(s.path));
+
+    runTask(args, {
+      type: 'compress',
+      source: STATE.sources.map((s) => s.path).join('; '),
+      output: outPath
+    });
+  }
+
+  function startExtract() {
+    const pw = password.value.trim();
+    const src = STATE.sources[0].path;
+    let outDir = outputPath.value.trim();
+
+    // 确保输出目录存在
+    if (fs && path) {
+      try {
+        if (!fs.existsSync(outDir)) {
+          fs.mkdirSync(outDir, { recursive: true });
+        }
+      } catch (e) {
+        log('无法创建输出目录：' + e.message, 'error');
+        return;
+      }
+    }
+
+    const args = ['x', '-y'];
+    if (pw) args.push('-p' + pw);
+    args.push('-o' + outDir, src);
+
+    runTask(args, {
+      type: 'extract',
+      source: src,
+      output: outDir
+    });
+  }
+
+  function hasExt(p) {
+    const base = path ? path.basename(p) : p.split(/[\\/]/).pop();
+    return base.lastIndexOf('.') > 0;
+  }
+
+  function runTask(args, meta) {
+    STATE.running = true;
+    STATE.cancelRequested = false;
+    startBtn.disabled = true;
+    cancelBtn.disabled = false;
+    updateProgress(0, meta.type === 'compress' ? '压缩中…' : '解压中…');
+    updateStatusBar();
+
+    const cmdLine = STATE.sevenZipPath + ' ' + args.join(' ');
+    // 密码脱敏后输出
+    const safeCmdLine = cmdLine.replace(/(-p)[^\s]+/g, '$1****');
+    log('执行命令：' + safeCmdLine, 'cmd');
+
+    // 加载遮罩（实时更新进度）
+    const loadingText = meta.type === 'compress' ? '正在压缩…' : '正在解压…';
+    let closeLoading = null;
+    if (typeof window.crowlLoading === 'function') {
+      closeLoading = window.crowlLoading(loadingText, '0% · 准备中');
+    }
+
+    const proc = childProcess.spawn(STATE.sevenZipPath, args, { windowsHide: true });
+    STATE.proc = proc;
+
+    let lastPercent = 0;
+    let stderrBuf = '';
+
+    proc.stdout.on('data', (d) => {
+      const text = d.toString();
+      parseProgress(text, (pct, fname) => {
+        if (pct !== null && pct > lastPercent) {
+          lastPercent = pct;
+          updateProgress(pct, fname || (meta.type === 'compress' ? '压缩中…' : '解压中…'));
+          if (closeLoading) {
+            const sub = pct + '%' + (fname ? ' · ' + truncate(fname, 50) : '');
+            closeLoading.setText(loadingText, sub);
+          }
+        } else if (fname) {
+          log(fname, 'info');
+          if (closeLoading) {
+            closeLoading.setText(loadingText, lastPercent + '% · ' + truncate(fname, 50));
+          }
+        }
+      });
+    });
+    proc.stderr.on('data', (d) => { stderrBuf += d.toString(); });
+    proc.on('error', (e) => {
+      log('进程启动失败：' + e.message, 'error');
+      if (closeLoading) closeLoading();
+      finishTask(false, meta, e.message);
+    });
+    proc.on('close', (code) => {
+      if (closeLoading) closeLoading();
+      if (STATE.cancelRequested) {
+        log('任务已取消', 'warn');
+        finishTask(false, meta, '已取消');
+        return;
+      }
+      if (code === 0) {
+        log('操作成功完成', 'success');
+        updateProgress(100, '完成');
+        finishTask(true, meta, null);
+      } else {
+        const msg = stderrBuf.trim() || ('7z 退出码：' + code);
+        log('操作失败：' + msg, 'error');
+        finishTask(false, meta, msg);
+      }
+    });
+  }
+
+  // 截断长文件名（用于加载遮罩副文本）
+  function truncate(s, max) {
+    if (!s || s.length <= max) return s;
+    return s.substring(0, max - 3) + '…';
+  }
+
+  // 解析 7z 进度输出
+  // 7z 输出形如：
+  //   U - filename
+  //   A - filename
+  //   13%
+  //   45% 8% filename
+  // 还有 bsdtar 风格的进度行
+  function parseProgress(text, cb) {
+    const lines = text.split(/\r?\n/);
+    lines.forEach((line) => {
+      line = line.replace(/\r/g, '').trim();
+      if (!line) return;
+      // 纯百分比行： "45%" 或 "45% 8% filename"
+      const m = line.match(/^(\d{1,3})%/);
+      if (m) {
+        const pct = parseInt(m[1], 10);
+        const rest = line.substring(m[0].length).trim();
+        cb(pct, rest || null);
+        return;
+      }
+      // 添加/更新文件行： "U - path" "A - path" "+ path" "* path"
+      const fm = line.match(/^[UA+*]\s+-\s+(.+)$/);
+      if (fm) {
+        cb(null, fm[1]);
+        return;
+      }
+      // "Everything is Ok"
+      if (/Everything is Ok/i.test(line)) {
+        cb(100, null);
+        return;
+      }
+      // 其它非空输出
+      cb(null, line);
+    });
+  }
+
+  function finishTask(success, meta, errMsg) {
+    STATE.running = false;
+    STATE.proc = null;
+    startBtn.disabled = false;
+    cancelBtn.disabled = true;
+    if (!success && errMsg !== '已取消') {
+      updateProgress(0, '失败');
+      toast((meta.type === 'compress' ? '压缩' : '解压') + '失败：' + (errMsg || '未知错误'), 'error', { duration: 5000 });
+    } else if (!success) {
+      updateProgress(0, '已取消');
+      toast('任务已取消', 'warning', { duration: 2500 });
+    } else {
+      toast((meta.type === 'compress' ? '压缩' : '解压') + '完成', 'success', { duration: 3000 });
+    }
+    addHistory({
+      type: success ? meta.type : 'fail',
+      source: meta.source,
+      output: meta.output,
+      time: new Date().toLocaleString(),
+      success: success,
+      error: errMsg
+    });
+    updateStatusBar();
+  }
+
+  function updateProgress(pct, label) {
+    pct = Math.max(0, Math.min(100, pct));
+    progressFill.style.width = pct + '%';
+    progressPercent.textContent = pct + '%';
+    if (label) progressLabel.textContent = label;
+    updateStatusBar();
+  }
+
+  // ============================================================
+  // 历史记录
+  // ============================================================
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      if (!raw) return [];
+      return JSON.parse(raw) || [];
+    } catch (e) { return []; }
+  }
+  function saveHistory(list) {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function addHistory(item) {
+    const list = loadHistory();
+    list.unshift(item);
+    if (list.length > MAX_HISTORY) list.length = MAX_HISTORY;
+    saveHistory(list);
+    renderHistory();
+  }
+  function renderHistory() {
+    const list = loadHistory();
+    if (list.length === 0) {
+      historyList.innerHTML = '<div class="history-empty">暂无历史记录</div>';
+      return;
+    }
+    let html = '';
+    list.forEach((it) => {
+      const typeClass = it.success ? it.type : 'fail';
+      const typeLabel = it.type === 'compress' ? '压缩' : (it.type === 'extract' ? '解压' : '失败');
+      const icon = it.success ? '✓' : '✕';
+      html += '<div class="history-item">'
+        + '<span class="hi-type ' + typeClass + '">' + icon + ' ' + typeLabel + '</span>'
+        + '<div class="hi-info">'
+        + '<div class="hi-path" title="' + escapeHtml(it.source + ' → ' + it.output) + '">'
+        + escapeHtml(it.source) + ' <span style="color:var(--text-tertiary);">→</span> ' + escapeHtml(it.output)
+        + '</div>'
+        + '<div class="hi-meta">' + escapeHtml(it.time) + (it.error && !it.success ? ' · ' + escapeHtml(it.error) : '') + '</div>'
+        + '</div>'
+        + '</div>';
+    });
+    historyList.innerHTML = html;
+  }
+  clearHistoryBtn.addEventListener('click', async () => {
+    const ok = await crowlConfirm({
+      title: '清空历史记录',
+      message: '确定清空所有历史记录？此操作不可撤销。',
+      confirmText: '清空',
+      cancelText: '取消',
+      tone: 'warning'
+    });
+    if (!ok) return;
+    saveHistory([]);
+    renderHistory();
+    toast('历史记录已清空', 'success', { duration: 2000 });
+  });
+
+  // ============================================================
+  // 帮助注册（含 typeof 重试机制；F1 由 crowlRegisterHelp 自动绑定）
+  // ============================================================
+  function setupHelp() {
+    if (typeof crowlRegisterHelp !== 'function') {
+      // crowl-ui.js 尚未加载完成，稍后重试
+      setTimeout(setupHelp, 100);
+      return;
+    }
+    crowlRegisterHelp({
+      title: '帮助 · 7z 压缩工具',
+      about: {
+        name: '7z 压缩工具',
+        version: '1.0',
+        description: '基于 7-Zip 引擎的压缩/解压工具，支持 7z/zip/tar/gzip 格式、密码加密、分卷压缩，可拖放文件、实时查看进度，并支持快捷键操作。',
+        author: 'Crowl Studio'
+      },
+      sections: [
+        {
+          title: '快捷键',
+          shortcuts: [
+            { action: '打开帮助', keys: 'F1' },
+            { action: '开始压缩', keys: 'Ctrl + S' },
+            { action: '开始解压', keys: 'Ctrl + E' },
+            { action: '取消当前操作', keys: 'Esc' }
+          ]
+        },
+        {
+          title: '使用说明',
+          body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                '<li><b>选择模式</b>：点击顶部「压缩」或「解压」标签切换工作模式。</li>' +
+                '<li><b>添加文件</b>：将文件/文件夹拖入拖放区，或点击选择。压缩模式支持多个源，解压模式仅接受压缩包。</li>' +
+                '<li><b>配置参数</b>：选择压缩格式、等级，可选设置密码与分卷大小（仅 7z）。</li>' +
+                '<li><b>指定输出</b>：压缩选择输出文件路径，解压选择输出目录。</li>' +
+                '<li><b>开始操作</b>：点击「开始」或按 Ctrl+S 压缩 / Ctrl+E 解压。</li>' +
+                '<li><b>取消</b>：运行中点击「取消」或按 Esc 中断。</li>' +
+                '<li><b>右键菜单</b>：在文件列表项上右键可「查看详情」或「移除」。</li>' +
+                '</ol>'
+        },
+        {
+          title: '提示',
+          body: '<ul style="padding-left:18px;line-height:1.7;">' +
+                '<li>需要系统已安装 7-Zip 并加入 PATH，或位于默认安装目录。</li>' +
+                '<li>加密后解压需输入相同密码，密码在命令行中会脱敏显示。</li>' +
+                '<li>tar/gzip 格式不支持密码与分卷，设置后将被忽略并提示。</li>' +
+                '<li>需要 Electron 环境以访问本地文件系统，纯浏览器中功能受限。</li>' +
+                '</ul>'
+        }
+      ]
+    });
+  }
+
+  // ============================================================
+  // 键盘快捷键：Ctrl+S 压缩 / Ctrl+E 解压 / Esc 取消
+  // ============================================================
+  function bindKeyboardShortcuts() {
+    document.addEventListener('keydown', (e) => {
+      // Ctrl+S：开始压缩
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+          (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        if (STATE.running) {
+          toast('已有任务在运行', 'warning', { duration: 2000 });
+          return;
+        }
+        if (STATE.mode !== 'compress') {
+          setMode('compress');
+          toast('已切换到压缩模式，请选择源文件后按 Ctrl+S', 'info', { duration: 2500 });
+          return;
+        }
+        startBtn.click();
+        return;
+      }
+      // Ctrl+E：开始解压
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+          (e.key === 'e' || e.key === 'E')) {
+        e.preventDefault();
+        if (STATE.running) {
+          toast('已有任务在运行', 'warning', { duration: 2000 });
+          return;
+        }
+        if (STATE.mode !== 'extract') {
+          setMode('extract');
+          toast('已切换到解压模式，请选择压缩包后按 Ctrl+E', 'info', { duration: 2500 });
+          return;
+        }
+        startBtn.click();
+        return;
+      }
+      // Esc：取消当前操作（F1 由 crowlRegisterHelp 自动绑定）
+      if (e.key === 'Escape') {
+        if (STATE.running) {
+          e.preventDefault();
+          cancelBtn.click();
+        }
+        return;
+      }
+    });
+  }
+
+  // ============================================================
+  // 初始化
+  // ============================================================
+  function init() {
+    log('7z 压缩工具启动', 'success');
+    detectSevenZip();
+    renderFileList();
+    renderHistory();
+    setMode('compress');
+    setupHelp();
+    bindKeyboardShortcuts();
+    updateStatusBar();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

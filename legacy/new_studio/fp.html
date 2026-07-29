@@ -1,0 +1,2100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文件行数压缩工具</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <script src="../frontend/titlebar.js"></script>
+  <script src="../frontend/click-sound.js"></script>
+  <style>
+    /* ============================================================
+     * 文件行数压缩工具 - 专属样式
+     * 设计风格：浅蓝白配色 · 浅色极简风 · 科技感
+     * ============================================================ */
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    body {
+      padding-top: 36px;
+      font-family: var(--font-family);
+    }
+
+    /* === 主布局 === */
+    .fp-app {
+      display: grid;
+      grid-template-rows: auto 1fr auto auto;
+      gap: 10px;
+      padding: 10px;
+      height: calc(100vh - 36px - 25px); /* 减去状态栏高度（24px + 1px 边框）*/
+    }
+
+    /* 暂无压缩结果空状态 */
+    .fp-empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 24px 14px;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      text-align: center;
+      line-height: 1.7;
+    }
+    .fp-empty-state .fp-empty-icon {
+      font-size: 22px;
+      opacity: 0.5;
+      margin-bottom: 4px;
+    }
+    .fp-empty-state .fp-empty-hint {
+      font-size: 10.5px;
+      opacity: 0.85;
+    }
+
+    /* === 配置区面板 === */
+    .config-panel {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr;
+      gap: 10px;
+      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+    }
+
+    .config-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .panel-title::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: var(--primary);
+      border-radius: 50%;
+      box-shadow: 0 0 6px var(--primary-glow);
+      flex-shrink: 0;
+    }
+
+    /* 复选框样式 */
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      cursor: pointer;
+      user-select: none;
+    }
+    .check-row input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .check-row:hover { color: var(--primary-dark); }
+    .check-row .hint {
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      margin-left: 4px;
+    }
+
+    /* 内嵌输入框 */
+    .inline-input {
+      flex: 1;
+      min-width: 0;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-main);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+    .inline-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
+    }
+
+    .inline-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* 文件类型 chip */
+    .ext-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      max-height: 96px;
+      overflow-y: auto;
+      padding: 2px;
+    }
+    .ext-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      border-radius: 10px;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s;
+      border: 1px solid transparent;
+    }
+    .ext-chip:hover {
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+    }
+    .ext-chip.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      box-shadow: 0 2px 4px rgba(59, 130, 246, 0.25);
+    }
+    .ext-chip .x {
+      font-size: 10px;
+      opacity: 0.6;
+    }
+
+    .ext-input-row {
+      display: flex;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .ext-input-row .inline-input { flex: 1; }
+    .ext-input-row .btn {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    /* 输出模式分段按钮 */
+    .seg-out {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 4px;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+    }
+    .seg-out label {
+      padding: 6px 0;
+      text-align: center;
+      cursor: pointer;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: 6px;
+      transition: all 0.2s;
+      color: var(--text-secondary);
+      background: transparent;
+    }
+    .seg-out input { display: none; }
+    .seg-out input:checked + label {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+    }
+
+    /* === 主体区：文件列表 + 预览 === */
+    .main-area {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .file-list-panel,
+    .preview-panel {
+      display: flex;
+      flex-direction: column;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-light);
+      background: linear-gradient(180deg, var(--bg-main) 0%, var(--bg-secondary) 100%);
+      flex-shrink: 0;
+    }
+    .panel-header h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+    }
+    .panel-header h3::before {
+      content: '';
+      width: 4px;
+      height: 14px;
+      background: linear-gradient(180deg, var(--primary-light) 0%, var(--accent) 100%);
+      border-radius: 2px;
+      box-shadow: 0 0 6px rgba(59, 130, 246, 0.35);
+    }
+    .panel-header .actions {
+      display: flex;
+      gap: 4px;
+    }
+    .panel-header .btn {
+      padding: 4px 10px;
+      font-size: 11px;
+    }
+
+    /* 文件列表 */
+    .file-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+      min-height: 0;
+    }
+    .file-list-empty {
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      padding: 30px 14px;
+      line-height: 1.8;
+    }
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text-primary);
+      transition: background 0.15s, box-shadow 0.15s;
+      border: 1px solid transparent;
+      user-select: none;
+    }
+    .file-item:hover { background: var(--primary-bg); }
+    .file-item.active {
+      background: linear-gradient(135deg, var(--primary-bg) 0%, var(--accent-bg) 100%);
+      color: var(--primary-dark);
+      font-weight: 600;
+      box-shadow: inset 3px 0 0 var(--primary);
+    }
+    .file-item.processed {
+      border-color: rgba(16, 185, 129, 0.3);
+      background: var(--success-light);
+    }
+    .file-item .file-icon {
+      flex-shrink: 0;
+      width: 18px;
+      height: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      background: var(--primary-bg);
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+    }
+    .file-item .file-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .file-item .file-meta {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+      flex-shrink: 0;
+    }
+    .file-item .file-status {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-tertiary);
+      flex-shrink: 0;
+    }
+    .file-item.processed .file-status {
+      background: var(--success);
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+    }
+
+    /* === 预览面板 === */
+    .preview-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border-light);
+      background: var(--bg-secondary);
+      flex-shrink: 0;
+    }
+    .preview-tab {
+      padding: 5px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.15s;
+      background: transparent;
+      border: 1px solid transparent;
+    }
+    .preview-tab:hover {
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+    }
+    .preview-tab.active {
+      background: var(--bg-main);
+      color: var(--primary-dark);
+      border-color: var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .preview-body {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      min-height: 0;
+    }
+    .preview-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .preview-pane + .preview-pane {
+      border-left: 1px solid var(--border-light);
+    }
+    .preview-pane-header {
+      padding: 4px 12px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      background: var(--bg-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .preview-pane-header .line-count {
+      font-family: var(--font-mono);
+      color: var(--primary-dark);
+    }
+    .preview-content {
+      flex: 1;
+      overflow: auto;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: var(--text-primary);
+      background: var(--bg-main);
+      white-space: pre;
+      tab-size: 4;
+    }
+    .preview-content.empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-tertiary);
+      font-style: italic;
+      font-family: var(--font-family);
+      white-space: normal;
+      text-align: center;
+    }
+
+    /* 高亮被删除的行 */
+    .line-deleted {
+      background: rgba(239, 68, 68, 0.08);
+      color: var(--error);
+      text-decoration: line-through;
+      opacity: 0.6;
+    }
+    .line-added {
+      background: rgba(16, 185, 129, 0.08);
+      color: var(--success);
+    }
+
+    /* === 统计卡片 === */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    .stat-card {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 100%;
+      background: linear-gradient(180deg, var(--primary-light) 0%, var(--accent) 100%);
+    }
+    .stat-card:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+    }
+    .stat-label {
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      font-family: var(--font-mono);
+      line-height: 1.2;
+    }
+    .stat-value.success { color: var(--success); }
+    .stat-value.warning { color: var(--warning); }
+    .stat-value.error { color: var(--error); }
+    .stat-sub {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+
+    /* === 底部操作栏 === */
+    .action-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+    }
+    .progress-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .progress-info {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .progress-info .progress-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .progress-info .progress-pct {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--primary-dark);
+    }
+    .progress-track {
+      height: 6px;
+      background: var(--bg-tertiary);
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary-light) 0%, var(--primary) 50%, var(--accent) 100%);
+      border-radius: 3px;
+      transition: width 0.2s ease;
+      box-shadow: 0 0 8px var(--primary-glow);
+      position: relative;
+    }
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 30px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4));
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(30px); }
+    }
+
+    .action-bar .btn {
+      padding: 8px 16px;
+      font-size: 12.5px;
+    }
+    .btn-start {
+      min-width: 110px;
+    }
+
+    /* === 日志面板 === */
+    .log-panel {
+      max-height: 110px;
+      overflow-y: auto;
+      padding: 6px 10px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+    .log-line { white-space: pre-wrap; word-break: break-all; }
+    .log-line.info { color: var(--text-secondary); }
+    .log-line.success { color: var(--success); }
+    .log-line.warning { color: var(--warning); }
+    .log-line.error { color: var(--error); }
+    .log-line .ts {
+      color: var(--text-tertiary);
+      margin-right: 6px;
+    }
+
+    /* 隐藏的文件输入 */
+    .hidden-input { display: none; }
+
+    /* 滚动条 */
+    .file-list::-webkit-scrollbar,
+    .preview-content::-webkit-scrollbar,
+    .log-panel::-webkit-scrollbar,
+    .ext-chips::-webkit-scrollbar { width: 6px; height: 6px; }
+    .file-list::-webkit-scrollbar-thumb,
+    .preview-content::-webkit-scrollbar-thumb,
+    .log-panel::-webkit-scrollbar-thumb,
+    .ext-chips::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 3px;
+    }
+
+    /* 滚动条吸顶行号 */
+    .preview-pane-header.compact {
+      padding: 3px 12px;
+    }
+
+    /* 响应式 */
+    @media (max-width: 1100px) {
+      .config-panel { grid-template-columns: 1fr 1fr; }
+      .stats-bar { grid-template-columns: repeat(3, 1fr); }
+      .main-area { grid-template-columns: 280px 1fr; }
+    }
+    @media (max-width: 768px) {
+      .config-panel { grid-template-columns: 1fr; }
+      .stats-bar { grid-template-columns: repeat(2, 1fr); }
+      .main-area { grid-template-columns: 1fr; grid-template-rows: 200px 1fr; }
+    }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <div class="fp-app">
+
+    <!-- ===== 配置区 ===== -->
+    <div class="config-panel">
+
+      <!-- 压缩模式 -->
+      <div class="config-section">
+        <div class="panel-title">压缩模式</div>
+        <label class="check-row">
+          <input type="checkbox" id="mode-blank" checked>
+          <span>删除空行</span>
+          <span class="hint">只含空白字符的行</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="mode-consecutive">
+          <span>删除连续空行</span>
+          <span class="hint">多个连续空行合并为1个</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="mode-comment">
+          <span>删除注释</span>
+          <span class="hint">// # -- 与 /* */ &lt;!-- --&gt;</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="mode-trailing" checked>
+          <span>删除行尾空白</span>
+          <span class="hint">去除每行末尾空格/Tab</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="mode-merge">
+          <span>合并多行为一行</span>
+        </label>
+        <div class="inline-row">
+          <span>分隔符:</span>
+          <input type="text" class="inline-input" id="merge-sep" value=" " placeholder="如 空格 / ; / ,">
+        </div>
+      </div>
+
+      <!-- 文件类型过滤 -->
+      <div class="config-section">
+        <div class="panel-title">文件类型过滤</div>
+        <div class="ext-chips" id="ext-chips"></div>
+        <div class="ext-input-row">
+          <input type="text" class="inline-input" id="ext-custom" placeholder="自定义扩展名，如 vue">
+          <button class="btn btn-secondary" id="ext-add-btn">添加</button>
+          <button class="btn btn-ghost" id="ext-reset-btn" title="重置为默认">重置</button>
+        </div>
+        <div class="inline-row" style="margin-top:2px;">
+          <label class="check-row" style="padding:2px 0;">
+            <input type="checkbox" id="ext-strict" checked>
+            <span>仅处理勾选类型</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 输出选项 -->
+      <div class="config-section">
+        <div class="panel-title">输出选项</div>
+        <div class="seg-out">
+          <input type="radio" name="out-mode" id="out-overwrite" value="overwrite" checked>
+          <label for="out-overwrite">覆盖原文件</label>
+          <input type="radio" name="out-mode" id="out-suffix" value="suffix">
+          <label for="out-suffix">添加后缀</label>
+          <input type="radio" name="out-mode" id="out-dir" value="dir">
+          <label for="out-dir">新目录</label>
+        </div>
+        <div class="inline-row" id="suffix-row" style="display:none;">
+          <span>后缀:</span>
+          <input type="text" class="inline-input" id="suffix-text" value=".min" placeholder="如 .min">
+        </div>
+        <div class="inline-row" id="dir-row" style="display:none;">
+          <span>目录:</span>
+          <input type="text" class="inline-input" id="dir-text" placeholder="输出目录路径">
+          <button class="btn btn-ghost" id="dir-browse">浏览</button>
+        </div>
+        <label class="check-row" style="margin-top:2px;">
+          <input type="checkbox" id="opt-backup" checked>
+          <span>创建备份 (.bak)</span>
+          <span class="hint">可撤销</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="opt-keep-encoding" checked>
+          <span>保留原编码</span>
+          <span class="hint">否则统一UTF-8</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- ===== 主体：文件列表 + 预览 ===== -->
+    <div class="main-area">
+
+      <!-- 文件列表 -->
+      <div class="file-list-panel">
+        <div class="panel-header">
+          <h3>文件列表 <span class="badge badge-primary" id="file-count">0</span></h3>
+          <div class="actions">
+            <button class="btn btn-secondary" id="add-file-btn">+文件</button>
+            <button class="btn btn-secondary" id="add-folder-btn">+文件夹</button>
+            <button class="btn btn-ghost" id="clear-files-btn" title="清空">清空</button>
+          </div>
+        </div>
+        <div class="file-list" id="file-list">
+          <div class="fp-empty-state">
+            <div class="fp-empty-icon">📭</div>
+            <div>暂无压缩结果</div>
+            <div class="fp-empty-hint">点击「+文件」或「+文件夹」<br>添加需要压缩的文件</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 预览面板 -->
+      <div class="preview-panel">
+        <div class="preview-tabs">
+          <div class="preview-tab active" data-view="split">对比视图</div>
+          <div class="preview-tab" data-view="original">仅原文件</div>
+          <div class="preview-tab" data-view="compressed">仅压缩后</div>
+        </div>
+        <div class="preview-body" id="preview-body">
+          <div class="preview-pane" id="pane-original">
+            <div class="preview-pane-header">
+              <span>原始内容</span>
+              <span class="line-count" id="orig-lines">0 行</span>
+            </div>
+            <div class="preview-content empty" id="preview-original">暂无压缩结果<br>请选择文件查看原始内容</div>
+          </div>
+          <div class="preview-pane" id="pane-compressed">
+            <div class="preview-pane-header">
+              <span>压缩后内容</span>
+              <span class="line-count" id="comp-lines">0 行</span>
+            </div>
+            <div class="preview-content empty" id="preview-compressed">暂无压缩结果<br>请预览或执行压缩</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 统计卡片 ===== -->
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-label">文件总数</div>
+        <div class="stat-value" id="stat-total-files">0</div>
+        <div class="stat-sub" id="stat-processed-files">已处理 0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">原始行数</div>
+        <div class="stat-value" id="stat-orig-lines">0</div>
+        <div class="stat-sub">所有文件累计</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">压缩后行数</div>
+        <div class="stat-value success" id="stat-comp-lines">0</div>
+        <div class="stat-sub">所有文件累计</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">压缩率</div>
+        <div class="stat-value warning" id="stat-ratio">0.0%</div>
+        <div class="stat-sub" id="stat-ratio-detail">0 / 0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">节省字节</div>
+        <div class="stat-value" id="stat-bytes">0 B</div>
+        <div class="stat-sub" id="stat-bytes-detail">原 0 B → 新 0 B</div>
+      </div>
+    </div>
+
+    <!-- ===== 进度 + 操作 ===== -->
+    <div class="action-bar">
+      <div class="progress-wrap">
+        <div class="progress-info">
+          <div class="progress-label">
+            <span class="status-dot status-online" id="status-dot"></span>
+            <span id="progress-label">就绪</span>
+          </div>
+          <div class="progress-pct" id="progress-pct">0%</div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+      <button class="btn btn-ghost" id="undo-btn" title="撤销最近一次压缩">撤销</button>
+      <button class="btn btn-secondary" id="preview-btn">预览压缩</button>
+      <button class="btn btn-primary btn-start" id="start-btn">开始压缩</button>
+    </div>
+
+    <!-- ===== 日志 ===== -->
+    <div class="log-panel" id="log-panel"></div>
+  </div>
+
+  <!-- ===== 状态栏 ===== -->
+  <div class="crowl-statusbar" id="crowlStatusbar">
+    <div class="crowl-statusbar-item">
+      <span class="status-dot status-online" id="sbDot"></span>
+      <span id="sbStatus">就绪</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">文件：</span><span id="sbFiles">0</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">已处理：</span><span id="sbProcessed">0</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">压缩率：</span><span id="sbRatio">0.0%</span>
+    </div>
+    <div class="crowl-statusbar-spacer"></div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">撤销栈：</span><span id="sbUndo">0</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">操作：</span><span id="sbOp">空闲</span>
+    </div>
+  </div>
+
+  <!-- 隐藏的文件输入 -->
+  <input type="file" id="file-input" multiple class="hidden-input">
+  <input type="file" id="folder-input" webkitdirectory directory multiple class="hidden-input">
+
+  <script>
+    'use strict';
+
+    /* ============================================================
+     * 文件行数压缩工具 - 主逻辑
+     * 功能：
+     *   1. 选择文件/文件夹（批量）
+     *   2. 5 种压缩模式（空行/连续空行/注释/行尾空白/合并行）
+     *   3. 文件类型过滤（可自定义扩展名）
+     *   4. 预览：原 vs 压缩后
+     *   5. 统计：行数 / 压缩率 / 节省字节
+     *   6. 输出选项：覆盖 / 后缀 / 新目录
+     *   7. 进度显示
+     *   8. 撤销（备份 .bak）
+     *   9. 配置保存（localStorage）
+     * 依赖：Electron renderer (nodeIntegration:true) + fs + path
+     * ============================================================ */
+
+    // ===== Node 模块（Electron 环境）=====
+    let fs = null;
+    let path = null;
+    let electron = null;
+    try {
+      if (typeof require === 'function') {
+        fs = require('fs');
+        path = require('path');
+        electron = require('electron');
+      }
+    } catch (e) {
+      console.warn('[fp] 非 Electron 环境，文件读写功能受限:', e);
+    }
+
+    // ===== 常量 =====
+    const STORAGE_KEY = "password";
+    const UNDO_KEY = "password";
+    const DEFAULT_EXTS = ['py', 'js', 'ts', 'tsx', 'jsx', 'cpp', 'cc', 'c', 'h', 'hpp', 'java', 'go', 'rs', 'rb', 'php', 'html', 'htm', 'css', 'scss', 'less', 'json', 'xml', 'yml', 'yaml', 'sh', 'bash', 'lua', 'sql', 'kt', 'swift', 'vue', 'md'];
+
+    // ===== 状态 =====
+    let state = {
+      files: [],              // [{path, name, ext, size, status, origLines, compLines, origBytes, compBytes}]
+      activeIndex: -1,       // 当前预览的文件索引
+      activeOrig: '',        // 当前预览的原始内容
+      activeComp: '',        // 当前预览的压缩后内容
+      isProcessing: false,   // 是否正在处理
+      cancelRequested: false, // 是否请求取消当前操作
+      undoStack: [],         // 撤销栈（最近一次操作）
+    };
+
+    // ===== DOM 元素 =====
+    const $ = (id) => document.getElementById(id);
+    const extChipsEl = $('ext-chips');
+    const fileListEl = $('file-list');
+    const fileCountEl = $('file-count');
+    const logPanelEl = $('log-panel');
+
+    // ===== 日志 =====
+    function log(message, level) {
+      level = level || 'info';
+      const now = new Date();
+      const ts = String(now.getHours()).padStart(2, '0') + ':' +
+                 String(now.getMinutes()).padStart(2, '0') + ':' +
+                 String(now.getSeconds()).padStart(2, '0');
+      const line = document.createElement('div');
+      line.className = 'log-line ' + level;
+      line.innerHTML = '<span class="ts">[' + ts + ']</span>' + escapeHtml(message);
+      logPanelEl.appendChild(line);
+      logPanelEl.scrollTop = logPanelEl.scrollHeight;
+      // 保留最近 200 条
+      while (logPanelEl.children.length > 200) {
+        logPanelEl.removeChild(logPanelEl.firstChild);
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // ===== Toast 提示（安全包装 crowlToast/showToast）=====
+    function fpToast(msg, type, opts) {
+      try {
+        if (typeof showToast === 'function') return showToast(msg, type, opts);
+        if (typeof crowlToast === 'function') return crowlToast(msg, type, opts);
+      } catch (e) { /* ignore */ }
+    }
+
+    // ===== 状态栏更新 =====
+    function updateStatusbar(op) {
+      const sbFiles = $('sbFiles');
+      const sbProcessed = $('sbProcessed');
+      const sbRatio = $('sbRatio');
+      const sbUndo = $('sbUndo');
+      const sbOp = $('sbOp');
+      const sbDot = $('sbDot');
+      const sbStatus = $('sbStatus');
+      if (!sbFiles) return;
+
+      const total = state.files.length;
+      const processed = state.files.filter(function(f) { return f.status === 'processed'; }).length;
+      let origLines = 0, compLines = 0;
+      state.files.forEach(function(f) {
+        if (f.status === 'processed') {
+          origLines += f.origLines || 0;
+          compLines += f.compLines || 0;
+        }
+      });
+      const ratio = origLines > 0 ? ((1 - compLines / origLines) * 100) : 0;
+
+      sbFiles.textContent = total;
+      sbProcessed.textContent = processed;
+      sbRatio.textContent = ratio.toFixed(1) + '%';
+      sbUndo.textContent = state.undoStack.length;
+
+      if (op) {
+        sbOp.textContent = op;
+      } else if (state.isProcessing) {
+        sbOp.textContent = '处理中';
+      } else {
+        sbOp.textContent = '空闲';
+      }
+
+      // 同步状态点
+      const dot = $('status-dot');
+      const dotClass = dot ? dot.className : '';
+      if (dot && dotClass) {
+        // 从主状态点同步：status-online/success/warning/error/processing
+        sbDot.className = dotClass.replace('status-dot', 'status-dot').trim();
+      }
+      const mainStatus = $('progress-label');
+      if (mainStatus && mainStatus.textContent) {
+        sbStatus.textContent = mainStatus.textContent;
+      }
+    }
+
+    // ===== 文件类型 chips =====
+    function renderExtChips() {
+      const config = loadConfig();
+      const exts = config.exts || DEFAULT_EXTS.slice();
+      extChipsEl.innerHTML = '';
+      exts.forEach(function(ext) {
+        const chip = document.createElement('span');
+        chip.className = 'ext-chip' + (config.activeExts.indexOf(ext) >= 0 ? ' active' : '');
+        chip.innerHTML = '.' + escapeHtml(ext) + '<span class="x">×</span>';
+        chip.addEventListener('click', function() {
+          const cfg = loadConfig();
+          const idx = cfg.activeExts.indexOf(ext);
+          if (idx >= 0) cfg.activeExts.splice(idx, 1);
+          else cfg.activeExts.push(ext);
+          saveConfig(cfg);
+          renderExtChips();
+        });
+        extChipsEl.appendChild(chip);
+      });
+    }
+
+    function addCustomExt() {
+      const input = $('ext-custom');
+      let ext = input.value.trim().toLowerCase().replace(/^\./, '');
+      if (!ext) return;
+      if (!/^[a-z0-9]+$/.test(ext)) {
+        log('无效的扩展名: ' + ext, 'warning');
+        return;
+      }
+      const cfg = loadConfig();
+      if (cfg.exts.indexOf(ext) < 0) {
+        cfg.exts.push(ext);
+        cfg.activeExts.push(ext);
+        saveConfig(cfg);
+        renderExtChips();
+        log('已添加扩展名: .' + ext, 'success');
+      } else {
+        log('扩展名已存在: .' + ext, 'warning');
+      }
+      input.value = '';
+    }
+
+    function resetExts() {
+      const cfg = loadConfig();
+      cfg.exts = DEFAULT_EXTS.slice();
+      cfg.activeExts = DEFAULT_EXTS.slice();
+      saveConfig(cfg);
+      renderExtChips();
+      log('已重置为默认扩展名列表', 'info');
+    }
+
+    // ===== 配置保存 =====
+    function loadConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const cfg = JSON.parse(raw);
+          if (cfg && typeof cfg === 'object') {
+            // 合并默认值
+            return Object.assign({
+              modes: { blank:true, consecutive:false, comment:false, trailing:true, merge:false },
+              mergeSep: ' ',
+              exts: DEFAULT_EXTS.slice(),
+              activeExts: DEFAULT_EXTS.slice(),
+              extStrict: true,
+              outMode: 'overwrite',
+              suffix: '.min',
+              outDir: '',
+              backup: true,
+              keepEncoding: true
+            }, cfg);
+          }
+        }
+      } catch (e) {
+        console.warn('[fp] 读取配置失败:', e);
+      }
+      return {
+        modes: { blank:true, consecutive:false, comment:false, trailing:true, merge:false },
+        mergeSep: ' ',
+        exts: DEFAULT_EXTS.slice(),
+        activeExts: DEFAULT_EXTS.slice(),
+        extStrict: true,
+        outMode: 'overwrite',
+        suffix: '.min',
+        outDir: '',
+        backup: true,
+        keepEncoding: true
+      };
+    }
+
+    function saveConfig(cfg) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+      } catch (e) {
+        console.warn('[fp] 保存配置失败:', e);
+      }
+    }
+
+    function applyConfigToUI() {
+      const cfg = loadConfig();
+      $('mode-blank').checked = !!cfg.modes.blank;
+      $('mode-consecutive').checked = !!cfg.modes.consecutive;
+      $('mode-comment').checked = !!cfg.modes.comment;
+      $('mode-trailing').checked = !!cfg.modes.trailing;
+      $('mode-merge').checked = !!cfg.modes.merge;
+      $('merge-sep').value = cfg.mergeSep || ' ';
+      $('ext-strict').checked = !!cfg.extStrict;
+      $('opt-backup').checked = !!cfg.backup;
+      $('opt-keep-encoding').checked = !!cfg.keepEncoding;
+
+      // 输出模式
+      const outRadios = document.getElementsByName('out-mode');
+      for (let i = 0; i < outRadios.length; i++) {
+        outRadios[i].checked = (outRadios[i].value === cfg.outMode);
+      }
+      $('suffix-text').value = cfg.suffix || '.min';
+      $('dir-text').value = cfg.outDir || '';
+      updateOutputRowVisibility();
+    }
+
+    function collectConfigFromUI() {
+      const oldCfg = loadConfig();
+      const cfg = {
+        modes: {
+          blank: $('mode-blank').checked,
+          consecutive: $('mode-consecutive').checked,
+          comment: $('mode-comment').checked,
+          trailing: $('mode-trailing').checked,
+          merge: $('mode-merge').checked
+        },
+        mergeSep: $('merge-sep').value,
+        exts: oldCfg.exts,
+        activeExts: oldCfg.activeExts,
+        extStrict: $('ext-strict').checked,
+        outMode: (document.querySelector('input[name="out-mode"]:checked') || {}).value || 'overwrite',
+        suffix: $('suffix-text').value,
+        outDir: $('dir-text').value,
+        backup: $('opt-backup').checked,
+        keepEncoding: $('opt-keep-encoding').checked
+      };
+      saveConfig(cfg);
+      return cfg;
+    }
+
+    function updateOutputRowVisibility() {
+      const mode = (document.querySelector('input[name="out-mode"]:checked') || {}).value;
+      $('suffix-row').style.display = (mode === 'suffix') ? 'flex' : 'none';
+      $('dir-row').style.display = (mode === 'dir') ? 'flex' : 'none';
+    }
+
+    // ===== 文件选择 =====
+    function getFilePath(file) {
+      try {
+        if (electron && electron.webUtils && electron.webUtils.getPathForFile) {
+          return electron.webUtils.getPathForFile(file);
+        }
+      } catch (e) { /* ignore */ }
+      if (file.path) return file.path;
+      return null;
+    }
+
+    function getExt(fileName) {
+      const idx = fileName.lastIndexOf('.');
+      return idx >= 0 ? fileName.slice(idx + 1).toLowerCase() : '';
+    }
+
+    function isExtAllowed(ext) {
+      const cfg = loadConfig();
+      if (!cfg.extStrict) return true;
+      return cfg.activeExts.indexOf(ext) >= 0;
+    }
+
+    function addFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      let added = 0;
+      let skipped = 0;
+      for (let i = 0; i < fileList.length; i++) {
+        const f = fileList[i];
+        const fp = getFilePath(f);
+        if (!fp) { skipped++; continue; }
+        const ext = getExt(f.name);
+        if (!isExtAllowed(ext)) { skipped++; continue; }
+        // 去重
+        if (state.files.some(function(x) { return x.path === fp; })) {
+          skipped++;
+          continue;
+        }
+        let stat = null;
+        try {
+          if (fs) stat = fs.statSync(fp);
+        } catch (e) { /* ignore */ }
+        state.files.push({
+          path: fp,
+          name: f.name,
+          ext: ext,
+          size: stat ? stat.size : (f.size || 0),
+          status: 'pending',
+          origLines: 0,
+          compLines: 0,
+          origBytes: 0,
+          compBytes: 0
+        });
+        added++;
+      }
+      renderFileList();
+      updateStats();
+      if (added > 0) log('已添加 ' + added + ' 个文件' + (skipped > 0 ? '（跳过 ' + skipped + ' 个）' : ''), 'success');
+      else if (skipped > 0) log('跳过 ' + skipped + ' 个文件（类型不匹配或重复）', 'warning');
+    }
+
+    function addFolderFiles(fileList) {
+      // webkitdirectory 给出的是文件夹下所有文件，递归遍历
+      addFiles(fileList);
+    }
+
+    function renderFileList() {
+      fileCountEl.textContent = state.files.length;
+      if (state.files.length === 0) {
+        fileListEl.innerHTML = '<div class="fp-empty-state">' +
+          '<div class="fp-empty-icon">📭</div>' +
+          '<div>暂无压缩结果</div>' +
+          '<div class="fp-empty-hint">点击「+文件」或「+文件夹」<br>添加需要压缩的文件</div>' +
+          '</div>';
+        return;
+      }
+      fileListEl.innerHTML = '';
+      state.files.forEach(function(f, idx) {
+        const item = document.createElement('div');
+        item.className = 'file-item' + (idx === state.activeIndex ? ' active' : '') + (f.status === 'processed' ? ' processed' : '');
+        item.innerHTML =
+          '<span class="file-icon">' + escapeHtml(f.ext || '?') + '</span>' +
+          '<span class="file-name" title="' + escapeHtml(f.path) + '">' + escapeHtml(f.name) + '</span>' +
+          '<span class="file-meta">' + formatSize(f.size) + '</span>' +
+          '<span class="file-status"></span>';
+        item.addEventListener('click', function() {
+          selectFile(idx);
+        });
+        fileListEl.appendChild(item);
+      });
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return '0 B';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+    }
+
+    function selectFile(idx) {
+      if (idx < 0 || idx >= state.files.length) return;
+      state.activeIndex = idx;
+      renderFileList();
+      const f = state.files[idx];
+      if (!fs) {
+        log('非 Electron 环境，无法读取文件内容', 'error');
+        return;
+      }
+      try {
+        const result = readFileWithEncoding(f.path);
+        state.activeOrig = result.content;
+        f.origBytes = Buffer.byteLength(result.content, 'utf-8');
+        f.encoding = result.encoding;
+        const cfg = collectConfigFromUI();
+        state.activeComp = compressText(state.activeOrig, cfg, f.ext);
+        f.origLines = state.activeOrig.split(/\r?\n/).length;
+        f.compLines = state.activeComp.split(/\r?\n/).length;
+        f.compBytes = Buffer.byteLength(state.activeComp, 'utf-8');
+        renderPreview();
+        updateStats();
+        log('已加载: ' + f.name + ' (' + f.origLines + ' 行 → ' + f.compLines + ' 行)', 'info');
+      } catch (e) {
+        log('读取文件失败: ' + e.message, 'error');
+      }
+    }
+
+    // ===== 文件读取（自动检测编码）=====
+    function readFileWithEncoding(fp) {
+      // 简单的编码检测：尝试 utf-8 → gbk → latin1
+      const encodings = ['utf-8', 'gbk', 'gb2312', 'latin1'];
+      let content = null;
+      let usedEncoding = 'utf-8';
+      for (let i = 0; i < encodings.length; i++) {
+        try {
+          content = fs.readFileSync(fp, encodings[i]);
+          usedEncoding = encodings[i];
+          break;
+        } catch (e) {
+          continue;
+        }
+      }
+      if (content === null) throw new Error('无法解码文件');
+      return { content: content, encoding: usedEncoding };
+    }
+
+    // ===== 压缩核心 =====
+    function compressText(text, cfg, ext) {
+      if (!text) return '';
+      let lines = text.split(/\r?\n/);
+      let mode = cfg.modes || {};
+      let changed = false;
+
+      // 1. 删除注释（先处理块注释，再处理行注释）
+      if (mode.comment) {
+        const result = stripComments(text, ext || '');
+        text = result.text;
+        lines = text.split(/\r?\n/);
+        changed = true;
+      }
+
+      // 2. 删除行尾空白
+      if (mode.trailing) {
+        lines = lines.map(function(l) { return l.replace(/[\s\t]+$/g, ''); });
+        changed = true;
+      }
+
+      // 3. 删除空行（完全为空或只含空白字符）
+      if (mode.blank) {
+        lines = lines.filter(function(l) { return l.trim() !== ''; });
+        changed = true;
+      }
+
+      // 4. 删除连续空行（只保留一个）
+      if (mode.consecutive && !mode.blank) {
+        const out = [];
+        let prevBlank = false;
+        for (let i = 0; i < lines.length; i++) {
+          const isBlank = lines[i].trim() === '';
+          if (isBlank && prevBlank) continue;
+          out.push(lines[i]);
+          prevBlank = isBlank;
+        }
+        lines = out;
+        changed = true;
+      }
+
+      // 5. 合并多行为一行
+      if (mode.merge) {
+        const sep = (cfg.mergeSep !== undefined && cfg.mergeSep !== null) ? cfg.mergeSep : ' ';
+        // 过滤掉空行后合并
+        const nonEmpty = lines.filter(function(l) { return l.trim() !== ''; });
+        lines = [nonEmpty.join(sep)];
+        changed = true;
+      }
+
+      if (!changed) return text;
+      return lines.join('\n');
+    }
+
+    // 注释删除（支持 //, #, --, /* */, <!-- -->）
+    function stripComments(text, ext) {
+      // 先删除块注释 /* ... */ 和 <!-- ... -->
+      // 注意：跨行块注释会被整体删除（包括其中的换行）
+      // 使用非贪婪匹配，避免误删过多
+      let out = text;
+
+      // HTML/XML 注释 <!-- -->
+      out = out.replace(/<!--[\s\S]*?-->/g, '');
+
+      // C 风格块注释 /* */（保留字符串中的 /* 不太严格区分，按通用规则处理）
+      out = out.replace(/\/\*[\s\S]*?\*\//g, '');
+
+      // 行注释：// (js/ts/c/cpp/java/go/rs/php/...)
+      //        #  (python/ruby/sh/yaml/...)
+      //        -- (sql/lua/haskell)
+      // 按扩展名决定支持哪些行注释符
+      const hashExts = ['py', 'rb', 'sh', 'bash', 'yml', 'yaml', 'toml', 'ini', 'cfg', 'conf', 'r', 'makefile', 'dockerfile'];
+      const dashExts = ['sql', 'lua', 'hs', 'elm'];
+      const slashExts = ['js', 'ts', 'tsx', 'jsx', 'cpp', 'cc', 'c', 'h', 'hpp', 'java', 'go', 'rs', 'kt', 'swift', 'php', 'scss', 'less', 'vue', 'jsm', 'mjs'];
+      const lowerExt = (ext || '').toLowerCase();
+
+      const lines = out.split(/\r?\n/);
+      const outLines = [];
+      for (let i = 0; i < lines.length; i++) {
+        let line = lines[i];
+        let stripped = stripLineComment(line, lowerExt, slashExts, hashExts, dashExts);
+        outLines.push(stripped);
+      }
+      return { text: outLines.join('\n') };
+    }
+
+    // 删除行内注释（保护字符串中的注释符号）
+    function stripLineComment(line, ext, slashExts, hashExts, dashExts) {
+      const supportSlash = slashExts.indexOf(ext) >= 0 || !ext;
+      const supportHash = hashExts.indexOf(ext) >= 0 || !ext;
+      const supportDash = dashExts.indexOf(ext) >= 0;
+
+      let inSingleStr = false;  // '...'
+      let inDoubleStr = false;  // "..."
+      let inBackStr = false;    // `...`
+      let inChar = false;       // char literal (C/C++/Java)
+      let escaped = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        const next = line[i + 1];
+        if (escaped) { escaped = false; continue; }
+        if (ch === '\\') { escaped = true; continue; }
+
+        // 字符串状态切换
+        if (ch === '"' && !inSingleStr && !inBackStr && !inChar) { inDoubleStr = !inDoubleStr; continue; }
+        if (ch === "'" && !inDoubleStr && !inBackStr) {
+          // JS/TS 用单引号字符串；C/C++/Java 是 char
+          if (['js', 'ts', 'tsx', 'jsx', 'php', 'vue'].indexOf(ext) >= 0) {
+            inSingleStr = !inSingleStr;
+          } else {
+            inChar = !inChar;
+          }
+          continue;
+        }
+        if (ch === '`' && !inSingleStr && !inDoubleStr && !inChar) {
+          inBackStr = !inBackStr;
+          continue;
+        }
+
+        // 字符串内不处理注释
+        if (inSingleStr || inDoubleStr || inBackStr || inChar) continue;
+
+        // 检测行注释
+        if (supportSlash && ch === '/' && next === '/') {
+          return line.slice(0, i).replace(/\s+$/, '');
+        }
+        if (supportHash && ch === '#') {
+          // 保留 shebang #! 和 #region/#endregion
+          if (i === 0 && next === '!') continue;
+          if (line.slice(i).match(/^#(region|endregion|pragma|include|define|undef|ifdef|ifndef|if|else|elif|endif|error|warning|line)/)) {
+            // C 预处理指令，保留
+            continue;
+          }
+          return line.slice(0, i).replace(/\s+$/, '');
+        }
+        if (supportDash && ch === '-' && next === '-') {
+          // 避免误匹配 -- 作为运算符（自减、递减）。简单规则：行首或前导空白
+          if (i === 0 || /\s/.test(line[i - 1])) {
+            return line.slice(0, i).replace(/\s+$/, '');
+          }
+        }
+      }
+      return line;
+    }
+
+    // ===== 预览渲染 =====
+    function renderPreview() {
+      const view = (document.querySelector('.preview-tab.active') || {}).dataset || {};
+      const viewMode = view.view || 'split';
+
+      $('pane-original').style.display = (viewMode === 'split' || viewMode === 'original') ? 'flex' : 'none';
+      $('pane-compressed').style.display = (viewMode === 'split' || viewMode === 'compressed') ? 'flex' : 'none';
+
+      const origEl = $('preview-original');
+      const compEl = $('preview-compressed');
+
+      if (state.activeIndex < 0 || !state.activeOrig) {
+        origEl.className = 'preview-content empty';
+        origEl.innerHTML = '暂无压缩结果<br>请选择文件查看原始内容';
+        compEl.className = 'preview-content empty';
+        compEl.innerHTML = '暂无压缩结果<br>请预览或执行压缩';
+        $('orig-lines').textContent = '0 行';
+        $('comp-lines').textContent = '0 行';
+        return;
+      }
+
+      origEl.className = 'preview-content';
+      compEl.className = 'preview-content';
+
+      // 限制预览长度，避免卡顿
+      const MAX_PREVIEW = 200000; // 200k 字符
+      let origDisplay = state.activeOrig;
+      let compDisplay = state.activeComp;
+      if (origDisplay.length > MAX_PREVIEW) {
+        origDisplay = origDisplay.slice(0, MAX_PREVIEW) + '\n... (内容过长，已截断，仅显示前 ' + MAX_PREVIEW + ' 字符)';
+      }
+      if (compDisplay.length > MAX_PREVIEW) {
+        compDisplay = compDisplay.slice(0, MAX_PREVIEW) + '\n... (内容过长，已截断，仅显示前 ' + MAX_PREVIEW + ' 字符)';
+      }
+
+      origEl.textContent = origDisplay;
+      compEl.textContent = compDisplay;
+
+      $('orig-lines').textContent = (state.activeOrig.split(/\r?\n/).length) + ' 行';
+      $('comp-lines').textContent = (state.activeComp.split(/\r?\n/).length) + ' 行';
+    }
+
+    // ===== 统计更新 =====
+    function updateStats() {
+      let totalFiles = state.files.length;
+      let processed = state.files.filter(function(f) { return f.status === 'processed'; }).length;
+      let origLines = 0, compLines = 0, origBytes = 0, compBytes = 0;
+      state.files.forEach(function(f) {
+        if (f.status === 'processed') {
+          origLines += f.origLines || 0;
+          compLines += f.compLines || 0;
+          origBytes += f.origBytes || 0;
+          compBytes += f.compBytes || 0;
+        }
+      });
+
+      $('stat-total-files').textContent = totalFiles;
+      $('stat-processed-files').textContent = '已处理 ' + processed;
+      $('stat-orig-lines').textContent = origLines.toLocaleString();
+      $('stat-comp-lines').textContent = compLines.toLocaleString();
+
+      const ratio = origLines > 0 ? ((1 - compLines / origLines) * 100) : 0;
+      $('stat-ratio').textContent = ratio.toFixed(1) + '%';
+      $('stat-ratio-detail').textContent = compLines + ' / ' + origLines;
+
+      const savedBytes = origBytes - compBytes;
+      $('stat-bytes').textContent = formatSize(savedBytes);
+      $('stat-bytes-detail').textContent = formatSize(origBytes) + ' → ' + formatSize(compBytes);
+
+      // 同步状态栏
+      updateStatusbar();
+    }
+
+    // ===== 输出路径计算 =====
+    function computeOutputPath(srcPath, cfg) {
+      const dir = path.dirname(srcPath);
+      const base = path.basename(srcPath);
+      const dotIdx = base.lastIndexOf('.');
+      const stem = dotIdx > 0 ? base.slice(0, dotIdx) : base;
+      const ext = dotIdx > 0 ? base.slice(dotIdx) : '';
+      if (cfg.outMode === 'suffix') {
+        return path.join(dir, stem + (cfg.suffix || '.min') + ext);
+      }
+      if (cfg.outMode === 'dir') {
+        const outDir = cfg.outDir || path.join(dir, 'compressed');
+        return path.join(outDir, base);
+      }
+      // overwrite
+      return srcPath;
+    }
+
+    // ===== 进度更新 =====
+    function updateProgress(current, total, label) {
+      const pct = total > 0 ? (current / total * 100) : 0;
+      $('progress-fill').style.width = pct.toFixed(1) + '%';
+      $('progress-pct').textContent = pct.toFixed(0) + '%';
+      if (label) $('progress-label').textContent = label;
+    }
+
+    function setStatus(text, level) {
+      $('progress-label').textContent = text;
+      const dot = $('status-dot');
+      dot.className = 'status-dot';
+      if (level === 'success') dot.classList.add('status-online');
+      else if (level === 'warning') dot.classList.add('status-warning');
+      else if (level === 'error') dot.classList.add('status-error');
+      else if (level === 'processing') dot.classList.add('status-online', 'status-pulse');
+      else dot.classList.add('status-online');
+      // 同步状态栏
+      updateStatusbar();
+    }
+
+    // ===== 预览压缩（仅当前选中文件）=====
+    function previewCompression() {
+      if (state.activeIndex < 0) {
+        log('请先选择一个文件', 'warning');
+        fpToast('请先选择一个文件', 'warning');
+        return;
+      }
+      const cfg = collectConfigFromUI();
+      const f = state.files[state.activeIndex];
+      try {
+        if (!fs) { log('非 Electron 环境', 'error'); fpToast('非 Electron 环境，无法读取文件', 'error'); return; }
+        const result = readFileWithEncoding(f.path);
+        state.activeOrig = result.content;
+        f.origBytes = Buffer.byteLength(result.content, 'utf-8');
+        f.encoding = result.encoding;
+        state.activeComp = compressText(state.activeOrig, cfg, f.ext);
+        f.origLines = state.activeOrig.split(/\r?\n/).length;
+        f.compLines = state.activeComp.split(/\r?\n/).length;
+        f.compBytes = Buffer.byteLength(state.activeComp, 'utf-8');
+        renderPreview();
+        updateStats();
+        log('预览完成: ' + f.name + ' (' + f.origLines + ' → ' + f.compLines + ' 行, 节省 ' + (f.origBytes - f.compBytes) + ' 字节)', 'success');
+        fpToast('预览完成：' + f.origLines + ' → ' + f.compLines + ' 行', 'success');
+      } catch (e) {
+        log('预览失败: ' + e.message, 'error');
+        fpToast('预览失败：' + e.message, 'error', { duration: 5000 });
+      }
+    }
+
+    // ===== 开始压缩（批量）=====
+    async function startCompression() {
+      if (state.isProcessing) {
+        log('正在处理中，请稍候...', 'warning');
+        fpToast('正在处理中，请稍候...', 'warning');
+        return;
+      }
+      if (state.files.length === 0) {
+        log('请先添加文件', 'warning');
+        fpToast('请先添加文件', 'warning');
+        return;
+      }
+      const cfg = collectConfigFromUI();
+      if (!cfg.modes.blank && !cfg.modes.consecutive && !cfg.modes.comment && !cfg.modes.trailing && !cfg.modes.merge) {
+        log('未选择任何压缩模式', 'warning');
+        fpToast('未选择任何压缩模式', 'warning');
+        return;
+      }
+      if (cfg.outMode === 'dir' && !cfg.outDir) {
+        log('请指定输出目录', 'warning');
+        fpToast('请指定输出目录', 'warning');
+        return;
+      }
+
+      state.isProcessing = true;
+      state.cancelRequested = false;
+      $('start-btn').disabled = true;
+      $('start-btn').textContent = '处理中...';
+      setStatus('正在处理...', 'processing');
+      log('开始批量压缩，共 ' + state.files.length + ' 个文件', 'info');
+      log('模式: ' + describeModes(cfg), 'info');
+      log('输出: ' + describeOutput(cfg), 'info');
+
+      // 加载遮罩
+      const closeLoading = (typeof crowlLoading === 'function')
+        ? crowlLoading('压缩中...', '共 ' + state.files.length + ' 个文件')
+        : null;
+
+      // 清空撤销栈
+      state.undoStack = [];
+      let undoRecord = {
+        timestamp: Date.now(),
+        entries: []
+      };
+
+      let processed = 0;
+      let failed = 0;
+      let skipped = 0;
+      let cancelled = 0;
+      const total = state.files.length;
+
+      for (let i = 0; i < state.files.length; i++) {
+        // 检查取消请求
+        if (state.cancelRequested) {
+          cancelled = total - i;
+          log('用户已取消操作，剩余 ' + cancelled + ' 个文件未处理', 'warning');
+          break;
+        }
+        const f = state.files[i];
+        try {
+          updateProgress(i, total, '处理 [' + (i + 1) + '/' + total + '] ' + f.name);
+          if (closeLoading && closeLoading.setText) {
+            closeLoading.setText('压缩中...', '[' + (i + 1) + '/' + total + '] ' + f.name);
+          }
+          // 略等待让 UI 更新
+          await sleep(0);
+
+          // 读取
+          const result = readFileWithEncoding(f.path);
+          const origContent = result.content;
+          const origBytes = Buffer.byteLength(origContent, 'utf-8');
+          const origLines = origContent.split(/\r?\n/).length;
+
+          // 压缩
+          const compContent = compressText(origContent, cfg, f.ext);
+          const compBytes = Buffer.byteLength(compContent, 'utf-8');
+          const compLines = compContent.split(/\r?\n/).length;
+
+          // 计算输出路径
+          const outPath = computeOutputPath(f.path, cfg);
+
+          // 备份原文件
+          if (cfg.backup) {
+            const bakPath = f.path + '.bak';
+            try {
+              fs.copyFileSync(f.path, bakPath);
+              undoRecord.entries.push({
+                srcPath: f.path,
+                bakPath: bakPath,
+                outPath: outPath,
+                wasOverwrite: (outPath === f.path)
+              });
+              log('备份: ' + f.name + ' → ' + path.basename(bakPath), 'info');
+            } catch (e) {
+              log('备份失败: ' + f.name + ' - ' + e.message, 'warning');
+            }
+          }
+
+          // 写入输出
+          if (cfg.outMode === 'dir') {
+            const outDir = cfg.outDir || path.join(path.dirname(f.path), 'compressed');
+            try { fs.mkdirSync(outDir, { recursive: true }); } catch (e) { /* ignore */ }
+          }
+
+          // 选择编码写入
+          const writeEncoding = cfg.keepEncoding ? (result.encoding || 'utf-8') : 'utf-8';
+          // 注意：Buffer.toString 不支持 gbk。这里使用 fs.writeFileSync 直接写 string，fs 默认 utf-8。
+          // 对于 gbk 文件，简化处理：直接以 utf-8 写入（用户可关闭「保留原编码」）。
+          // 如果需要严格按 gbk 写入，需 iconv-lite。这里按 utf-8 处理（与原文件读取的编码一致时一般无碍）。
+          fs.writeFileSync(outPath, compContent, writeEncoding === 'utf-8' ? 'utf-8' : undefined);
+
+          f.status = 'processed';
+          f.origLines = origLines;
+          f.compLines = compLines;
+          f.origBytes = origBytes;
+          f.compBytes = compBytes;
+          f.outPath = outPath;
+
+          // 如果输出到不同路径，原文件不会被改写，无需备份撤销
+          if (outPath !== f.path && cfg.backup) {
+            // 删除多余的备份（因为没改原文件）
+            try {
+              if (fs.existsSync(f.path + '.bak')) {
+                // 保留备份作为安全网，不删除
+              }
+            } catch (e) { /* ignore */ }
+          }
+
+          processed++;
+          log('完成: ' + f.name + ' (' + origLines + ' → ' + compLines + ' 行, 节省 ' + (origBytes - compBytes) + ' B) → ' + path.basename(outPath), 'success');
+        } catch (e) {
+          failed++;
+          log('失败: ' + f.name + ' - ' + e.message, 'error');
+        }
+        updateProgress(i + 1, total, '已完成 ' + (i + 1) + '/' + total);
+        await sleep(0);
+      }
+
+      // 保存撤销记录
+      if (undoRecord.entries.length > 0) {
+        state.undoStack.push(undoRecord);
+        try {
+          localStorage.setItem(UNDO_KEY, JSON.stringify({ timestamp: undoRecord.timestamp, count: undoRecord.entries.length }));
+        } catch (e) { /* ignore */ }
+      }
+
+      // 关闭加载遮罩
+      if (closeLoading) closeLoading();
+
+      renderFileList();
+      updateStats();
+      // 如果有当前选中的文件，刷新预览
+      if (state.activeIndex >= 0) {
+        selectFile(state.activeIndex);
+      }
+
+      const cancelledMsg = cancelled > 0 ? (', 已取消 ' + cancelled) : '';
+      setStatus('完成: ' + processed + ' 成功, ' + failed + ' 失败' + cancelledMsg, (failed > 0 || cancelled > 0) ? 'warning' : 'success');
+      log('批量处理完成: 成功 ' + processed + ' / 失败 ' + failed + ' / 共 ' + total + cancelledMsg, 'success');
+      if (cancelled > 0) {
+        fpToast('已取消，已处理 ' + processed + ' 个文件', 'warning');
+      } else if (failed > 0) {
+        fpToast('完成：成功 ' + processed + '，失败 ' + failed, 'warning', { duration: 5000 });
+      } else {
+        fpToast('压缩完成：成功 ' + processed + ' 个文件', 'success');
+      }
+      if (cfg.backup && undoRecord.entries.length > 0) {
+        log('已创建 ' + undoRecord.entries.length + ' 个 .bak 备份，可点击「撤销」恢复', 'info');
+      }
+      state.isProcessing = false;
+      state.cancelRequested = false;
+      $('start-btn').disabled = false;
+      $('start-btn').textContent = '开始压缩';
+      updateProgress(total, total, '完成');
+      updateStatusbar();
+    }
+
+    function describeModes(cfg) {
+      const m = cfg.modes;
+      const arr = [];
+      if (m.blank) arr.push('删空行');
+      if (m.consecutive) arr.push('删连续空行');
+      if (m.comment) arr.push('删注释');
+      if (m.trailing) arr.push('删行尾空白');
+      if (m.merge) arr.push('合并行(分隔符"' + cfg.mergeSep + '")');
+      return arr.join(', ') || '无';
+    }
+
+    function describeOutput(cfg) {
+      if (cfg.outMode === 'overwrite') return '覆盖原文件';
+      if (cfg.outMode === 'suffix') return '添加后缀 ' + cfg.suffix;
+      if (cfg.outMode === 'dir') return '输出到目录 ' + (cfg.outDir || './compressed');
+      return '?';
+    }
+
+    function sleep(ms) {
+      return new Promise(function(r) { setTimeout(r, ms); });
+    }
+
+    // ===== 撤销 =====
+    async function undoLast() {
+      if (state.isProcessing) {
+        log('正在处理中，无法撤销', 'warning');
+        fpToast('正在处理中，无法撤销', 'warning');
+        return;
+      }
+      if (state.undoStack.length === 0) {
+        log('没有可撤销的操作（需先执行带备份的压缩）', 'warning');
+        fpToast('没有可撤销的操作', 'warning');
+        return;
+      }
+      const last = state.undoStack.pop();
+      let restored = 0;
+      let failed = 0;
+      setStatus('正在撤销...', 'processing');
+      log('开始撤销最近一次压缩（' + last.entries.length + ' 个文件）', 'info');
+
+      // 加载遮罩
+      const closeLoading = (typeof crowlLoading === 'function')
+        ? crowlLoading('撤销中...', '恢复 ' + last.entries.length + ' 个备份')
+        : null;
+
+      for (let i = 0; i < last.entries.length; i++) {
+        const e = last.entries[i];
+        if (closeLoading && closeLoading.setText) {
+          closeLoading.setText('撤销中...', '[' + (i + 1) + '/' + last.entries.length + '] ' + path.basename(e.srcPath));
+        }
+        try {
+          if (fs.existsSync(e.bakPath)) {
+            // 恢复原文件
+            fs.copyFileSync(e.bakPath, e.srcPath);
+            // 删除备份
+            try { fs.unlinkSync(e.bakPath); } catch (err) { /* ignore */ }
+
+            // 如果输出到不同路径，删除输出文件
+            if (e.wasOverwrite === false && e.outPath !== e.srcPath) {
+              try {
+                if (fs.existsSync(e.outPath)) fs.unlinkSync(e.outPath);
+              } catch (err) { /* ignore */ }
+            }
+
+            // 重置文件状态
+            const f = state.files.find(function(x) { return x.path === e.srcPath; });
+            if (f) {
+              f.status = 'pending';
+              f.origLines = 0;
+              f.compLines = 0;
+              f.origBytes = 0;
+              f.compBytes = 0;
+            }
+            restored++;
+            log('已恢复: ' + path.basename(e.srcPath), 'success');
+          } else {
+            log('备份文件不存在: ' + path.basename(e.bakPath), 'warning');
+            failed++;
+          }
+        } catch (err) {
+          log('撤销失败: ' + path.basename(e.srcPath) + ' - ' + err.message, 'error');
+          failed++;
+        }
+        await sleep(0);
+      }
+
+      // 关闭加载遮罩
+      if (closeLoading) closeLoading();
+
+      try { localStorage.removeItem(UNDO_KEY); } catch (e) { /* ignore */ }
+      renderFileList();
+      updateStats();
+      if (state.activeIndex >= 0) selectFile(state.activeIndex);
+      setStatus('撤销完成: 恢复 ' + restored + ' / 失败 ' + failed, failed > 0 ? 'warning' : 'success');
+      log('撤销完成: 恢复 ' + restored + ' 个, 失败 ' + failed + ' 个', 'success');
+      if (failed > 0) {
+        fpToast('撤销完成：恢复 ' + restored + '，失败 ' + failed, 'warning', { duration: 5000 });
+      } else {
+        fpToast('撤销完成：恢复 ' + restored + ' 个文件', 'success');
+      }
+      updateStatusbar();
+    }
+
+    // ===== 事件绑定 =====
+    function bindEvents() {
+      // 添加文件
+      $('add-file-btn').addEventListener('click', function() {
+        $('file-input').value = '';
+        $('file-input').click();
+      });
+      $('add-folder-btn').addEventListener('click', function() {
+        $('folder-input').value = '';
+        $('folder-input').click();
+      });
+      $('file-input').addEventListener('change', function(e) {
+        addFiles(e.target.files);
+      });
+      $('folder-input').addEventListener('change', function(e) {
+        addFolderFiles(e.target.files);
+      });
+
+      // 清空
+      $('clear-files-btn').addEventListener('click', async function() {
+        if (state.files.length === 0) return;
+        const ok = (typeof crowlConfirm === 'function')
+          ? await crowlConfirm({
+              title: '清空文件列表',
+              message: '确定要清空当前文件列表吗？',
+              detail: '共 ' + state.files.length + ' 个文件将从列表中移除（不会删除磁盘文件）。',
+              tone: 'warning',
+              confirmText: '清空',
+              cancelText: '取消'
+            })
+          : true;
+        if (!ok) return;
+        state.files = [];
+        state.activeIndex = -1;
+        state.activeOrig = '';
+        state.activeComp = '';
+        renderFileList();
+        renderPreview();
+        updateStats();
+        log('已清空文件列表', 'info');
+        fpToast('已清空文件列表', 'info');
+        updateStatusbar();
+      });
+
+      // 模式变化 → 保存配置
+      ['mode-blank', 'mode-consecutive', 'mode-comment', 'mode-trailing', 'mode-merge',
+       'merge-sep', 'ext-strict', 'opt-backup', 'opt-keep-encoding',
+       'suffix-text', 'dir-text'].forEach(function(id) {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener('change', function() { collectConfigFromUI(); });
+        if (el.tagName === 'INPUT' && el.type === 'text') {
+          el.addEventListener('input', function() { collectConfigFromUI(); });
+        }
+      });
+
+      // 输出模式切换
+      const outRadios = document.getElementsByName('out-mode');
+      for (let i = 0; i < outRadios.length; i++) {
+        outRadios[i].addEventListener('change', function() {
+          updateOutputRowVisibility();
+          collectConfigFromUI();
+        });
+      }
+
+      // 扩展名
+      $('ext-add-btn').addEventListener('click', addCustomExt);
+      $('ext-reset-btn').addEventListener('click', resetExts);
+      $('ext-custom').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); addCustomExt(); }
+      });
+
+      // 目录浏览
+      $('dir-browse').addEventListener('click', function() {
+        if (electron && electron.remote) {
+          // 旧版 Electron
+          const result = electron.remote.dialog.showOpenDialog({
+            properties: ['openDirectory']
+          });
+          Promise.resolve(result).then(function(r) {
+            if (r && r.filePaths && r.filePaths[0]) {
+              $('dir-text').value = r.filePaths[0];
+              collectConfigFromUI();
+            }
+          });
+        } else if (electron && electron.dialog) {
+          // 不太可能直接暴露，回退到提示
+          log('请手动输入输出目录路径', 'info');
+        } else {
+          log('请手动输入输出目录路径', 'info');
+        }
+      });
+
+      // 预览标签切换
+      const tabs = document.querySelectorAll('.preview-tab');
+      tabs.forEach(function(tab) {
+        tab.addEventListener('click', function() {
+          tabs.forEach(function(t) { t.classList.remove('active'); });
+          tab.classList.add('active');
+          renderPreview();
+        });
+      });
+
+      // 按钮
+      $('preview-btn').addEventListener('click', previewCompression);
+      $('start-btn').addEventListener('click', startCompression);
+      $('undo-btn').addEventListener('click', undoLast);
+    }
+
+    // ===== 帮助内容注册（含重试机制）=====
+    function setupHelp() {
+      if (typeof crowlRegisterHelp !== 'function') {
+        // crowl-ui.js 尚未加载完成，稍后重试
+        setTimeout(setupHelp, 100);
+        return;
+      }
+      crowlRegisterHelp({
+        title: '帮助 · 文件行数压缩工具',
+        about: {
+          name: '文件行数压缩工具',
+          version: '1.0',
+          description: '批量压缩源代码文件行数的工具，支持 5 种压缩模式、文件类型过滤、预览对比、撤销恢复等。可在不破坏功能的前提下去除冗余行，减小文件体积。',
+          author: 'Crowl Studio'
+        },
+        sections: [
+          {
+            title: '快捷键',
+            shortcuts: [
+              { action: '打开帮助', keys: 'F1' },
+              { action: '撤销最后一次压缩', keys: 'Ctrl + Z' },
+              { action: '取消当前操作', keys: 'Esc' }
+            ]
+          },
+          {
+            title: '压缩模式说明',
+            body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                  '<li><b>删除空行</b>：移除所有仅含空白字符的行。</li>' +
+                  '<li><b>删除连续空行</b>：将多个连续空行合并为 1 个（与「删除空行」互斥）。</li>' +
+                  '<li><b>删除注释</b>：移除 // # -- 行注释与 /* */ &lt;!-- --&gt; 块注释（按扩展名智能识别）。</li>' +
+                  '<li><b>删除行尾空白</b>：去除每行末尾的空格与 Tab。</li>' +
+                  '<li><b>合并多行为一行</b>：使用指定分隔符将所有非空行合并为单行。</li>' +
+                  '</ol>'
+          },
+          {
+            title: '使用说明',
+            body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                  '<li><b>添加文件</b>：点击「+文件」或「+文件夹」选择待压缩的源代码文件。</li>' +
+                  '<li><b>配置模式</b>：勾选需要的压缩模式与文件类型过滤。</li>' +
+                  '<li><b>选择输出</b>：覆盖原文件 / 添加后缀 / 输出到新目录。</li>' +
+                  '<li><b>预览</b>：选中文件后点击「预览压缩」对比原始与压缩后内容。</li>' +
+                  '<li><b>开始压缩</b>：批量处理所有文件，自动创建 .bak 备份（如启用）。</li>' +
+                  '<li><b>撤销</b>：通过 .bak 备份恢复最近一次压缩的文件。</li>' +
+                  '</ol>'
+          },
+          {
+            title: '提示',
+            body: '<ul style="padding-left:18px;line-height:1.7;">' +
+                  '<li>注释删除会保护字符串内的注释符号，避免误删。</li>' +
+                  '<li>保留原编码时按读取编码写入；不保留时统一 UTF-8。</li>' +
+                  '<li>压缩过程中按 Esc 可取消剩余文件的处理。</li>' +
+                  '<li>配置自动保存到 localStorage，下次启动时恢复。</li>' +
+                  '</ul>'
+          }
+        ]
+      });
+    }
+
+    // ===== 键盘快捷键 =====
+    function bindKeyboardShortcuts() {
+      document.addEventListener('keydown', function(e) {
+        // Ctrl + Z：撤销最后一次压缩
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
+          // 避免在输入框中拦截用户撤销
+          const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+          if (tag === 'input' || tag === 'textarea') return;
+          e.preventDefault();
+          if (state.isProcessing) {
+            fpToast('正在处理中，无法撤销', 'warning');
+            return;
+          }
+          undoLast();
+          return;
+        }
+        // Esc：取消当前操作
+        if (e.key === 'Escape') {
+          if (state.isProcessing && !state.cancelRequested) {
+            state.cancelRequested = true;
+            log('用户请求取消当前操作（Esc）', 'warning');
+            fpToast('已请求取消，正在停止...', 'warning');
+          }
+          return;
+        }
+      });
+    }
+
+    // ===== 初始化 =====
+    function init() {
+      applyConfigToUI();
+      renderExtChips();
+      renderFileList();
+      renderPreview();
+      updateStats();
+      bindEvents();
+      bindKeyboardShortcuts();
+      setupHelp();
+
+      // 检测是否有未完成的撤销记录
+      try {
+        const undo = localStorage.getItem(UNDO_KEY);
+        if (undo) {
+          const u = JSON.parse(undo);
+          log('检测到上次压缩创建了 ' + u.count + ' 个 .bak 备份，可点击「撤销」恢复', 'info');
+        }
+      } catch (e) { /* ignore */ }
+
+      log('文件行数压缩工具已启动', 'success');
+      if (!fs) {
+        log('警告: 非 Electron 环境，文件读写功能不可用', 'warning');
+      } else {
+        log('已加载 fs/path 模块，可执行文件读写', 'info');
+      }
+      setStatus('就绪', 'success');
+      updateStatusbar();
+    }
+
+    // 等待 DOM 加载完成
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>

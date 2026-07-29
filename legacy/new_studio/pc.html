@@ -1,0 +1,2677 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>爬虫任务管理器 - Crowl</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <!-- 共享点击音效与标题栏脚本 -->
+  <script src="../frontend/click-sound.js"></script>
+  <script src="../frontend/titlebar.js"></script>
+  <style>
+    /* ---------- 本窗口特有样式（基于共享设计令牌） ---------- */
+    body {
+      padding-top: 36px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 18px 24px 40px;
+    }
+    .page-title {
+      font-size: 22px;
+      margin-bottom: 18px;
+    }
+    .card { margin-bottom: 14px; }
+    .section-title { margin-bottom: 14px; }
+
+    /* ---------- 表单网格 ---------- */
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    .form-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 900px) {
+      .form-grid-3, .form-grid-4 { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 600px) {
+      .form-grid-2, .form-grid-3, .form-grid-4 { grid-template-columns: 1fr; }
+    }
+
+    textarea {
+      width: 100%;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+      resize: vertical;
+      min-height: 70px;
+      line-height: 1.5;
+    }
+    textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+
+    /* ---------- 工具栏 ---------- */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+    .toolbar .search-box {
+      flex: 1;
+      min-width: 200px;
+      max-width: 360px;
+    }
+
+    /* ---------- 统计卡片 ---------- */
+    .stats-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      padding: 14px 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px; height: 100%;
+      background: linear-gradient(180deg, var(--primary-light), var(--accent));
+    }
+    .stat-label {
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+    .stat-value.success { color: var(--success); }
+    .stat-value.error { color: var(--error); }
+    .stat-sub {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      margin-top: 4px;
+    }
+
+    /* ---------- 任务列表表格 ---------- */
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      max-height: 460px;
+    }
+    .task-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      background: var(--bg-main);
+    }
+    .task-table thead {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--primary-bg);
+    }
+    .task-table th {
+      padding: 10px 12px;
+      text-align: left;
+      font-weight: 600;
+      color: var(--primary-dark);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      font-size: 12px;
+    }
+    .task-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-light);
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+    .task-table td.url-cell {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .task-table tbody tr:hover { background: rgba(59, 130, 246, 0.06); }
+    .task-table tbody tr.selected {
+      background: rgba(59, 130, 246, 0.12);
+      box-shadow: inset 3px 0 0 var(--primary);
+    }
+    .task-name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .task-actions {
+      display: flex;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+    .task-actions .btn {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+    .table-empty {
+      text-align: center;
+      padding: 40px 0;
+      color: var(--text-tertiary);
+      font-size: 13px;
+    }
+
+    /* ---------- 状态徽标 ---------- */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 12px;
+      white-space: nowrap;
+    }
+    .status-badge::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+    .status-waiting { background: var(--bg-tertiary); color: var(--text-secondary); }
+    .status-running {
+      background: var(--info-light);
+      color: var(--primary);
+    }
+    .status-running::before {
+      animation: crowl-status-pulse 1.5s infinite ease-in-out;
+      box-shadow: 0 0 6px var(--primary-glow);
+    }
+    .status-completed { background: var(--success-light); color: var(--success); }
+    .status-failed { background: var(--error-light); color: var(--error); }
+    .status-paused { background: var(--warning-light); color: var(--warning); }
+
+    /* ---------- 进度条（表格内） ---------- */
+    .mini-progress {
+      width: 100%;
+      height: 6px;
+      background: var(--bg-tertiary);
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+    }
+    .mini-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary-light), var(--primary), var(--accent));
+      transition: width 0.3s ease;
+      box-shadow: 0 0 6px var(--primary-glow);
+    }
+    .progress-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 110px;
+    }
+    .progress-text {
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+
+    /* ---------- 任务详情面板（展开式） ---------- */
+    .detail-panel {
+      overflow: hidden;
+      max-height: 0;
+      transition: max-height 0.3s ease, padding 0.3s ease, margin 0.3s ease;
+      padding: 0 16px;
+      margin-bottom: 0;
+    }
+    .detail-panel.expanded {
+      max-height: 1400px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .detail-tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .detail-tab {
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      font-family: inherit;
+      border-radius: 6px 6px 0 0;
+    }
+    .detail-tab:hover { color: var(--primary); background: var(--primary-bg); }
+    .detail-tab.active {
+      color: var(--primary-dark);
+      border-bottom-color: var(--primary);
+    }
+    .detail-tab-content { display: none; }
+    .detail-tab-content.active { display: block; }
+
+    .detail-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .detail-meta-item {
+      padding: 8px 10px;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+    }
+    .detail-meta-item .label {
+      color: var(--text-tertiary);
+      font-size: 11px;
+      margin-bottom: 2px;
+    }
+    .detail-meta-item .value {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    /* ---------- 结果表格（详情内） ---------- */
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      background: var(--bg-main);
+    }
+    .results-table thead {
+      position: sticky;
+      top: 0;
+      background: var(--primary-bg);
+      z-index: 1;
+    }
+    .results-table th {
+      padding: 8px 10px;
+      text-align: left;
+      font-weight: 600;
+      color: var(--primary-dark);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .results-table td {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border-light);
+      color: var(--text-primary);
+      max-width: 320px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .results-table tbody tr:nth-child(even) { background: rgba(59, 130, 246, 0.03); }
+    .results-table tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
+    .results-table td.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      max-width: 50px;
+    }
+    .results-table td.url-cell {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      max-width: 240px;
+    }
+    .table-wrap-inner {
+      overflow: auto;
+      max-height: 360px;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+    }
+
+    /* ---------- 日志面板 ---------- */
+    .log-panel {
+      max-height: 280px;
+      overflow-y: auto;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.6;
+    }
+    .log-line {
+      display: flex;
+      gap: 8px;
+      padding: 1px 0;
+    }
+    .log-time { color: var(--text-tertiary); flex-shrink: 0; }
+    .log-level { flex-shrink: 0; font-weight: 600; width: 56px; }
+    .log-level.info { color: var(--primary); }
+    .log-level.success { color: var(--success); }
+    .log-level.warning { color: var(--warning); }
+    .log-level.error { color: var(--error); }
+    .log-msg { color: var(--text-primary); word-break: break-all; }
+
+    /* ---------- 规则行 ---------- */
+    .rule-row {
+      display: grid;
+      grid-template-columns: 130px 1fr 160px 70px;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+    @media (max-width: 1000px) {
+      .rule-row { grid-template-columns: 1fr 1fr; }
+      .rule-row .rule-remove { grid-column: span 2; }
+    }
+    .rule-remove {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    /* ---------- 模态框 ---------- */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+      z-index: 10000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      animation: crowl-modal-fade 0.2s ease;
+    }
+    .modal-mask.show { display: flex; }
+    @keyframes crowl-modal-fade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .modal {
+      background: var(--bg-main);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      width: min(720px, 92vw);
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: crowl-modal-pop 0.2s ease;
+    }
+    @keyframes crowl-modal-pop {
+      from { transform: translateY(8px) scale(0.98); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .modal-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-title::before {
+      content: '';
+      width: 4px;
+      height: 14px;
+      background: linear-gradient(180deg, var(--primary-light), var(--accent));
+      border-radius: 2px;
+    }
+    .modal-close {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: var(--text-tertiary);
+      font-size: 18px;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all var(--transition-fast);
+    }
+    .modal-close:hover { background: var(--error-light); color: var(--error); }
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* ---------- 模板列表 ---------- */
+    .template-item {
+      padding: 10px 12px;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      transition: all var(--transition-fast);
+    }
+    .template-item:hover {
+      border-color: var(--primary-light);
+      background: var(--primary-bg);
+    }
+    .template-info { flex: 1; min-width: 0; }
+    .template-name { font-weight: 600; font-size: 13px; color: var(--text-primary); }
+    .template-desc {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      margin-top: 2px;
+      font-family: var(--font-mono);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hidden { display: none !important; }
+    .hint-text { font-size: 11px; color: var(--text-tertiary); margin-top: 4px; }
+
+    /* ---------- 选择器规则预览（小卡片） ---------- */
+    .rules-preview {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .rules-preview .tag {
+      font-size: 10.5px;
+      max-width: 140px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ---------- 状态栏（页面级微调，主体样式来自 crowl-ui.css） ---------- */
+    body { padding-bottom: 28px; }
+    .crowl-statusbar .sb-label { color: var(--text-tertiary); margin-right: 2px; }
+    .crowl-statusbar .sb-divider {
+      width: 1px; height: 12px;
+      background: var(--border-light);
+    }
+    .crowl-statusbar .sb-url {
+      max-width: 320px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-secondary);
+    }
+    .crowl-statusbar .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .crowl-statusbar .status-dot.idle { background: #94A3B8; }
+    .crowl-statusbar .status-dot.running {
+      background: var(--primary);
+      box-shadow: 0 0 6px var(--primary-glow);
+      animation: sb-pulse 1.2s ease-in-out infinite;
+    }
+    .crowl-statusbar .status-dot.done { background: var(--success); }
+    .crowl-statusbar .status-dot.error { background: var(--error); }
+    .crowl-statusbar .status-dot.paused { background: var(--warning); }
+    @keyframes sb-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ---------- 拖放遮罩 ---------- */
+    .drag-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(59, 130, 246, 0.10);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      border: 3px dashed var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .drag-overlay.active { opacity: 1; }
+    .drag-overlay-inner {
+      background: var(--bg-main);
+      padding: 22px 36px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--primary-dark);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .drag-overlay-inner svg {
+      width: 28px; height: 28px;
+      color: var(--primary);
+    }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1 class="page-title">爬虫任务管理器</h1>
+
+    <!-- 工具栏 -->
+    <div class="card toolbar">
+      <button class="btn btn-primary" id="newTaskBtn">+ 新建任务</button>
+      <button class="btn btn-secondary" id="templateBtn">模板管理</button>
+      <button class="btn btn-secondary" id="exportAllBtn">导出全部</button>
+      <button class="btn btn-ghost" id="refreshBtn">刷新</button>
+      <input type="text" class="input search-box" id="searchInput" placeholder="搜索任务名称或 URL…">
+      <select id="filterStatus" style="width: 140px;">
+        <option value="">全部状态</option>
+        <option value="waiting">等待</option>
+        <option value="running">运行中</option>
+        <option value="completed">已完成</option>
+        <option value="failed">失败</option>
+        <option value="paused">已暂停</option>
+      </select>
+      <button class="btn btn-danger" id="clearAllBtn">清空全部</button>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="stats-cards">
+      <div class="card stat-card">
+        <div class="stat-label">任务总数</div>
+        <div class="stat-value" id="statTotal">0</div>
+        <div class="stat-sub" id="statTotalSub">0 个等待</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">运行中</div>
+        <div class="stat-value" id="statRunning">0</div>
+        <div class="stat-sub">实时</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">成功率</div>
+        <div class="stat-value success" id="statSuccessRate">0%</div>
+        <div class="stat-sub" id="statSuccessSub">0/0 已完成</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">总数据量</div>
+        <div class="stat-value" id="statDataCount">0</div>
+        <div class="stat-sub">条记录</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">平均耗时</div>
+        <div class="stat-value" id="statAvgTime">0s</div>
+        <div class="stat-sub">每个任务</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">失败数</div>
+        <div class="stat-value error" id="statFailed">0</div>
+        <div class="stat-sub">需要重试</div>
+      </div>
+    </div>
+
+    <!-- 任务列表表格 -->
+    <div class="card" style="padding: 0; overflow: hidden;">
+      <div style="padding: 12px 16px 8px;">
+        <div class="section-title">任务列表</div>
+      </div>
+      <div class="table-wrap" style="border: none; border-radius: 0;">
+        <table class="task-table" id="taskTable">
+          <thead>
+            <tr>
+              <th style="width: 40px;">#</th>
+              <th>任务名称</th>
+              <th>目标 URL</th>
+              <th style="width: 100px;">状态</th>
+              <th style="width: 160px;">进度</th>
+              <th style="width: 100px;">数据量</th>
+              <th style="width: 130px;">定时</th>
+              <th style="width: 130px;">创建时间</th>
+              <th style="width: 220px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="taskTableBody">
+            <tr><td colspan="9" class="table-empty">暂无任务，点击 "新建任务" 开始</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 任务详情面板（展开式） -->
+    <div class="card detail-panel" id="detailPanel">
+      <div class="flex-between" style="margin-bottom: 12px;">
+        <div class="section-title" id="detailTitle" style="margin-bottom: 0;">任务详情</div>
+        <button class="btn btn-ghost" id="closeDetailBtn" style="padding: 4px 10px;">收起</button>
+      </div>
+      <div class="detail-meta" id="detailMeta"></div>
+      <div class="detail-tabs">
+        <button class="detail-tab active" data-tab="results">提取结果</button>
+        <button class="detail-tab" data-tab="log">运行日志</button>
+        <button class="detail-tab" data-tab="config">任务配置</button>
+      </div>
+      <div class="detail-tab-content active" id="tabResults">
+        <div class="flex-between" style="margin-bottom: 8px;">
+          <div class="text-small text-secondary" id="resultsCount">0 条记录</div>
+          <div class="flex gap-2">
+            <button class="btn btn-secondary" id="detailExportCsvBtn" style="padding: 4px 10px; font-size: 11px;">导出 CSV</button>
+            <button class="btn btn-secondary" id="detailExportJsonBtn" style="padding: 4px 10px; font-size: 11px;">导出 JSON</button>
+          </div>
+        </div>
+        <div class="table-wrap-inner">
+          <table class="results-table" id="detailResultsTable">
+            <thead id="detailTableHead"></thead>
+            <tbody id="detailTableBody">
+              <tr><td class="table-empty">暂无数据</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="detail-tab-content" id="tabLog">
+        <div class="log-panel" id="detailLogPanel"></div>
+      </div>
+      <div class="detail-tab-content" id="tabConfig">
+        <div id="detailConfigView"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新建/编辑任务模态框 -->
+  <div class="modal-mask" id="taskModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="taskModalTitle">新建爬虫任务</div>
+        <button class="modal-close" id="taskModalClose">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label">任务名称 *</label>
+            <input type="text" id="taskName" placeholder="例如：新闻列表爬虫">
+          </div>
+          <div class="form-group">
+            <label class="form-label">目标 URL *</label>
+            <input type="url" id="taskUrl" placeholder="https://example.com/list">
+          </div>
+        </div>
+        <div class="form-grid-4">
+          <div class="form-group">
+            <label class="form-label">爬取深度</label>
+            <input type="number" id="taskDepth" value="1" min="1" max="10">
+            <div class="hint-text">1 = 仅起始页</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">最大页面数</label>
+            <input type="number" id="taskMaxPages" value="50" min="1" max="10000">
+          </div>
+          <div class="form-group">
+            <label class="form-label">间隔下限（毫秒）</label>
+            <input type="number" id="taskDelayMin" value="500" min="0" max="60000">
+          </div>
+          <div class="form-group">
+            <label class="form-label">间隔上限（毫秒）</label>
+            <input type="number" id="taskDelayMax" value="1500" min="0" max="60000">
+          </div>
+        </div>
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label class="form-label">超时（秒）</label>
+            <input type="number" id="taskTimeout" value="30" min="1" max="300">
+          </div>
+          <div class="form-group">
+            <label class="form-label">并发数</label>
+            <input type="number" id="taskConcurrency" value="2" min="1" max="20">
+          </div>
+          <div class="form-group">
+            <label class="form-label">链接跟随选择器（可选）</label>
+            <input type="text" id="taskFollowSelector" placeholder="a.next-page, 留空不跟随">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">定时爬取 Cron 表达式（可选）</label>
+          <input type="text" id="taskCron" placeholder="0 2 * * *  表示每天 02:00 触发，留空表示手动">
+          <div class="hint-text">5 字段：分 时 日 月 周。例：*/30 * * * * 每30分钟；0 9 * * 1-5 工作日9点</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">自定义请求头（可选）</label>
+          <textarea id="taskHeaders" placeholder="每行一个：Key: Value&#10;User-Agent: Mozilla/5.0 ...&#10;Cookie: session=abc" style="min-height: 60px;"></textarea>
+        </div>
+        <div class="form-group">
+          <div class="flex-between">
+            <label class="form-label">数据提取规则</label>
+            <div class="flex gap-2">
+              <select id="templateApplySelect" style="width: 200px;">
+                <option value="">应用模板…</option>
+              </select>
+              <button class="btn btn-ghost" id="applyTemplateBtn" style="padding: 4px 10px; font-size: 11px;">应用</button>
+            </div>
+          </div>
+          <div id="rulesList"></div>
+          <button class="btn btn-ghost" id="addRuleBtn" style="margin-top: 4px;">+ 添加规则</button>
+          <div class="hint-text">
+            CSS 选择器示例：h2.title / a[href]；属性填 text、href、src、html 或自定义属性名
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="taskCancelBtn">取消</button>
+        <button class="btn btn-ghost" id="saveTemplateBtn">存为模板</button>
+        <button class="btn btn-primary" id="taskSaveBtn">保存任务</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模板管理模态框 -->
+  <div class="modal-mask" id="templateModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">爬虫规则模板</div>
+        <button class="modal-close" id="templateModalClose">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="templateList">
+          <div class="table-empty">暂无模板，可在新建任务时点击 "存为模板"</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="templateCloseBtn">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 状态栏 ============ -->
+  <div class="crowl-statusbar" id="statusbar">
+    <div class="crowl-statusbar-item">
+      <span class="status-dot idle" id="sbDot"></span>
+      <span id="sbStatus">就绪</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">URL：</span><span id="sbUrl" class="sb-url">—</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">已抓取：</span><span id="sbPages">0</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">结果：</span><span id="sbResults">0</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">运行时长：</span><span id="sbDuration">0s</span>
+    </div>
+    <div class="crowl-statusbar-spacer"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">快捷键：</span>
+      <span style="color:var(--text-tertiary)">F1 帮助 · Ctrl+S 保存 · Ctrl+E 导出 · Esc 停止</span>
+    </div>
+  </div>
+
+  <!-- ============ 拖放遮罩 ============ -->
+  <div class="drag-overlay" id="dragOverlay">
+    <div class="drag-overlay-inner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7"/>
+        <path d="M12 3v12"/>
+        <polyline points="8 7 12 3 16 7"/>
+      </svg>
+      <span>松开以导入 URL 文件</span>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // ============================================================
+    // Node 模块加载（Electron renderer, nodeIntegration: true）
+    // ============================================================
+    let http, https, zlib;
+    let nodeAvailable = false;
+    try {
+      http = require('http');
+      https = require('https');
+      zlib = require('zlib');
+      nodeAvailable = true;
+    } catch (e) {
+      // 非 Electron 环境
+    }
+
+    // ============================================================
+    // 常量与全局状态
+    // ============================================================
+    const STORAGE_KEY_TASKS = 'crowl_pc_tasks_v1';
+    const STORAGE_KEY_TEMPLATES = 'crowl_pc_templates_v1';
+
+    // 任务状态枚举
+    const STATUS = {
+      WAITING: 'waiting',
+      RUNNING: 'running',
+      COMPLETED: 'completed',
+      FAILED: 'failed',
+      PAUSED: 'paused'
+    };
+    const STATUS_LABEL = {
+      waiting: '等待',
+      running: '运行中',
+      completed: '已完成',
+      failed: '失败',
+      paused: '已暂停'
+    };
+
+    let tasks = [];              // [{ id, name, url, depth, maxPages, delayMin, delayMax, timeout, concurrency, followSelector, cron, headers, rules, status, progress, totalPages, pagesCrawled, dataCount, logs, results, startTime, endTime, durationMs, error, cronNextRun, selectedForDetail }]
+    let templates = [];          // [{ id, name, rules, headers, createdAt }]
+    let runningTaskIds = new Set();
+    let pausedTaskIds = new Set();
+    let stopFlags = {};          // taskId -> bool
+    let selectedTaskId = null;
+    let cronTimer = null;
+    let editingTaskId = null;    // 编辑模式时使用
+
+    // ============================================================
+    // 工具函数
+    // ============================================================
+    function nowTimeStr() {
+      const d = new Date();
+      const pad = x => String(x).padStart(2, '0');
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+    function nowDateTimeStr() {
+      const d = new Date();
+      const pad = x => String(x).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+    function formatTimestampForFile() {
+      const d = new Date();
+      const pad = x => String(x).padStart(2, '0');
+      return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    }
+    function genId() {
+      return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).substr(2, 6);
+    }
+    function sleep(ms) {
+      return new Promise(r => setTimeout(r, ms));
+    }
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    // ============================================================
+    // 持久化（localStorage）
+    // ============================================================
+    function loadTasks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_TASKS);
+        if (raw) tasks = JSON.parse(raw);
+      } catch (e) { tasks = []; }
+      // 修正：启动时若任务还在 running，改为 waiting
+      tasks.forEach(t => {
+        if (t.status === STATUS.RUNNING) t.status = STATUS.WAITING;
+        if (t.results === undefined) t.results = [];
+        if (t.logs === undefined) t.logs = [];
+      });
+    }
+    function saveTasks() {
+      try {
+        // 保存时剥离运行中的临时状态：日志可能很大，限制大小
+        const slim = tasks.map(t => {
+          const copy = Object.assign({}, t);
+          if (copy.logs && copy.logs.length > 500) {
+            copy.logs = copy.logs.slice(-500);
+          }
+          if (copy.results && copy.results.length > 5000) {
+            copy.results = copy.results.slice(-5000);
+          }
+          return copy;
+        });
+        localStorage.setItem(STORAGE_KEY_TASKS, JSON.stringify(slim));
+      } catch (e) {
+        console.warn('保存任务失败:', e);
+      }
+    }
+    function loadTemplates() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_TEMPLATES);
+        if (raw) templates = JSON.parse(raw);
+      } catch (e) { templates = []; }
+    }
+    function saveTemplates() {
+      try {
+        localStorage.setItem(STORAGE_KEY_TEMPLATES, JSON.stringify(templates));
+      } catch (e) { console.warn('保存模板失败:', e); }
+    }
+
+    // ============================================================
+    // 日志系统
+    // ============================================================
+    function taskLog(taskId, message, level) {
+      level = level || 'info';
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+      const entry = {
+        time: nowTimeStr(),
+        level: level,
+        msg: message
+      };
+      task.logs = task.logs || [];
+      task.logs.push(entry);
+      if (task.logs.length > 1000) task.logs = task.logs.slice(-1000);
+      // 若当前详情面板显示的是该任务，实时更新日志
+      if (selectedTaskId === taskId) appendLogLine(entry);
+    }
+
+    function appendLogLine(entry) {
+      const panel = document.getElementById('detailLogPanel');
+      const line = document.createElement('div');
+      line.className = 'log-line';
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'log-time';
+      timeSpan.textContent = entry.time;
+      const levelSpan = document.createElement('span');
+      levelSpan.className = 'log-level ' + entry.level;
+      levelSpan.textContent = entry.level.toUpperCase();
+      const msgSpan = document.createElement('span');
+      msgSpan.className = 'log-msg';
+      msgSpan.textContent = entry.msg;
+      line.appendChild(timeSpan);
+      line.appendChild(levelSpan);
+      line.appendChild(msgSpan);
+      panel.appendChild(line);
+      panel.scrollTop = panel.scrollHeight;
+      while (panel.childElementCount > 800) panel.removeChild(panel.firstChild);
+    }
+
+    function renderDetailLogs(task) {
+      const panel = document.getElementById('detailLogPanel');
+      panel.innerHTML = '';
+      if (!task.logs || task.logs.length === 0) {
+        panel.innerHTML = '<div style="text-align:center; color: var(--text-tertiary); padding: 20px;">暂无日志</div>';
+        return;
+      }
+      task.logs.forEach(appendLogLine);
+    }
+
+    // ============================================================
+    // HTTP 请求（支持重定向 / gzip 解压）
+    // ============================================================
+    function httpRequest(targetUrl, options) {
+      return new Promise((resolve, reject) => {
+        let urlObj;
+        try {
+          urlObj = new URL(targetUrl);
+        } catch (e) {
+          reject(new Error('无效的 URL: ' + targetUrl));
+          return;
+        }
+        const isHttps = urlObj.protocol === 'https:';
+        const defaultPort = isHttps ? 443 : 80;
+        const timeoutMs = (options.timeout || 30) * 1000;
+        const method = (options.method || 'GET').toUpperCase();
+        const headers = Object.assign({}, options.headers || {});
+        if (!Object.keys(headers).some(k => k.toLowerCase() === 'user-agent')) {
+          headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/XXX.XX.XX.XX Safari/537.36';
+        }
+
+        function handleResponse(res, finalUrl) {
+          if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location &&
+              (options._redirectCount || 0) < 5) {
+            const redirectUrl = new URL(res.headers.location, finalUrl).toString();
+            res.resume();
+            const newOpts = Object.assign({}, options, { _redirectCount: (options._redirectCount || 0) + 1 });
+            if (res.statusCode !== 307 && res.statusCode !== 308) {
+              newOpts.method = 'GET';
+              const newHeaders = Object.assign({}, newOpts.headers || {});
+              delete newHeaders['content-type'];
+              delete newHeaders['content-length'];
+              newOpts.headers = newHeaders;
+              newOpts.body = null;
+            }
+            httpRequest(redirectUrl, newOpts).then(resolve).catch(reject);
+            return;
+          }
+          const chunks = [];
+          res.on('data', chunk => chunks.push(chunk));
+          res.on('end', () => {
+            let body = Buffer.concat(chunks);
+            const encoding = (res.headers['content-encoding'] || '').toLowerCase();
+            try {
+              if (encoding === 'gzip' && zlib) body = zlib.gunzipSync(body);
+              else if (encoding === 'deflate' && zlib) body = zlib.inflateSync(body);
+              else if (encoding === 'br' && zlib) body = zlib.brotliDecompressSync(body);
+            } catch (e) { /* 解压失败使用原始 */ }
+            resolve({
+              statusCode: res.statusCode,
+              headers: res.headers,
+              body: body,
+              finalUrl: finalUrl
+            });
+          });
+          res.on('error', reject);
+        }
+
+        const reqOpts = {
+          method: method,
+          headers: headers,
+          hostname: urlObj.hostname,
+          port: urlObj.port || defaultPort,
+          path: urlObj.pathname + urlObj.search,
+          timeout: timeoutMs
+        };
+        const lib = isHttps ? https : http;
+        const req = lib.request(reqOpts, res => handleResponse(res, targetUrl));
+        req.on('error', reject);
+        req.on('timeout', () => {
+          req.destroy(new Error('请求超时 (' + timeoutMs + 'ms): ' + targetUrl));
+        });
+        if (options.body) req.write(options.body);
+        req.end();
+      });
+    }
+
+    function decodeBody(body, headers) {
+      const contentType = (headers['content-type'] || '').toLowerCase();
+      let encoding = '';
+      const charsetMatch = contentType.match(/charset=([^\s;]+)/);
+      if (charsetMatch) encoding = charsetMatch[1].toLowerCase();
+      if (!encoding) {
+        const head = body.slice(0, 2048).toString('ascii');
+        const meta1 = head.match(/<meta[^>]+charset=["']?([^"'\s;>]+)/i);
+        if (meta1) encoding = meta1[1].toLowerCase();
+      }
+      if (!encoding) encoding = 'utf-8';
+      const map = { gb2312: 'gb18030', gbk: 'gb18030', 'iso-8859-1': 'utf-8', ascii: 'utf-8' };
+      encoding = map[encoding] || encoding;
+      try {
+        return body.toString(encoding);
+      } catch (e) {
+        return body.toString('utf-8');
+      }
+    }
+
+    // ============================================================
+    // 数据提取（CSS 选择器）
+    // ============================================================
+    function extractByCss(html, selector, attr, baseUrl) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const elements = doc.querySelectorAll(selector);
+      return Array.from(elements).map(el => {
+        if (!attr || attr === 'text') return (el.textContent || '').trim();
+        if (attr === 'html') return (el.innerHTML || '').trim();
+        const raw = el.getAttribute(attr) || '';
+        if ((attr === 'href' || attr === 'src') && raw && baseUrl) {
+          try { return new URL(raw, baseUrl).toString(); } catch (e) { return raw; }
+        }
+        return raw;
+      });
+    }
+
+    function extractLinks(html, selector, baseUrl) {
+      if (!selector) return [];
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const elements = doc.querySelectorAll(selector);
+      const links = [];
+      Array.from(elements).forEach(el => {
+        const href = el.getAttribute('href') || el.value || '';
+        if (href) {
+          try {
+            links.push(new URL(href, baseUrl).toString());
+          } catch (e) {
+            // 忽略无效链接
+          }
+        }
+      });
+      return links;
+    }
+
+    function applyRules(html, baseUrl, rules) {
+      if (!rules || rules.length === 0) return [];
+      const ruleResults = rules.map(rule => {
+        const values = extractByCss(html, rule.selector, rule.attr, baseUrl);
+        return { name: rule.name, values: values };
+      });
+      let maxLen = 0;
+      for (const r of ruleResults) if (r.values.length > maxLen) maxLen = r.values.length;
+      const rows = [];
+      for (let i = 0; i < maxLen; i++) {
+        const row = {};
+        for (const r of ruleResults) {
+          row[r.name] = r.values[i] !== undefined ? r.values[i] : '';
+        }
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    // ============================================================
+    // Cron 表达式（5 字段：分 时 日 月 周）
+    // ============================================================
+    function parseCronField(expr, min, max) {
+      if (expr === '*') {
+        const arr = [];
+        for (let i = min; i <= max; i++) arr.push(i);
+        return arr;
+      }
+      // 处理逗号
+      if (expr.indexOf(',') >= 0) {
+        const parts = expr.split(',').map(s => s.trim()).filter(Boolean);
+        const result = [];
+        for (const p of parts) {
+          const sub = parseCronField(p, min, max);
+          for (const v of sub) if (result.indexOf(v) < 0) result.push(v);
+        }
+        return result.sort((a, b) => a - b);
+      }
+      // 处理步长 */N 或 N-M/S
+      const stepMatch = expr.match(/^(.+?)\/(\d+)$/);
+      let base = expr;
+      let step = 1;
+      if (stepMatch) {
+        base = stepMatch[1];
+        step = parseInt(stepMatch[2], 10);
+        if (!step || step < 1) step = 1;
+      }
+      let list;
+      if (base === '*') {
+        list = [];
+        for (let i = min; i <= max; i++) list.push(i);
+      } else {
+        const rangeMatch = base.match(/^(\d+)-(\d+)$/);
+        if (rangeMatch) {
+          const lo = parseInt(rangeMatch[1], 10);
+          const hi = parseInt(rangeMatch[2], 10);
+          list = [];
+          for (let i = Math.max(lo, min); i <= Math.min(hi, max); i++) list.push(i);
+        } else {
+          const n = parseInt(base, 10);
+          if (isNaN(n) || n < min || n > max) return [];
+          list = [n];
+        }
+      }
+      const result = [];
+      for (let i = 0; i < list.length; i += step) result.push(list[i]);
+      return result;
+    }
+
+    function cronNextRun(cronExpr, fromDate) {
+      if (!cronExpr) return null;
+      const parts = cronExpr.trim().split(/\s+/);
+      if (parts.length !== 5) return null;
+      const minutes = parseCronField(parts[0], 0, 59);
+      const hours = parseCronField(parts[1], 0, 23);
+      const daysOfMonth = parseCronField(parts[2], 1, 31);
+      const months = parseCronField(parts[3], 1, 12);
+      const daysOfWeek = parseCronField(parts[4], 0, 6);
+      if (!minutes.length || !hours.length || !daysOfMonth.length || !months.length || !daysOfWeek.length) {
+        return null;
+      }
+      const start = new Date(fromDate || new Date());
+      start.setSeconds(0, 0);
+      start.setMinutes(start.getMinutes() + 1);
+      // 最多扫描 366 天
+      for (let i = 0; i < 527000; i++) {
+        const t = new Date(start.getTime() + i * 60 * 1000);
+        if (months.indexOf(t.getMonth() + 1) < 0) continue;
+        if (daysOfMonth.indexOf(t.getDate()) < 0) continue;
+        if (daysOfWeek.indexOf(t.getDay()) < 0) continue;
+        if (hours.indexOf(t.getHours()) < 0) continue;
+        if (minutes.indexOf(t.getMinutes()) < 0) continue;
+        return t;
+      }
+      return null;
+    }
+
+    // ============================================================
+    // 任务执行
+    // ============================================================
+    async function runTask(taskId) {
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+      if (task.status === STATUS.RUNNING) return;
+
+      if (!nodeAvailable) {
+        taskLog(taskId, '错误：Node.js 模块不可用，请在 Electron (nodeIntegration: true) 环境中运行', 'error');
+        task.status = STATUS.FAILED;
+        task.error = 'Node.js 模块不可用';
+        renderTaskList();
+        saveTasks();
+        return;
+      }
+
+      // 重置任务状态
+      task.status = STATUS.RUNNING;
+      task.pagesCrawled = 0;
+      task.dataCount = 0;
+      task.error = null;
+      task.logs = [];
+      task.startTime = Date.now();
+      task.endTime = null;
+      task.durationMs = 0;
+      // 保留之前的结果除非是新运行 - 这里清空旧结果
+      task.results = [];
+      stopFlags[taskId] = false;
+      runningTaskIds.add(taskId);
+      pausedTaskIds.delete(taskId);
+
+      taskLog(taskId, '任务启动: ' + task.name, 'info');
+      taskLog(taskId, 'URL: ' + task.url, 'info');
+      taskLog(taskId, '深度 ' + task.depth + '，最大页面 ' + task.maxPages + '，并发 ' + task.concurrency, 'info');
+      if (task.rules && task.rules.length > 0) {
+        taskLog(taskId, '提取规则 ' + task.rules.length + ' 条: ' + task.rules.map(r => r.name).join(', '), 'info');
+      } else {
+        taskLog(taskId, '未配置提取规则，将仅爬取页面不提取数据', 'warning');
+      }
+      renderTaskList();
+      if (selectedTaskId === taskId) {
+        renderDetailLogs(task);
+        renderDetailResults(task);
+        renderDetailMeta(task);
+      }
+      saveTasks();
+
+      const config = {
+        method: 'GET',
+        timeout: task.timeout,
+        headers: task.headers || {}
+      };
+
+      // BFS 队列：[{ url, depth }]
+      const visited = new Set();
+      const queue = [{ url: task.url, depth: 1 }];
+      task.totalPages = Math.max(1, task.maxPages);
+
+      async function worker(workerId) {
+        while (!stopFlags[taskId]) {
+          // 暂停检测
+          if (pausedTaskIds.has(taskId)) {
+            await sleep(500);
+            continue;
+          }
+          const item = queue.shift();
+          if (!item) break;
+          if (task.pagesCrawled >= task.maxPages) break;
+          if (visited.has(item.url)) continue;
+          visited.add(item.url);
+
+          try {
+            taskLog(taskId, '[W' + workerId + '] 请求: ' + item.url, 'info');
+            const response = await httpRequest(item.url, config);
+            if (response.statusCode >= 400) {
+              throw new Error('HTTP ' + response.statusCode);
+            }
+            const html = decodeBody(response.body, response.headers);
+            taskLog(taskId, '[W' + workerId + '] 响应 ' + response.statusCode + '，' + response.body.length + ' 字节', 'info');
+
+            const rows = applyRules(html, response.finalUrl, task.rules);
+            for (const row of rows) {
+              task.results.push({ sourceUrl: item.url, fields: row, depth: item.depth });
+              task.dataCount++;
+            }
+            task.pagesCrawled++;
+            taskLog(taskId, '[W' + workerId + '] ✓ 完成，提取 ' + rows.length + ' 条', 'success');
+
+            // 跟随链接到下一深度
+            if (item.depth < task.depth && task.followSelector) {
+              const links = extractLinks(html, task.followSelector, response.finalUrl);
+              let added = 0;
+              for (const link of links) {
+                if (!visited.has(link) && queue.length < task.maxPages * 2) {
+                  queue.push({ url: link, depth: item.depth + 1 });
+                  added++;
+                }
+              }
+              if (added > 0) taskLog(taskId, '[W' + workerId + '] 发现 ' + added + ' 个新链接', 'info');
+            }
+
+            renderTaskList();
+            if (selectedTaskId === taskId) {
+              renderDetailMeta(task);
+              renderDetailResults(task);
+            }
+            saveTasks();
+          } catch (e) {
+            task.pagesCrawled++;
+            taskLog(taskId, '[W' + workerId + '] ✗ 失败: ' + e.message, 'error');
+            renderTaskList();
+            saveTasks();
+          }
+
+          // 延时
+          if (task.delayMax > 0 && !stopFlags[taskId]) {
+            const delay = task.delayMin + Math.random() * (task.delayMax - task.delayMin);
+            await sleep(delay);
+          }
+        }
+      }
+
+      try {
+        const workers = [];
+        for (let i = 0; i < task.concurrency; i++) workers.push(worker(i + 1));
+        await Promise.all(workers);
+
+        task.endTime = Date.now();
+        task.durationMs = task.endTime - task.startTime;
+
+        if (stopFlags[taskId]) {
+          task.status = STATUS.PAUSED;
+          taskLog(taskId, '任务已停止（可重试或重新启动）', 'warning');
+        } else {
+          task.status = STATUS.COMPLETED;
+          taskLog(taskId, '任务完成：' + task.pagesCrawled + ' 页 / ' + task.dataCount + ' 条记录 / 耗时 ' + (task.durationMs / 1000).toFixed(1) + 's', 'success');
+        }
+      } catch (e) {
+        task.status = STATUS.FAILED;
+        task.error = e.message;
+        task.endTime = Date.now();
+        task.durationMs = task.endTime - task.startTime;
+        taskLog(taskId, '任务异常终止: ' + e.message, 'error');
+      } finally {
+        runningTaskIds.delete(taskId);
+        pausedTaskIds.delete(taskId);
+        renderTaskList();
+        if (selectedTaskId === taskId) {
+          renderDetailMeta(task);
+          renderDetailResults(task);
+        }
+        updateStats();
+        saveTasks();
+      }
+    }
+
+    function startTask(taskId) {
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+      if (task.status === STATUS.RUNNING) return;
+      // 重新显示加载遮罩（之前可能被用户手动隐藏）
+      loadingDismissedByUser = false;
+      // 异步启动，不阻塞 UI
+      runTask(taskId).catch(e => {
+        console.error('任务运行失败:', e);
+      });
+    }
+
+    function pauseTask(taskId) {
+      const task = tasks.find(t => t.id === taskId);
+      if (!task || task.status !== STATUS.RUNNING) return;
+      pausedTaskIds.add(taskId);
+      task.status = STATUS.PAUSED;
+      taskLog(taskId, '任务已暂停', 'warning');
+      renderTaskList();
+      saveTasks();
+    }
+
+    function resumeTask(taskId) {
+      const task = tasks.find(t => t.id === taskId);
+      if (!task || task.status !== STATUS.PAUSED) return;
+      pausedTaskIds.delete(taskId);
+      task.status = STATUS.RUNNING;
+      taskLog(taskId, '任务已恢复', 'info');
+      renderTaskList();
+      saveTasks();
+    }
+
+    function stopTask(taskId) {
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+      if (task.status === STATUS.RUNNING || task.status === STATUS.PAUSED) {
+        stopFlags[taskId] = true;
+        pausedTaskIds.delete(taskId);
+        taskLog(taskId, '收到停止信号...', 'warning');
+        // 若是暂停状态，直接置为失败/已停止
+        if (task.status === STATUS.PAUSED) {
+          task.status = STATUS.FAILED;
+          task.error = '手动停止';
+          task.endTime = Date.now();
+          if (task.startTime) task.durationMs = task.endTime - task.startTime;
+          runningTaskIds.delete(taskId);
+          renderTaskList();
+          saveTasks();
+        }
+      }
+    }
+
+    function deleteTask(taskId) {
+      const idx = tasks.findIndex(t => t.id === taskId);
+      if (idx < 0) return;
+      const task = tasks[idx];
+      if (task.status === STATUS.RUNNING) {
+        stopTask(taskId);
+      }
+      tasks.splice(idx, 1);
+      if (selectedTaskId === taskId) {
+        selectedTaskId = null;
+        collapseDetail();
+      }
+      renderTaskList();
+      updateStats();
+      saveTasks();
+    }
+
+    function retryTask(taskId) {
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+      if (task.status === STATUS.RUNNING) return;
+      taskLog(taskId, '准备重试任务...', 'info');
+      startTask(taskId);
+    }
+
+    // ============================================================
+    // 任务渲染
+    // ============================================================
+    function renderTaskList() {
+      const tbody = document.getElementById('taskTableBody');
+      const search = document.getElementById('searchInput').value.trim().toLowerCase();
+      const filterStatus = document.getElementById('filterStatus').value;
+
+      let filtered = tasks.slice();
+      if (search) {
+        filtered = filtered.filter(t =>
+          (t.name || '').toLowerCase().indexOf(search) >= 0 ||
+          (t.url || '').toLowerCase().indexOf(search) >= 0
+        );
+      }
+      if (filterStatus) {
+        filtered = filtered.filter(t => t.status === filterStatus);
+      }
+      // 排序：运行中优先，再按创建时间倒序
+      filtered.sort((a, b) => {
+        const order = { running: 0, waiting: 1, paused: 2, failed: 3, completed: 4 };
+        const oa = order[a.status] || 9;
+        const ob = order[b.status] || 9;
+        if (oa !== ob) return oa - ob;
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="table-empty">' +
+          (tasks.length === 0 ? '暂无任务，点击 "新建任务" 开始' : '没有匹配的任务') +
+          '</td></tr>';
+        updateStatusbar();
+        refreshLoading();
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      filtered.forEach((task, idx) => {
+        const tr = document.createElement('tr');
+        if (task.id === selectedTaskId) tr.classList.add('selected');
+        tr.dataset.taskId = task.id;
+
+        // 序号
+        const tdNum = document.createElement('td');
+        tdNum.textContent = idx + 1;
+        tr.appendChild(tdNum);
+
+        // 任务名称
+        const tdName = document.createElement('td');
+        tdName.innerHTML = '<div class="task-name">' + escapeHtml(task.name) + '</div>' +
+          (task.rules && task.rules.length > 0 ?
+            '<div class="rules-preview">' + task.rules.slice(0, 3).map(r =>
+              '<span class="tag">' + escapeHtml(r.name) + '</span>'
+            ).join('') + (task.rules.length > 3 ? '<span class="tag">+' + (task.rules.length - 3) + '</span>' : '') + '</div>'
+            : '<div class="text-muted">无规则</div>');
+        tr.appendChild(tdName);
+
+        // URL
+        const tdUrl = document.createElement('td');
+        tdUrl.className = 'url-cell';
+        tdUrl.textContent = task.url;
+        tdUrl.title = task.url;
+        tr.appendChild(tdUrl);
+
+        // 状态
+        const tdStatus = document.createElement('td');
+        tdStatus.innerHTML = '<span class="status-badge status-' + task.status + '">' + STATUS_LABEL[task.status] + '</span>';
+        tr.appendChild(tdStatus);
+
+        // 进度
+        const tdProgress = document.createElement('td');
+        const pct = task.totalPages > 0 ? Math.min(100, (task.pagesCrawled / task.totalPages) * 100) : 0;
+        tdProgress.innerHTML = '<div class="progress-cell">' +
+          '<div class="mini-progress"><div class="mini-progress-fill" style="width:' + pct + '%"></div></div>' +
+          '<div class="progress-text">' + task.pagesCrawled + ' / ' + task.totalPages + ' (' + pct.toFixed(0) + '%)</div>' +
+          '</div>';
+        tr.appendChild(tdProgress);
+
+        // 数据量
+        const tdCount = document.createElement('td');
+        tdCount.style.fontFamily = 'var(--font-mono)';
+        tdCount.style.textAlign = 'right';
+        tdCount.textContent = task.dataCount || 0;
+        tr.appendChild(tdCount);
+
+        // 定时
+        const tdCron = document.createElement('td');
+        if (task.cron) {
+          const next = cronNextRun(task.cron, new Date());
+          tdCron.innerHTML = '<div style="font-family: var(--font-mono); font-size: 11px; color: var(--primary-dark);">' + escapeHtml(task.cron) + '</div>' +
+            (next ? '<div class="text-muted">下次: ' + next.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</div>' : '<div class="text-muted">表达式无效</div>');
+        } else {
+          tdCron.innerHTML = '<span class="text-muted">手动</span>';
+        }
+        tr.appendChild(tdCron);
+
+        // 创建时间
+        const tdCreated = document.createElement('td');
+        tdCreated.style.fontSize = '11.5px';
+        tdCreated.style.color = 'var(--text-secondary)';
+        tdCreated.textContent = task.createdAtStr || '-';
+        tr.appendChild(tdCreated);
+
+        // 操作
+        const tdActions = document.createElement('td');
+        tdActions.innerHTML = '<div class="task-actions"></div>';
+        const actionsDiv = tdActions.querySelector('.task-actions');
+
+        if (task.status === STATUS.RUNNING) {
+          const pauseBtn = document.createElement('button');
+          pauseBtn.className = 'btn btn-secondary';
+          pauseBtn.textContent = '暂停';
+          pauseBtn.onclick = e => { e.stopPropagation(); pauseTask(task.id); };
+          actionsDiv.appendChild(pauseBtn);
+          const stopBtn = document.createElement('button');
+          stopBtn.className = 'btn btn-danger';
+          stopBtn.textContent = '停止';
+          stopBtn.onclick = e => { e.stopPropagation(); stopTask(task.id); };
+          actionsDiv.appendChild(stopBtn);
+        } else if (task.status === STATUS.PAUSED) {
+          const resumeBtn = document.createElement('button');
+          resumeBtn.className = 'btn btn-primary';
+          resumeBtn.textContent = '恢复';
+          resumeBtn.onclick = e => { e.stopPropagation(); resumeTask(task.id); };
+          actionsDiv.appendChild(resumeBtn);
+          const stopBtn = document.createElement('button');
+          stopBtn.className = 'btn btn-danger';
+          stopBtn.textContent = '停止';
+          stopBtn.onclick = e => { e.stopPropagation(); stopTask(task.id); };
+          actionsDiv.appendChild(stopBtn);
+        } else {
+          const startBtn = document.createElement('button');
+          startBtn.className = 'btn btn-primary';
+          startBtn.textContent = task.status === STATUS.COMPLETED ? '重跑' : '启动';
+          startBtn.onclick = e => { e.stopPropagation(); startTask(task.id); };
+          actionsDiv.appendChild(startBtn);
+          if (task.status === STATUS.FAILED || task.status === STATUS.COMPLETED) {
+            const retryBtn = document.createElement('button');
+            retryBtn.className = 'btn btn-ghost';
+            retryBtn.textContent = '重试';
+            retryBtn.onclick = e => { e.stopPropagation(); retryTask(task.id); };
+            actionsDiv.appendChild(retryBtn);
+          }
+        }
+        const editBtn = document.createElement('button');
+        editBtn.className = 'btn btn-ghost';
+        editBtn.textContent = '编辑';
+        editBtn.onclick = e => { e.stopPropagation(); openTaskModal(task.id); };
+        actionsDiv.appendChild(editBtn);
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn btn-danger';
+        delBtn.textContent = '删除';
+        delBtn.onclick = e => { e.stopPropagation(); deleteTask(task.id); };
+        actionsDiv.appendChild(delBtn);
+
+        tr.appendChild(tdActions);
+
+        tr.addEventListener('click', () => {
+          selectTask(task.id);
+        });
+        frag.appendChild(tr);
+      });
+      tbody.innerHTML = '';
+      tbody.appendChild(frag);
+      updateStats();
+      updateStatusbar();
+      refreshLoading();
+    }
+
+    function selectTask(taskId) {
+      selectedTaskId = taskId;
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) {
+        collapseDetail();
+        return;
+      }
+      // 标记选中行
+      document.querySelectorAll('#taskTableBody tr').forEach(tr => {
+        tr.classList.toggle('selected', tr.dataset.taskId === taskId);
+      });
+      expandDetail(task);
+      updateStatusbar();
+    }
+
+    function expandDetail(task) {
+      const panel = document.getElementById('detailPanel');
+      panel.classList.add('expanded');
+      document.getElementById('detailTitle').textContent = '任务详情 — ' + task.name;
+      renderDetailMeta(task);
+      renderDetailResults(task);
+      renderDetailLogs(task);
+      renderDetailConfig(task);
+    }
+
+    function collapseDetail() {
+      document.getElementById('detailPanel').classList.remove('expanded');
+      selectedTaskId = null;
+      document.querySelectorAll('#taskTableBody tr').forEach(tr => tr.classList.remove('selected'));
+      updateStatusbar();
+    }
+
+    function renderDetailMeta(task) {
+      const meta = document.getElementById('detailMeta');
+      const duration = task.durationMs > 0 ? (task.durationMs / 1000).toFixed(1) + 's' :
+        (task.startTime > 0 ? ((Date.now() - task.startTime) / 1000).toFixed(1) + 's' : '-');
+      meta.innerHTML =
+        '<div class="detail-meta-item"><div class="label">任务 ID</div><div class="value">' + escapeHtml(task.id) + '</div></div>' +
+        '<div class="detail-meta-item"><div class="label">状态</div><div class="value"><span class="status-badge status-' + task.status + '">' + STATUS_LABEL[task.status] + '</span></div></div>' +
+        '<div class="detail-meta-item"><div class="label">已爬取 / 总页数</div><div class="value">' + task.pagesCrawled + ' / ' + task.totalPages + '</div></div>' +
+        '<div class="detail-meta-item"><div class="label">数据量</div><div class="value">' + task.dataCount + ' 条</div></div>' +
+        '<div class="detail-meta-item"><div class="label">耗时</div><div class="value">' + duration + '</div></div>' +
+        '<div class="detail-meta-item"><div class="label">创建时间</div><div class="value">' + escapeHtml(task.createdAtStr || '-') + '</div></div>' +
+        (task.error ? '<div class="detail-meta-item"><div class="label">错误</div><div class="value" style="color: var(--error);">' + escapeHtml(task.error) + '</div></div>' : '');
+    }
+
+    function renderDetailResults(task) {
+      const thead = document.getElementById('detailTableHead');
+      const tbody = document.getElementById('detailTableBody');
+      const countEl = document.getElementById('resultsCount');
+      countEl.textContent = (task.results ? task.results.length : 0) + ' 条记录';
+
+      if (!task.results || task.results.length === 0) {
+        thead.innerHTML = '';
+        tbody.innerHTML = '<tr><td class="table-empty">暂无数据</td></tr>';
+        return;
+      }
+      const fieldNames = (task.rules || []).map(r => r.name);
+      const seen = new Set(fieldNames);
+      for (const r of task.results) {
+        for (const k of Object.keys(r.fields)) {
+          if (!seen.has(k)) { fieldNames.push(k); seen.add(k); }
+        }
+      }
+      const theadRow = document.createElement('tr');
+      const thNum = document.createElement('th'); thNum.textContent = '#';
+      const thUrl = document.createElement('th'); thUrl.textContent = '来源URL';
+      theadRow.appendChild(thNum);
+      theadRow.appendChild(thUrl);
+      for (const f of fieldNames) {
+        const th = document.createElement('th');
+        th.textContent = f;
+        theadRow.appendChild(th);
+      }
+      thead.innerHTML = '';
+      thead.appendChild(theadRow);
+
+      const frag = document.createDocumentFragment();
+      task.results.slice(0, 2000).forEach((r, idx) => {
+        const tr = document.createElement('tr');
+        const tdNum = document.createElement('td');
+        tdNum.textContent = idx + 1;
+        tdNum.className = 'num';
+        const tdUrl = document.createElement('td');
+        tdUrl.textContent = r.sourceUrl;
+        tdUrl.className = 'url-cell';
+        tdUrl.title = r.sourceUrl;
+        tr.appendChild(tdNum);
+        tr.appendChild(tdUrl);
+        for (const f of fieldNames) {
+          const td = document.createElement('td');
+          const val = r.fields[f] !== undefined ? r.fields[f] : '';
+          td.textContent = val;
+          td.title = val;
+          tr.appendChild(td);
+        }
+        frag.appendChild(tr);
+      });
+      tbody.innerHTML = '';
+      tbody.appendChild(frag);
+    }
+
+    function renderDetailConfig(task) {
+      const view = document.getElementById('detailConfigView');
+      view.innerHTML =
+        '<div class="form-grid-2">' +
+          '<div class="detail-meta-item"><div class="label">任务名称</div><div class="value">' + escapeHtml(task.name) + '</div></div>' +
+          '<div class="detail-meta-item"><div class="label">目标 URL</div><div class="value">' + escapeHtml(task.url) + '</div></div>' +
+          '<div class="detail-meta-item"><div class="label">爬取深度</div><div class="value">' + task.depth + '</div></div>' +
+          '<div class="detail-meta-item"><div class="label">最大页面数</div><div class="value">' + task.maxPages + '</div></div>' +
+          '<div class="detail-meta-item"><div class="label">间隔（毫秒）</div><div class="value">' + task.delayMin + ' ~ ' + task.delayMax + '</div></div>' +
+          '<div class="detail-meta-item"><div class="label">超时 / 并发</div><div class="value">' + task.timeout + 's / ' + task.concurrency + '</div></div>' +
+          '<div class="detail-meta-item"><div class="label">链接跟随选择器</div><div class="value">' + escapeHtml(task.followSelector || '无') + '</div></div>' +
+          '<div class="detail-meta-item"><div class="label">Cron 表达式</div><div class="value">' + escapeHtml(task.cron || '无（手动）') + '</div></div>' +
+        '</div>' +
+        '<div class="section-title" style="margin-top: 16px;">提取规则</div>' +
+        (task.rules && task.rules.length > 0 ?
+          '<div class="table-wrap-inner" style="max-height: 200px;"><table class="results-table"><thead><tr>' +
+            '<th>字段名</th><th>选择器</th><th>属性</th>' +
+          '</tr></thead><tbody>' +
+          task.rules.map(r => '<tr><td>' + escapeHtml(r.name) + '</td><td>' + escapeHtml(r.selector) + '</td><td>' + escapeHtml(r.attr || 'text') + '</td></tr>').join('') +
+          '</tbody></table></div>'
+          : '<div class="text-muted">未配置提取规则</div>') +
+        (task.headers && Object.keys(task.headers).length > 0 ?
+          '<div class="section-title" style="margin-top: 16px;">自定义请求头</div>' +
+          '<div class="log-panel"><pre style="white-space: pre-wrap;">' + escapeHtml(Object.keys(task.headers).map(k => k + ': ' + task.headers[k]).join('\n')) + '</pre></div>'
+          : '');
+    }
+
+    // ============================================================
+    // 统计面板
+    // ============================================================
+    function updateStats() {
+      const total = tasks.length;
+      const running = tasks.filter(t => t.status === STATUS.RUNNING).length;
+      const waiting = tasks.filter(t => t.status === STATUS.WAITING).length;
+      const completed = tasks.filter(t => t.status === STATUS.COMPLETED).length;
+      const failed = tasks.filter(t => t.status === STATUS.FAILED).length;
+      const paused = tasks.filter(t => t.status === STATUS.PAUSED).length;
+      const finished = completed + failed;
+      const successRate = finished > 0 ? (completed / finished * 100).toFixed(1) : '0.0';
+      const totalData = tasks.reduce((s, t) => s + (t.dataCount || 0), 0);
+      const durations = tasks.filter(t => t.durationMs > 0).map(t => t.durationMs);
+      const avgMs = durations.length > 0 ? durations.reduce((a, b) => a + b, 0) / durations.length : 0;
+      const avgSec = (avgMs / 1000).toFixed(1);
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statTotalSub').textContent = waiting + ' 等待 · ' + paused + ' 暂停';
+      document.getElementById('statRunning').textContent = running;
+      document.getElementById('statSuccessRate').textContent = successRate + '%';
+      document.getElementById('statSuccessSub').textContent = completed + '/' + finished + ' 已完成';
+      document.getElementById('statDataCount').textContent = totalData;
+      document.getElementById('statAvgTime').textContent = avgSec + 's';
+      document.getElementById('statFailed').textContent = failed;
+    }
+
+    // ============================================================
+    // 模态框：新建 / 编辑任务
+    // ============================================================
+    function openTaskModal(taskId) {
+      editingTaskId = taskId || null;
+      const modal = document.getElementById('taskModal');
+      const title = document.getElementById('taskModalTitle');
+      const rulesList = document.getElementById('rulesList');
+      rulesList.innerHTML = '';
+
+      if (taskId) {
+        const task = tasks.find(t => t.id === taskId);
+        if (!task) return;
+        title.textContent = '编辑任务 — ' + task.name;
+        document.getElementById('taskName').value = task.name || '';
+        document.getElementById('taskUrl').value = task.url || '';
+        document.getElementById('taskDepth').value = task.depth || 1;
+        document.getElementById('taskMaxPages').value = task.maxPages || 50;
+        document.getElementById('taskDelayMin').value = task.delayMin !== undefined ? task.delayMin : 500;
+        document.getElementById('taskDelayMax').value = task.delayMax !== undefined ? task.delayMax : 1500;
+        document.getElementById('taskTimeout').value = task.timeout || 30;
+        document.getElementById('taskConcurrency').value = task.concurrency || 2;
+        document.getElementById('taskFollowSelector').value = task.followSelector || '';
+        document.getElementById('taskCron').value = task.cron || '';
+        const headersText = task.headers ? Object.keys(task.headers).map(k => k + ': ' + task.headers[k]).join('\n') : '';
+        document.getElementById('taskHeaders').value = headersText;
+        if (task.rules && task.rules.length > 0) {
+          task.rules.forEach(r => createRuleRow(r));
+        } else {
+          createRuleRow();
+        }
+      } else {
+        title.textContent = '新建爬虫任务';
+        document.getElementById('taskName').value = '';
+        document.getElementById('taskUrl').value = '';
+        document.getElementById('taskDepth').value = 1;
+        document.getElementById('taskMaxPages').value = 50;
+        document.getElementById('taskDelayMin').value = 500;
+        document.getElementById('taskDelayMax').value = 1500;
+        document.getElementById('taskTimeout').value = 30;
+        document.getElementById('taskConcurrency').value = 2;
+        document.getElementById('taskFollowSelector').value = '';
+        document.getElementById('taskCron').value = '';
+        document.getElementById('taskHeaders').value = '';
+        createRuleRow({ name: 'title', selector: 'title', attr: 'text' });
+      }
+      refreshTemplateSelect();
+      modal.classList.add('show');
+    }
+
+    function closeTaskModal() {
+      document.getElementById('taskModal').classList.remove('show');
+      editingTaskId = null;
+    }
+
+    function collectFormRules() {
+      const rules = [];
+      document.querySelectorAll('#rulesList .rule-row').forEach(row => {
+        const name = row.querySelector('.rule-name').value.trim() || 'field';
+        const selector = row.querySelector('.rule-selector').value.trim();
+        const attr = row.querySelector('.rule-attr').value.trim() || 'text';
+        if (selector) rules.push({ name, selector, attr });
+      });
+      return rules;
+    }
+
+    function parseHeadersText(text) {
+      const headers = {};
+      if (!text) return headers;
+      for (const line of text.split(/\r?\n/)) {
+        const idx = line.indexOf(':');
+        if (idx > 0) {
+          const key = line.substring(0, idx).trim();
+          const val = line.substring(idx + 1).trim();
+          if (key) headers[key] = val;
+        }
+      }
+      return headers;
+    }
+
+    async function saveTaskFromForm() {
+      const name = document.getElementById('taskName').value.trim();
+      const url = document.getElementById('taskUrl').value.trim();
+      if (!name) { showToast('请输入任务名称', 'warning'); return; }
+      if (!url) { showToast('请输入目标 URL', 'warning'); return; }
+
+      const rules = collectFormRules();
+      const headersText = document.getElementById('taskHeaders').value;
+      const cron = document.getElementById('taskCron').value.trim();
+      if (cron) {
+        const next = cronNextRun(cron, new Date());
+        if (!next) {
+          const ok = await crowlConfirm({
+            title: 'Cron 格式警告',
+            message: 'Cron 表达式格式可能无效，是否仍然保存？',
+            tone: 'warning',
+            confirmText: '仍然保存',
+            cancelText: '返回修改'
+          });
+          if (!ok) return;
+        }
+      }
+
+      const formData = {
+        name: name,
+        url: url,
+        depth: parseInt(document.getElementById('taskDepth').value) || 1,
+        maxPages: parseInt(document.getElementById('taskMaxPages').value) || 50,
+        delayMin: parseInt(document.getElementById('taskDelayMin').value) || 0,
+        delayMax: parseInt(document.getElementById('taskDelayMax').value) || 0,
+        timeout: parseInt(document.getElementById('taskTimeout').value) || 30,
+        concurrency: Math.max(1, parseInt(document.getElementById('taskConcurrency').value) || 1),
+        followSelector: document.getElementById('taskFollowSelector').value.trim(),
+        cron: cron,
+        headers: parseHeadersText(headersText),
+        rules: rules
+      };
+
+      if (editingTaskId) {
+        const task = tasks.find(t => t.id === editingTaskId);
+        if (task) {
+          Object.assign(task, formData);
+          taskLog(task.id, '任务配置已更新', 'info');
+        }
+      } else {
+        const newTask = Object.assign({
+          id: genId(),
+          status: STATUS.WAITING,
+          progress: 0,
+          totalPages: formData.maxPages,
+          pagesCrawled: 0,
+          dataCount: 0,
+          logs: [],
+          results: [],
+          startTime: 0,
+          endTime: 0,
+          durationMs: 0,
+          error: null,
+          createdAt: Date.now(),
+          createdAtStr: nowDateTimeStr()
+        }, formData);
+        tasks.unshift(newTask);
+        taskLog(newTask.id, '任务已创建: ' + newTask.name, 'info');
+      }
+      saveTasks();
+      renderTaskList();
+      updateStats();
+      closeTaskModal();
+    }
+
+    // ============================================================
+    // 规则行管理
+    // ============================================================
+    function createRuleRow(rule) {
+      rule = rule || { name: '', selector: '', attr: 'text' };
+      const row = document.createElement('div');
+      row.className = 'rule-row';
+      row.innerHTML =
+        '<input type="text" class="rule-name" placeholder="字段名">' +
+        '<input type="text" class="rule-selector" placeholder="CSS 选择器，如 h2.title">' +
+        '<input type="text" class="rule-attr" placeholder="属性 (text/href/src/html)">' +
+        '<button class="btn btn-danger rule-remove">删除</button>';
+      row.querySelector('.rule-name').value = rule.name;
+      row.querySelector('.rule-selector').value = rule.selector;
+      row.querySelector('.rule-attr').value = rule.attr || 'text';
+      row.querySelector('.rule-remove').addEventListener('click', () => row.remove());
+      document.getElementById('rulesList').appendChild(row);
+    }
+
+    // ============================================================
+    // 模板管理
+    // ============================================================
+    function refreshTemplateSelect() {
+      const sel = document.getElementById('templateApplySelect');
+      sel.innerHTML = '<option value="">应用模板…</option>';
+      templates.forEach(tpl => {
+        const opt = document.createElement('option');
+        opt.value = tpl.id;
+        opt.textContent = tpl.name + ' (' + (tpl.rules ? tpl.rules.length : 0) + ' 规则)';
+        sel.appendChild(opt);
+      });
+    }
+
+    function applyTemplateToForm() {
+      const tplId = document.getElementById('templateApplySelect').value;
+      if (!tplId) return;
+      const tpl = templates.find(t => t.id === tplId);
+      if (!tpl) return;
+      document.getElementById('rulesList').innerHTML = '';
+      if (tpl.rules && tpl.rules.length > 0) {
+        tpl.rules.forEach(r => createRuleRow(r));
+      } else {
+        createRuleRow();
+      }
+      if (tpl.headers) {
+        const headersText = Object.keys(tpl.headers).map(k => k + ': ' + tpl.headers[k]).join('\n');
+        document.getElementById('taskHeaders').value = headersText;
+      }
+    }
+
+    async function saveCurrentAsTemplate() {
+      const name = document.getElementById('taskName').value.trim();
+      const url = document.getElementById('taskUrl').value.trim();
+      if (!name) { showToast('请先输入任务名称（将作为模板名）', 'warning'); return; }
+      const rules = collectFormRules();
+      if (rules.length === 0) {
+        const ok = await crowlConfirm({
+          title: '保存模板',
+          message: '当前没有有效的提取规则，是否仍要保存模板？',
+          tone: 'warning',
+          confirmText: '仍然保存',
+          cancelText: '返回'
+        });
+        if (!ok) return;
+      }
+      const headersText = document.getElementById('taskHeaders').value;
+      const tpl = {
+        id: 'tpl_' + Date.now().toString(36),
+        name: name,
+        rules: rules,
+        headers: parseHeadersText(headersText),
+        createdAt: Date.now(),
+        createdAtStr: nowDateTimeStr(),
+        sourceUrl: url
+      };
+      templates.unshift(tpl);
+      saveTemplates();
+      refreshTemplateSelect();
+      showToast('模板 "' + name + '" 已保存', 'success');
+    }
+
+    function renderTemplateList() {
+      const list = document.getElementById('templateList');
+      if (templates.length === 0) {
+        list.innerHTML = '<div class="table-empty">暂无模板，可在新建任务时点击 "存为模板"</div>';
+        return;
+      }
+      list.innerHTML = '';
+      templates.forEach(tpl => {
+        const item = document.createElement('div');
+        item.className = 'template-item';
+        item.innerHTML =
+          '<div class="template-info">' +
+            '<div class="template-name">' + escapeHtml(tpl.name) + '</div>' +
+            '<div class="template-desc">' + (tpl.rules ? tpl.rules.length : 0) + ' 条规则 · ' +
+              (tpl.rules && tpl.rules.length > 0 ? tpl.rules.map(r => r.name).join(' / ') : '无') + '</div>' +
+            '<div class="text-muted" style="font-size: 10.5px; margin-top: 2px;">创建于 ' + escapeHtml(tpl.createdAtStr || '-') + '</div>' +
+          '</div>' +
+          '<div class="flex gap-2">' +
+            '<button class="btn btn-ghost" style="padding: 4px 10px; font-size: 11px;">新建任务</button>' +
+            '<button class="btn btn-danger" style="padding: 4px 10px; font-size: 11px;">删除</button>' +
+          '</div>';
+        const btns = item.querySelectorAll('button');
+        btns[0].addEventListener('click', () => {
+          document.getElementById('templateModal').classList.remove('show');
+          openTaskModal(null);
+          document.getElementById('taskName').value = tpl.name + ' (副本)';
+          document.getElementById('rulesList').innerHTML = '';
+          if (tpl.rules && tpl.rules.length > 0) {
+            tpl.rules.forEach(r => createRuleRow(r));
+          } else {
+            createRuleRow();
+          }
+          if (tpl.headers) {
+            const headersText = Object.keys(tpl.headers).map(k => k + ': ' + tpl.headers[k]).join('\n');
+            document.getElementById('taskHeaders').value = headersText;
+          }
+        });
+        btns[1].addEventListener('click', async () => {
+          const ok = await crowlConfirm({
+            title: '删除模板',
+            message: '删除模板 "' + tpl.name + '"？',
+            tone: 'danger',
+            confirmText: '删除',
+            cancelText: '取消'
+          });
+          if (ok) {
+            const idx = templates.findIndex(t => t.id === tpl.id);
+            if (idx >= 0) {
+              templates.splice(idx, 1);
+              saveTemplates();
+              refreshTemplateSelect();
+              renderTemplateList();
+              showToast('模板已删除', 'success');
+            }
+          }
+        });
+        list.appendChild(item);
+      });
+    }
+
+    // ============================================================
+    // 导出
+    // ============================================================
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function collectFieldNames(results, rules) {
+      const fieldNames = (rules || []).map(r => r.name);
+      const seen = new Set(fieldNames);
+      for (const r of results) {
+        for (const k of Object.keys(r.fields)) {
+          if (!seen.has(k)) { fieldNames.push(k); seen.add(k); }
+        }
+      }
+      return fieldNames;
+    }
+
+    function exportTaskCsv(task) {
+      if (!task.results || task.results.length === 0) {
+        showToast('任务 "' + task.name + '" 没有可导出的数据', 'warning');
+        return;
+      }
+      const fieldNames = collectFieldNames(task.results, task.rules);
+      const headers = ['#', '来源URL', '深度'].concat(fieldNames);
+      const esc = v => {
+        const s = String(v);
+        if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+        return s;
+      };
+      let csv = '\uFEFF' + headers.map(esc).join(',') + '\n';
+      task.results.forEach((r, i) => {
+        const row = [i + 1, r.sourceUrl, r.depth || 1].concat(fieldNames.map(f => r.fields[f] !== undefined ? r.fields[f] : ''));
+        csv += row.map(esc).join(',') + '\n';
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const ts = formatTimestampForFile();
+      downloadBlob(blob, 'task_' + task.name + '_' + ts + '.csv');
+    }
+
+    function exportTaskJson(task) {
+      if (!task.results || task.results.length === 0) {
+        showToast('任务 "' + task.name + '" 没有可导出的数据', 'warning');
+        return;
+      }
+      const data = {
+        task_id: task.id,
+        task_name: task.name,
+        url: task.url,
+        status: task.status,
+        export_time: new Date().toLocaleString('zh-CN'),
+        pages_crawled: task.pagesCrawled,
+        data_count: task.dataCount,
+        duration_ms: task.durationMs,
+        rules: task.rules,
+        results: task.results.map((r, i) => ({
+          index: i + 1,
+          source_url: r.sourceUrl,
+          depth: r.depth || 1,
+          fields: r.fields
+        }))
+      };
+      const json = JSON.stringify(data, null, 2);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const ts = formatTimestampForFile();
+      downloadBlob(blob, 'task_' + task.name + '_' + ts + '.json');
+    }
+
+    function exportAllTasks() {
+      if (tasks.length === 0) {
+        showToast('没有任务可导出', 'warning');
+        return;
+      }
+      const data = {
+        export_time: new Date().toLocaleString('zh-CN'),
+        task_count: tasks.length,
+        tasks: tasks.map(t => ({
+          id: t.id,
+          name: t.name,
+          url: t.url,
+          status: t.status,
+          depth: t.depth,
+          max_pages: t.maxPages,
+          pages_crawled: t.pagesCrawled,
+          data_count: t.dataCount,
+          duration_ms: t.durationMs,
+          created_at: t.createdAtStr,
+          cron: t.cron,
+          rules: t.rules,
+          results: t.results || []
+        }))
+      };
+      const json = JSON.stringify(data, null, 2);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const ts = formatTimestampForFile();
+      downloadBlob(blob, 'all_tasks_' + ts + '.json');
+    }
+
+    // ============================================================
+    // Cron 调度器（每分钟检查一次）
+    // ============================================================
+    function startCronScheduler() {
+      if (cronTimer) clearInterval(cronTimer);
+      cronTimer = setInterval(() => {
+        const now = new Date();
+        tasks.forEach(task => {
+          if (!task.cron) return;
+          if (task.status === STATUS.RUNNING) return;
+          // 检查是否在当前分钟需要触发
+          if (!task.cronLastRun) {
+            // 初始化 cronLastRun 为下一次预定时间
+            task.cronLastRun = null;
+          }
+          // 简单实现：每分钟检查 cronNextRun 是否在当前分钟
+          const next = cronNextRun(task.cron, task.cronLastRun || new Date(0));
+          if (next) {
+            const nextMin = new Date(next);
+            nextMin.setSeconds(0, 0);
+            const nowMin = new Date(now);
+            nowMin.setSeconds(0, 0);
+            if (nextMin.getTime() <= nowMin.getTime()) {
+              // 触发
+              taskLog(task.id, 'Cron 定时触发: ' + task.cron, 'info');
+              task.cronLastRun = now.getTime();
+              startTask(task.id);
+            }
+          }
+        });
+      }, 60 * 1000);
+    }
+
+    // ============================================================
+    // 加载遮罩（任务运行时实时更新进度）
+    // ============================================================
+    let activeLoadingClose = null;
+    let loadingDismissedByUser = false;
+
+    function refreshLoading() {
+      const runningCount = runningTaskIds.size;
+      if (runningCount === 0) {
+        if (activeLoadingClose) {
+          try { activeLoadingClose(); } catch (e) {}
+          activeLoadingClose = null;
+        }
+        loadingDismissedByUser = false;
+        return;
+      }
+      if (loadingDismissedByUser) return; // 用户已手动隐藏，不再恢复
+      if (typeof crowlLoading !== 'function') return;
+      const running = tasks.filter(t => runningTaskIds.has(t.id));
+      const pages = running.reduce((s, t) => s + (t.pagesCrawled || 0), 0);
+      const data = running.reduce((s, t) => s + (t.dataCount || 0), 0);
+      const mainText = runningCount === 1
+        ? '正在运行：' + (running[0] ? running[0].name : '任务')
+        : '正在运行 ' + runningCount + ' 个任务';
+      const subText = '已爬取 ' + pages + ' 页 · 提取 ' + data + ' 条数据';
+      if (!activeLoadingClose) {
+        activeLoadingClose = crowlLoading(mainText, subText);
+        // 允许点击遮罩隐藏（任务继续后台运行）
+        const ov = document.querySelector('.crowl-loading-overlay');
+        if (ov) {
+          ov.style.cursor = 'pointer';
+          ov.title = '点击隐藏（任务继续在后台运行）';
+          ov.addEventListener('click', () => {
+            if (activeLoadingClose) {
+              try { activeLoadingClose(); } catch (e) {}
+              activeLoadingClose = null;
+            }
+            loadingDismissedByUser = true;
+          });
+        }
+      } else if (typeof activeLoadingClose.setText === 'function') {
+        activeLoadingClose.setText(mainText, subText);
+      }
+    }
+
+    // ============================================================
+    // 状态栏更新
+    // ============================================================
+    function updateStatusbar() {
+      const dot = document.getElementById('sbDot');
+      const statusEl = document.getElementById('sbStatus');
+      const urlEl = document.getElementById('sbUrl');
+      const pagesEl = document.getElementById('sbPages');
+      const resultsEl = document.getElementById('sbResults');
+      const durEl = document.getElementById('sbDuration');
+      const task = selectedTaskId ? tasks.find(t => t.id === selectedTaskId) : null;
+      if (task) {
+        const st = task.status;
+        const dotCls = st === STATUS.RUNNING ? 'running'
+          : st === STATUS.COMPLETED ? 'done'
+          : st === STATUS.FAILED ? 'error'
+          : st === STATUS.PAUSED ? 'paused' : 'idle';
+        if (dot) dot.className = 'status-dot ' + dotCls;
+        if (statusEl) statusEl.textContent = STATUS_LABEL[st] || '就绪';
+        if (urlEl) { urlEl.textContent = task.url || '—'; urlEl.title = task.url || ''; }
+        if (pagesEl) pagesEl.textContent = (task.pagesCrawled || 0) + ' / ' + (task.totalPages || 0);
+        if (resultsEl) resultsEl.textContent = String(task.dataCount || 0);
+        let dur = '0s';
+        if (task.durationMs > 0) dur = (task.durationMs / 1000).toFixed(1) + 's';
+        else if (task.startTime > 0 && st === STATUS.RUNNING) dur = ((Date.now() - task.startTime) / 1000).toFixed(1) + 's';
+        if (durEl) durEl.textContent = dur;
+      } else {
+        const running = tasks.filter(t => t.status === STATUS.RUNNING).length;
+        if (dot) dot.className = 'status-dot ' + (running > 0 ? 'running' : 'idle');
+        if (statusEl) statusEl.textContent = running > 0 ? (running + ' 个运行中') : (tasks.length > 0 ? '就绪' : '空');
+        if (urlEl) { urlEl.textContent = '—'; urlEl.title = ''; }
+        if (pagesEl) pagesEl.textContent = String(tasks.reduce((s, t) => s + (t.pagesCrawled || 0), 0));
+        if (resultsEl) resultsEl.textContent = String(tasks.reduce((s, t) => s + (t.dataCount || 0), 0));
+        if (durEl) durEl.textContent = '0s';
+      }
+    }
+
+    // ============================================================
+    // 帮助注册（含重试机制；F1 由 crowlRegisterHelp 自动绑定）
+    // ============================================================
+    function setupHelp() {
+      if (typeof crowlRegisterHelp !== 'function') {
+        // crowl-ui.js 尚未加载完成，稍后重试
+        setTimeout(setupHelp, 100);
+        return;
+      }
+      crowlRegisterHelp({
+        title: '帮助 · 爬虫任务管理器',
+        about: {
+          name: '爬虫任务管理器',
+          version: '1.0',
+          description: '可视化爬虫任务管理：多任务并发、CSS 选择器数据提取、深度爬取、Cron 定时、模板复用、CSV/JSON 导出，并支持拖放 URL 文件快速建任务。',
+          author: 'Crowl Studio'
+        },
+        sections: [
+          {
+            title: '快捷键',
+            shortcuts: [
+              { action: '打开帮助', keys: 'F1' },
+              { action: '保存任务（编辑模态框中）', keys: 'Ctrl + S' },
+              { action: '导出当前/全部任务', keys: 'Ctrl + E' },
+              { action: '停止当前任务', keys: 'Esc' }
+            ]
+          },
+          {
+            title: '使用说明',
+            body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                  '<li><b>新建任务</b>：点击「新建任务」填写 URL、深度、并发等参数，添加 CSS 提取规则。</li>' +
+                  '<li><b>拖放建任务</b>：将包含 URL 的文本文件（.txt/.csv/.url）拖入窗口，自动填入任务 URL。</li>' +
+                  '<li><b>启动/暂停/停止</b>：在任务列表操作列点击对应按钮，或选中任务后按 Esc 停止。</li>' +
+                  '<li><b>查看结果</b>：点击任务行展开详情面板，可切换提取结果 / 运行日志 / 任务配置。</li>' +
+                  '<li><b>导出</b>：详情面板导出 CSV/JSON，工具栏「导出全部」，或按 Ctrl+E。</li>' +
+                  '<li><b>定时</b>：填写 Cron 表达式（5 字段：分 时 日 月 周）实现定时爬取。</li>' +
+                  '<li><b>模板</b>：可将规则与请求头存为模板，供后续任务复用。</li>' +
+                  '</ol>'
+          },
+          {
+            title: '提示',
+            body: '<ul style="padding-left:18px;line-height:1.7;">' +
+                  '<li>需在 Electron (nodeIntegration: true) 环境运行，否则无法发起真实请求。</li>' +
+                  '<li>任务运行时显示加载遮罩并实时更新进度，点击遮罩可隐藏（任务继续后台运行）。</li>' +
+                  '<li>底部状态栏显示当前选中任务的状态、URL、已抓取页数、结果数与运行时长。</li>' +
+                  '<li>请遵守目标站点 robots.txt 与法律法规，合理设置延时与并发。</li>' +
+                  '</ul>'
+          }
+        ]
+      });
+    }
+
+    // ============================================================
+    // 拖放：导入包含 URL 的文本文件自动填入任务 URL
+    // ============================================================
+    let dragCounter = 0;
+    function hasFilesInTransfer(types) {
+      if (!types) return false;
+      for (let i = 0; i < types.length; i++) {
+        if (types[i] === 'Files') return true;
+      }
+      return false;
+    }
+    function showDragOverlay() {
+      const ov = document.getElementById('dragOverlay');
+      if (ov) ov.classList.add('active');
+    }
+    function hideDragOverlay() {
+      const ov = document.getElementById('dragOverlay');
+      if (ov) ov.classList.remove('active');
+    }
+    function readFileAsText(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || ''));
+        r.onerror = () => reject(new Error('文件读取失败'));
+        r.readAsText(file, 'utf-8');
+      });
+    }
+    async function handleDroppedFiles(files) {
+      if (!files || files.length === 0) return;
+      const file = files[0];
+      const name = (file.name || '').toLowerCase();
+      const isText = name.endsWith('.txt') || name.endsWith('.csv') || name.endsWith('.url') ||
+                     name.endsWith('.lst') || name.endsWith('.list') ||
+                     (file.type && file.type.indexOf('text/') === 0) || file.type === '';
+      if (!isText) {
+        showToast('仅支持拖放文本文件（.txt/.csv/.url）', 'warning', { duration: 3000 });
+        return;
+      }
+      try {
+        const text = await readFileAsText(file);
+        const matches = text.match(/https?:\/\/[^\s"'<>\]\)]+/gi);
+        if (!matches || matches.length === 0) {
+          showToast('文件中未找到有效 URL', 'warning', { duration: 3000 });
+          return;
+        }
+        const firstUrl = matches[0].replace(/[.,;:>+]+$/, '');
+        if (!document.getElementById('taskModal').classList.contains('show')) {
+          openTaskModal(null);
+        }
+        document.getElementById('taskUrl').value = firstUrl;
+        const nameInput = document.getElementById('taskName');
+        if (!nameInput.value.trim()) {
+          nameInput.value = (file.name || '').replace(/\.[^.]+$/, '') || '导入任务';
+        }
+        if (matches.length > 1) {
+          showToast('检测到 ' + matches.length + ' 个 URL，已填入第一个', 'info', { duration: 3500 });
+        } else {
+          showToast('已填入 URL：' + firstUrl, 'success', { duration: 2500 });
+        }
+      } catch (e) {
+        showToast('读取文件失败：' + (e.message || e), 'error', { duration: 4000 });
+      }
+    }
+
+    // ============================================================
+    // 事件绑定与初始化
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadTasks();
+      loadTemplates();
+
+      // 工具栏
+      document.getElementById('newTaskBtn').addEventListener('click', () => openTaskModal(null));
+      document.getElementById('templateBtn').addEventListener('click', () => {
+        renderTemplateList();
+        document.getElementById('templateModal').classList.add('show');
+      });
+      document.getElementById('exportAllBtn').addEventListener('click', exportAllTasks);
+      document.getElementById('refreshBtn').addEventListener('click', () => {
+        renderTaskList();
+        updateStats();
+      });
+      document.getElementById('clearAllBtn').addEventListener('click', async () => {
+        if (tasks.length === 0) return;
+        const ok = await crowlConfirm({
+          title: '清空所有任务',
+          message: '确定要清空所有任务吗？此操作不可撤销。',
+          tone: 'danger',
+          confirmText: '清空',
+          cancelText: '取消'
+        });
+        if (!ok) return;
+        // 停止所有运行中任务
+        Object.keys(stopFlags).forEach(id => stopFlags[id] = true);
+        tasks = [];
+        selectedTaskId = null;
+        collapseDetail();
+        renderTaskList();
+        updateStats();
+        saveTasks();
+        showToast('已清空所有任务', 'success');
+      });
+      document.getElementById('searchInput').addEventListener('input', renderTaskList);
+      document.getElementById('filterStatus').addEventListener('change', renderTaskList);
+
+      // 任务模态框
+      document.getElementById('taskModalClose').addEventListener('click', closeTaskModal);
+      document.getElementById('taskCancelBtn').addEventListener('click', closeTaskModal);
+      document.getElementById('taskSaveBtn').addEventListener('click', saveTaskFromForm);
+      document.getElementById('saveTemplateBtn').addEventListener('click', saveCurrentAsTemplate);
+      document.getElementById('addRuleBtn').addEventListener('click', () => createRuleRow());
+      document.getElementById('applyTemplateBtn').addEventListener('click', applyTemplateToForm);
+      // 点击遮罩关闭
+      document.getElementById('taskModal').addEventListener('click', e => {
+        if (e.target.id === 'taskModal') closeTaskModal();
+      });
+
+      // 模板模态框
+      document.getElementById('templateModalClose').addEventListener('click', () => {
+        document.getElementById('templateModal').classList.remove('show');
+      });
+      document.getElementById('templateCloseBtn').addEventListener('click', () => {
+        document.getElementById('templateModal').classList.remove('show');
+      });
+      document.getElementById('templateModal').addEventListener('click', e => {
+        if (e.target.id === 'templateModal') {
+          document.getElementById('templateModal').classList.remove('show');
+        }
+      });
+
+      // 详情面板
+      document.getElementById('closeDetailBtn').addEventListener('click', collapseDetail);
+      document.querySelectorAll('.detail-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.detail-tab').forEach(t => t.classList.remove('active'));
+          document.querySelectorAll('.detail-tab-content').forEach(c => c.classList.remove('active'));
+          tab.classList.add('active');
+          const tabName = tab.dataset.tab;
+          if (tabName === 'results') document.getElementById('tabResults').classList.add('active');
+          else if (tabName === 'log') document.getElementById('tabLog').classList.add('active');
+          else if (tabName === 'config') document.getElementById('tabConfig').classList.add('active');
+        });
+      });
+      document.getElementById('detailExportCsvBtn').addEventListener('click', () => {
+        const task = tasks.find(t => t.id === selectedTaskId);
+        if (task) exportTaskCsv(task);
+      });
+      document.getElementById('detailExportJsonBtn').addEventListener('click', () => {
+        const task = tasks.find(t => t.id === selectedTaskId);
+        if (task) exportTaskJson(task);
+      });
+
+      // 初始渲染
+      renderTaskList();
+      updateStats();
+      refreshTemplateSelect();
+
+      // 启动 Cron 调度器
+      startCronScheduler();
+
+      // 控制台日志
+      if (nodeAvailable) {
+        console.log('[pc] Node.js 模块已加载: http / https / zlib');
+      } else {
+        console.warn('[pc] Node.js 模块不可用，请在 Electron (nodeIntegration: true) 环境中运行');
+      }
+
+      // 定时刷新统计（运行中任务的耗时）+ 状态栏 + 加载遮罩进度
+      setInterval(() => {
+        let needUpdate = false;
+        tasks.forEach(t => {
+          if (t.status === STATUS.RUNNING && t.startTime > 0) {
+            needUpdate = true;
+          }
+        });
+        if (needUpdate) {
+          updateStats();
+          updateStatusbar();
+          refreshLoading();
+          if (selectedTaskId) {
+            const task = tasks.find(t => t.id === selectedTaskId);
+            if (task && task.status === STATUS.RUNNING) renderDetailMeta(task);
+          }
+        }
+      }, 1000);
+
+      // ============================================================
+      // 帮助注册（F1 由 crowlRegisterHelp 自动绑定打开帮助面板）
+      // ============================================================
+      setupHelp();
+
+      // ============================================================
+      // 键盘快捷键：Ctrl+S 保存 / Ctrl+E 导出 / Esc 停止当前任务
+      // ============================================================
+      window.addEventListener('keydown', (e) => {
+        // Ctrl+S：保存任务
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+            (e.key === 's' || e.key === 'S')) {
+          e.preventDefault();
+          if (document.getElementById('taskModal').classList.contains('show')) {
+            saveTaskFromForm();
+          } else {
+            saveTasks();
+            showToast('任务已保存', 'success', { duration: 1500 });
+          }
+          return;
+        }
+        // Ctrl+E：导出
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+            (e.key === 'e' || e.key === 'E')) {
+          // 编辑模态框打开时不触发导出，避免干扰表单
+          if (document.getElementById('taskModal').classList.contains('show') ||
+              document.getElementById('templateModal').classList.contains('show')) {
+            return;
+          }
+          e.preventDefault();
+          if (selectedTaskId) {
+            const t = tasks.find(x => x.id === selectedTaskId);
+            if (t && t.results && t.results.length > 0) {
+              exportTaskCsv(t);
+            } else {
+              showToast('当前任务无可导出的数据', 'warning', { duration: 2000 });
+            }
+          } else {
+            exportAllTasks();
+          }
+          return;
+        }
+        // Esc：停止当前任务 / 关闭模态框
+        if (e.key === 'Escape') {
+          if (document.getElementById('taskModal').classList.contains('show')) {
+            closeTaskModal();
+            return;
+          }
+          if (document.getElementById('templateModal').classList.contains('show')) {
+            document.getElementById('templateModal').classList.remove('show');
+            return;
+          }
+          // 停止选中任务（若运行/暂停），否则停止第一个运行/暂停的任务
+          let toStop = null;
+          if (selectedTaskId) {
+            const t = tasks.find(x => x.id === selectedTaskId);
+            if (t && (t.status === STATUS.RUNNING || t.status === STATUS.PAUSED)) toStop = t.id;
+          }
+          if (!toStop) {
+            const r = tasks.find(x => x.status === STATUS.RUNNING || x.status === STATUS.PAUSED);
+            if (r) toStop = r.id;
+          }
+          if (toStop) {
+            e.preventDefault();
+            stopTask(toStop);
+            showToast('已发送停止信号', 'info', { duration: 1500 });
+          }
+        }
+      });
+
+      // ============================================================
+      // 拖放：拖入包含 URL 的文本文件自动填入任务 URL
+      // ============================================================
+      window.addEventListener('dragenter', (e) => {
+        if (!hasFilesInTransfer(e.dataTransfer && e.dataTransfer.types)) return;
+        e.preventDefault();
+        dragCounter++;
+        showDragOverlay();
+      });
+      window.addEventListener('dragover', (e) => {
+        if (!hasFilesInTransfer(e.dataTransfer && e.dataTransfer.types)) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      });
+      window.addEventListener('dragleave', (e) => {
+        if (!hasFilesInTransfer(e.dataTransfer && e.dataTransfer.types)) return;
+        dragCounter--;
+        if (dragCounter <= 0) {
+          dragCounter = 0;
+          hideDragOverlay();
+        }
+      });
+      window.addEventListener('drop', (e) => {
+        if (!hasFilesInTransfer(e.dataTransfer && e.dataTransfer.types)) return;
+        e.preventDefault();
+        dragCounter = 0;
+        hideDragOverlay();
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length > 0) handleDroppedFiles(files);
+      });
+
+      // 初始状态栏
+      updateStatusbar();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,371 @@
+/* ============================================================
+ * Crowl - 共享 UI 增强组件样式
+ * 提供：Toast 通知、模态对话框、加载遮罩、帮助面板
+ * 设计风格：浅蓝白配色 · 浅色极简风 · 科技感
+ * 与 titlebar.css、styles.css 配合使用
+ * ============================================================ */
+
+/* ---------- Toast 通知 ---------- */
+.crowl-toast-container {
+  position: fixed;
+  top: 48px;
+  right: 16px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  max-width: 360px;
+}
+
+.crowl-toast {
+  pointer-events: auto;
+  min-width: 220px;
+  max-width: 360px;
+  padding: 10px 14px 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-primary);
+  line-height: 1.45;
+  animation: crowl-toast-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.crowl-toast.crowl-toast-leaving {
+  animation: crowl-toast-out 0.18s ease forwards;
+}
+
+.crowl-toast .crowl-toast-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--primary);
+}
+
+.crowl-toast .crowl-toast-content {
+  flex: 1;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.crowl-toast .crowl-toast-close {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-tertiary);
+  border-radius: 4px;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+.crowl-toast .crowl-toast-close:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.crowl-toast .crowl-toast-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--primary);
+  opacity: 0.4;
+  animation: crowl-toast-progress linear forwards;
+}
+
+@keyframes crowl-toast-in {
+  from { opacity: 0; transform: translateX(40px) scale(0.96); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes crowl-toast-out {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(40px); }
+}
+@keyframes crowl-toast-progress {
+  from { width: 100%; }
+  to   { width: 0%; }
+}
+
+/* Toast 类型变体 */
+.crowl-toast.crowl-toast-success { border-left-color: var(--success); }
+.crowl-toast.crowl-toast-success .crowl-toast-icon { color: var(--success); }
+.crowl-toast.crowl-toast-success .crowl-toast-progress { background: var(--success); }
+
+.crowl-toast.crowl-toast-warning { border-left-color: var(--warning); }
+.crowl-toast.crowl-toast-warning .crowl-toast-icon { color: var(--warning); }
+.crowl-toast.crowl-toast-warning .crowl-toast-progress { background: var(--warning); }
+
+.crowl-toast.crowl-toast-error { border-left-color: var(--error); }
+.crowl-toast.crowl-toast-error .crowl-toast-icon { color: var(--error); }
+.crowl-toast.crowl-toast-error .crowl-toast-progress { background: var(--error); }
+
+/* ---------- 模态对话框 ---------- */
+.crowl-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(4px);
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: crowl-modal-fade-in 0.18s ease;
+}
+@keyframes crowl-modal-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.crowl-modal {
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
+  max-width: 480px;
+  width: 100%;
+  max-height: 85vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: crowl-modal-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes crowl-modal-in {
+  from { opacity: 0; transform: scale(0.94) translateY(-8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.crowl-modal-header {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-light);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+}
+.crowl-modal-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.crowl-modal-title::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  background: linear-gradient(180deg, var(--primary-light), var(--primary-dark));
+  border-radius: 2px;
+}
+.crowl-modal-close {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 6px;
+  color: var(--text-tertiary);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+.crowl-modal-close:hover {
+  background: var(--error-light);
+  color: var(--error);
+}
+
+.crowl-modal-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-primary);
+  flex: 1;
+}
+.crowl-modal-body p { margin-bottom: 8px; }
+.crowl-modal-body p:last-child { margin-bottom: 0; }
+.crowl-modal-body kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+  box-shadow: 0 1px 0 var(--border);
+}
+.crowl-modal-body ul { padding-left: 20px; margin-bottom: 8px; }
+.crowl-modal-body li { margin-bottom: 4px; }
+.crowl-modal-body code {
+  background: var(--bg-tertiary);
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.crowl-modal-footer {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border-light);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  background: var(--bg-secondary);
+}
+
+/* ---------- 加载遮罩 ---------- */
+.crowl-loading-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(6px);
+  z-index: 9998;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  animation: crowl-modal-fade-in 0.15s ease;
+}
+.crowl-loading-overlay .crowl-loading-spinner {
+  width: 42px;
+  height: 42px;
+  border: 3px solid var(--primary-bg);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: crowl-spin 0.8s linear infinite;
+}
+.crowl-loading-overlay .crowl-loading-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.crowl-loading-overlay .crowl-loading-subtext {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: -8px;
+}
+
+/* ---------- 帮助面板 ---------- */
+.crowl-help-section {
+  margin-bottom: 14px;
+}
+.crowl-help-section:last-child { margin-bottom: 0; }
+.crowl-help-section-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.crowl-help-section-title::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  background: var(--primary);
+  border-radius: 50%;
+}
+.crowl-help-shortcut-list {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+.crowl-help-shortcut-list .crowl-help-action {
+  color: var(--text-primary);
+}
+.crowl-help-shortcut-list .crowl-help-keys {
+  color: var(--text-tertiary);
+  text-align: right;
+}
+
+/* ---------- 确认对话框（紧凑型） ---------- */
+.crowl-modal.crowl-modal-compact {
+  max-width: 380px;
+}
+.crowl-modal-compact .crowl-modal-body {
+  padding: 18px;
+  text-align: left;
+}
+.crowl-modal-compact .crowl-modal-icon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.crowl-modal-compact .crowl-modal-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.crowl-modal-compact.crowl-modal-warning .crowl-modal-icon { color: var(--warning); }
+.crowl-modal-compact.crowl-modal-danger .crowl-modal-icon { color: var(--error); }
+.crowl-modal-compact.crowl-modal-info .crowl-modal-icon { color: var(--primary); }
+
+/* ---------- 全局右下角 FAB 帮助按钮 ---------- */
+.crowl-fab-help {
+  position: fixed;
+  bottom: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+  z-index: 9000;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  font-size: 14px;
+  font-weight: 700;
+  font-family: var(--font-family);
+}
+.crowl-fab-help:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 18px rgba(59, 130, 246, 0.5);
+}
+.crowl-fab-help:active { transform: scale(0.96); }
+
+/* ---------- 状态栏（可选共享样式） ---------- */
+.crowl-statusbar {
+  height: 24px;
+  background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
+  border-top: 1px solid var(--border-light);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  gap: 12px;
+  user-select: none;
+  flex-shrink: 0;
+}
+.crowl-statusbar-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.crowl-statusbar-item .status-dot { width: 6px; height: 6px; }
+.crowl-statusbar-spacer { flex: 1; }

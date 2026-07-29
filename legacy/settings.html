@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>设置 - Crowl</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="frontend/styles.css">
+  <link rel="stylesheet" href="frontend/titlebar.css">
+  <script src="frontend/click-sound.js"></script>
+  <script src="frontend/titlebar.js"></script>
+  <style>
+    /* ---- 本窗口特有的样式（基于共享设计令牌） ---- */
+    body {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      padding: 20px;
+      width: 440px;
+      min-height: 560px;
+    }
+    h2 {
+      font-size: 18px; font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--primary-light);
+      display: flex; align-items: center; gap: 8px;
+    }
+    h2::before {
+      content: '';
+      display: inline-block;
+      width: 4px; height: 18px;
+      background: linear-gradient(180deg, var(--primary-light), var(--primary-dark));
+      border-radius: 2px;
+    }
+    .section {
+      background: var(--bg-main);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .section-title {
+      font-size: 13px; font-weight: 600;
+      color: var(--text-secondary); text-transform: uppercase;
+      letter-spacing: 0.5px; margin-bottom: 12px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .section-title::before {
+      content: '';
+      width: 6px; height: 6px;
+      background: var(--primary);
+      border-radius: 50%;
+    }
+    .field { margin-bottom: 14px; }
+    .field:last-child { margin-bottom: 0; }
+    .field-row {
+      display: flex; gap: 12px;
+    }
+    .field-row .field { flex: 1; }
+    label {
+      display: block; font-size: 13px;
+      color: var(--text-secondary); margin-bottom: 5px;
+      font-weight: 500;
+    }
+    label .hint {
+      font-weight: 400; color: var(--text-tertiary);
+      font-size: 11px; margin-left: 4px;
+    }
+    input[type="number"], input[type="text"], input[type="password"], input[type="url"], select {
+      width: 100%; padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm); font-size: 13px;
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+      background: var(--bg-main);
+      color: var(--text-primary);
+      font-family: inherit;
+    }
+    input:focus, select:focus {
+      border-color: var(--primary);
+      background: var(--bg-main);
+      box-shadow: 0 0 0 3px rgba(74, 144, 217, 0.12);
+    }
+    input[type="range"] {
+      width: 100%; cursor: pointer;
+      accent-color: var(--primary);
+    }
+    .range-row {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .range-row input[type="range"] { flex: 1; }
+    .range-val {
+      min-width: 44px; text-align: right;
+      font-size: 13px; color: var(--primary);
+      font-weight: 600; font-variant-numeric: tabular-nums;
+    }
+    /* 开关样式 */
+    .switch-field {
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .switch {
+      position: relative; display: inline-block;
+      width: 38px; height: 22px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: var(--border);
+      transition: 0.25s; border-radius: 22px;
+    }
+    .slider:before {
+      position: absolute; content: "";
+      height: 16px; width: 16px;
+      left: 3px; bottom: 3px;
+      background: var(--bg-main);
+      transition: 0.25s; border-radius: 50%;
+      box-shadow: var(--shadow-sm);
+    }
+    input:checked + .slider { background-color: var(--primary); }
+    input:checked + .slider:before { transform: translateX(16px); }
+    /* 按钮组 */
+    .seg-group {
+      display: flex; gap: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm); overflow: hidden;
+    }
+    .seg-group label {
+      flex: 1; padding: 7px 0;
+      text-align: center; cursor: pointer;
+      margin: 0; font-weight: 500; font-size: 12px;
+      border-right: 1px solid var(--border);
+      transition: all 0.15s;
+      color: var(--text-secondary); background: var(--bg-secondary);
+    }
+    .seg-group label:last-child { border-right: none; }
+    .seg-group input { display: none; }
+    .seg-group input:checked + label {
+      background: var(--primary); color: var(--text-inverse);
+    }
+    .btn-row {
+      display: flex; gap: 10px; margin-top: 16px;
+    }
+    button {
+      flex: 1; padding: 9px 16px;
+      border: none; border-radius: var(--radius-sm);
+      font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+      font-family: inherit;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: var(--text-inverse);
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-primary:hover { opacity: 0.92; transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .btn-secondary {
+      background: var(--bg-tertiary); color: var(--text-secondary);
+    }
+    .btn-secondary:hover { background: var(--border); color: var(--text-primary); }
+    .btn-test {
+      background: var(--bg-main); color: var(--primary);
+      border: 1px solid var(--primary-light);
+    }
+    .btn-test:hover { background: var(--primary-bg); }
+    .btn-test:disabled { opacity: 0.5; cursor: not-allowed; }
+    .footer-note {
+      text-align: center; font-size: 11px;
+      color: var(--text-tertiary); margin-top: 12px;
+      line-height: 1.5;
+    }
+    .about-block {
+      text-align: center; padding: 10px 0;
+    }
+    .about-block .name {
+      font-size: 14px; font-weight: 600; color: var(--text-primary);
+    }
+    .about-block .ver {
+      font-size: 11px; color: var(--text-tertiary); margin-top: 3px;
+    }
+    .color-swatch {
+      display: inline-block; width: 18px; height: 18px;
+      border-radius: 4px; border: 1px solid var(--border);
+      vertical-align: middle; margin-right: 6px;
+    }
+    /* 服务器状态条 */
+    .server-status-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+      font-size: 12.5px;
+    }
+    .server-status-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--text-tertiary);
+      flex-shrink: 0;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+    .server-status-dot.online {
+      background: var(--success);
+      box-shadow: 0 0 6px rgba(39, 174, 96, 0.5);
+    }
+    .server-status-dot.offline {
+      background: var(--error);
+      box-shadow: 0 0 6px rgba(231, 76, 60, 0.5);
+    }
+    .server-status-dot.warning {
+      background: var(--warning);
+      box-shadow: 0 0 6px rgba(243, 156, 18, 0.5);
+    }
+    .server-status-text { flex: 1; color: var(--text-primary); }
+    .server-status-badge {
+      font-size: 11px; padding: 2px 10px;
+      border-radius: 10px;
+      font-weight: 600;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+    }
+    .server-status-badge.online { background: var(--success-light); color: var(--success); }
+    .server-status-badge.offline { background: var(--error-light); color: var(--error); }
+    .server-status-badge.warning { background: var(--warning-light); color: var(--warning); }
+    /* 保存反馈消息 */
+    .save-msg {
+      font-size: 12px;
+      margin-top: 10px;
+      min-height: 16px;
+      text-align: center;
+    }
+    .save-msg.ok { color: var(--success); }
+    .save-msg.err { color: var(--error); }
+  </style>
+</head>
+<body>
+  <h2>Crowl 设置</h2>
+
+  <!-- 服务器配置 -->
+  <div class="section">
+    <div class="section-title">服务器配置</div>
+    <div class="server-status-row">
+      <span class="server-status-dot" id="serverStatusDot"></span>
+      <span class="server-status-text" id="serverStatusText">检测中...</span>
+      <span class="server-status-badge" id="serverStatusBadge">--</span>
+    </div>
+    <div class="field">
+      <label>服务器模式 <span class="hint">(auto=自动切换, remote=强制远程, local=强制本地)</span></label>
+      <div class="seg-group" id="serverModeGroup">
+        <input type="radio" name="serverMode" id="serverModeAuto" value="auto" checked>
+        <label for="serverModeAuto">Auto</label>
+        <input type="radio" name="serverMode" id="serverModeRemote" value="remote">
+        <label for="serverModeRemote">Remote</label>
+        <input type="radio" name="serverMode" id="serverModeLocal" value="local">
+        <label for="serverModeLocal">Local</label>
+      </div>
+    </div>
+    <div class="field">
+      <label>服务器地址 <span class="hint">(URL)</span></label>
+      <input type="url" id="serverUrl" placeholder="http://XXX.XX.XX.XX:9000" autocomplete="off">
+    </div>
+    <div class="field">
+      <label>API Key</label>
+      <input type="password" id="serverApiKey" placeholder="password" autocomplete="off">
+    </div>
+    <div class="btn-row" style="margin-top: 4px;">
+      <button class="btn-test" id="serverTestBtn" onclick="testServerConnection()">测试连接</button>
+      <button class="btn-primary" id="serverSaveBtn" onclick="saveServerConfig()">保存服务器配置</button>
+    </div>
+    <div class="save-msg" id="serverSaveMsg"></div>
+  </div>
+
+  <!-- 渲染模式 -->
+  <div class="section">
+    <div class="section-title">渲染模式</div>
+    <div class="field">
+      <label>3D 渲染引擎 <span class="hint">(Three.js 默认; UE5 需配置可执行文件路径)</span></label>
+      <div class="seg-group" id="renderModeGroup">
+        <input type="radio" name="renderMode" id="renderModeThree" value="threejs" checked>
+        <label for="renderModeThree">Three.js (默认)</label>
+        <input type="radio" name="renderMode" id="renderModeUE5" value="ue5">
+        <label for="renderModeUE5">UE5</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 显示 -->
+  <div class="section">
+    <div class="section-title">显示</div>
+    <div class="field">
+      <label>模型大小 <span class="hint">(像素)</span></label>
+      <div class="range-row">
+        <input type="range" id="modelScale" min="12" max="50" step="1" value="28">
+        <span class="range-val" id="modelScaleVal">28</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>抗锯齿 (MSAA) <span class="hint">(多重采样, 越高越平滑)</span></label>
+      <select id="msaaSamples">
+        <option value="1">关闭</option>
+        <option value="2">2x MSAA (轻量)</option>
+        <option value="4">4x MSAA (推荐)</option>
+        <option value="8" selected>8x MSAA (高质量, 默认)</option>
+      </select>
+    </div>
+    <div class="field switch-field">
+      <label>显示 FPS <span class="hint">(左上角帧率)</span></label>
+      <label class="switch">
+        <input type="checkbox" id="showFps">
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- 光照 -->
+  <div class="section">
+    <div class="section-title">光照</div>
+    <div class="field">
+      <label>环境光强度</label>
+      <div class="range-row">
+        <input type="range" id="ambientLight" min="0" max="6" step="0.1" value="3.5">
+        <span class="range-val" id="ambientLightVal">3.5</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>主光源强度</label>
+      <div class="range-row">
+        <input type="range" id="dirLight" min="0" max="6" step="0.1" value="2.8">
+        <span class="range-val" id="dirLightVal">2.8</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>补光强度</label>
+      <div class="range-row">
+        <input type="range" id="fillLight" min="0" max="5" step="0.1" value="1.8">
+        <span class="range-val" id="fillLightVal">1.8</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>补光颜色 <span class="hint">(默认淡蓝)</span></label>
+      <div class="seg-group">
+        <input type="radio" name="fillColor" id="fillBlue" value="0xaaccff" checked>
+        <label for="fillBlue"><span class="color-swatch" style="background:#aaccff"></span>淡蓝</label>
+        <input type="radio" name="fillColor" id="fillWarm" value="0xffd9a0">
+        <label for="fillWarm"><span class="color-swatch" style="background:#ffd9a0"></span>暖黄</label>
+        <input type="radio" name="fillColor" id="fillWhite" value="0xffffff">
+        <label for="fillWhite"><span class="color-swatch" style="background:#ffffff"></span>纯白</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 角色 -->
+  <div class="section">
+    <div class="section-title">角色</div>
+    <div class="field">
+      <label>动画速度 <span class="hint">(呼吸/漂浮)</span></label>
+      <div class="range-row">
+        <input type="range" id="animSpeed" min="0" max="3" step="0.1" value="1">
+        <span class="range-val" id="animSpeedVal">1.0</span>
+      </div>
+    </div>
+    <div class="field switch-field">
+      <label>启用呼吸动画</label>
+      <label class="switch">
+        <input type="checkbox" id="enableBreath" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="field switch-field">
+      <label>启用鼠标穿透 <span class="hint">(透明区域点击穿透)</span></label>
+      <label class="switch">
+        <input type="checkbox" id="enablePassthrough" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- 聊天 API（本地回退） -->
+  <div class="section">
+    <div class="section-title">聊天 API（本地回退）</div>
+    <div class="field">
+      <label>API 地址</label>
+      <input type="text" id="chatApiUrl" placeholder="http://XXX.XX.XX.XX:12345/v1">
+    </div>
+    <div class="field">
+      <label>API Key</label>
+      <input type="password" id="chatApiKey" placeholder="password">
+    </div>
+    <div class="field">
+      <label>模型名称</label>
+      <input type="text" id="chatModel" placeholder="qwen3.6@iq4_xs">
+    </div>
+    <div class="field">
+      <label>温度 <span class="hint">(创造力, 0-1)</span></label>
+      <div class="range-row">
+        <input type="range" id="chatTemp" min="0" max="1" step="0.05" value="0.7">
+        <span class="range-val" id="chatTempVal">0.70</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-primary" onclick="saveSettings()">保存并应用</button>
+    <button class="btn-secondary" onclick="resetDefaults()">恢复默认</button>
+  </div>
+
+  <div class="footer-note">
+    设置实时应用到宠物窗口<br>
+    Crowl · v1.0.0
+  </div>
+
+  <script src="settings.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "name": "desktop-pet",
+  "version": "1.0.0",
+  "description": "Crowl",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "keywords": [
+    "desktop-pet",
+    "electron",
+    "three.js"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1"
+  },
+  "dependencies": {
+    "@tencent-weixin/openclaw-weixin": "^2.4.6",
+    "marked": "^4.3.0",
+    "node-fetch": "^2.7.0",
+    "three": "^0.160.1"
+  }
+}

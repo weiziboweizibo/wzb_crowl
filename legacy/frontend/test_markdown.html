@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Markdown 渲染测试</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <script src="vendor/marked.min.js"></script>
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="vendor/katex/auto-render.min.js"></script>
+  <style>
+    body { padding: 20px; max-width: 900px; margin: 0 auto; background: var(--bg-secondary); color: var(--text-primary); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    h1 { color: var(--primary); }
+    .tl-body {
+      background: var(--bg-main);
+      border-radius: 8px;
+      padding: 16px 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    /* 完整 Markdown 样式 */
+    .tl-body pre { background: #f1f5f9; color: #0f172a; border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; overflow-x: auto; margin: 8px 0; font-size: 13px; }
+    .tl-body pre code { background: none; color: inherit; padding: 0; border-radius: 0; }
+    .tl-body code { background: var(--bg-secondary); color: var(--error); padding: 1px 5px; border-radius: 4px; font-size: 13px; font-family: 'Cascadia Code', Consolas, monospace; }
+    .tl-body strong { color: var(--text); }
+    .tl-body em { color: var(--text-secondary); font-style: italic; }
+    .tl-body h1, .tl-body h2, .tl-body h3, .tl-body h4, .tl-body h5, .tl-body h6 { color: var(--text); font-weight: 600; margin: 12px 0 6px; line-height: 1.3; }
+    .tl-body h1 { font-size: 20px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+    .tl-body h2 { font-size: 17px; padding-bottom: 3px; border-bottom: 1px solid var(--border); }
+    .tl-body h3 { font-size: 15px; }
+    .tl-body h4 { font-size: 14px; }
+    .tl-body p { margin: 6px 0; line-height: 1.6; }
+    .tl-body ul, .tl-body ol { margin: 6px 0; padding-left: 24px; }
+    .tl-body li { margin: 3px 0; }
+    .tl-body ul li { list-style: disc; }
+    .tl-body ol li { list-style: decimal; }
+    .tl-body blockquote { margin: 6px 0; padding: 4px 12px; border-left: 3px solid var(--primary-light); background: var(--bg-secondary); color: var(--text-secondary); }
+    .tl-body hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
+    .tl-body table { border-collapse: collapse; width: auto; max-width: 100%; margin: 8px 0; font-size: 13px; }
+    .tl-body th, .tl-body td { border: 1px solid var(--border); padding: 5px 10px; text-align: left; }
+    .tl-body th { background: var(--bg-secondary); font-weight: 600; }
+    .tl-body tr:nth-child(even) td { background: rgba(241,245,249,0.5); }
+    .tl-body a { color: var(--primary); text-decoration: none; border-bottom: 1px dashed var(--primary-light); }
+    .tl-body .katex { font-size: 1.05em; }
+    .tl-body .katex-display { margin: 10px 0; padding: 8px 12px; overflow-x: auto; overflow-y: hidden; }
+    .tl-body .katex-display > .katex { white-space: nowrap; }
+    .tl-body code.katex-error { background: #fef2f2; color: #b91c1c; padding: 2px 6px; border-radius: 4px; border: 1px solid #dc2626; }
+    .test-input { width: 100%; min-height: 200px; padding: 10px; font-family: monospace; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; margin: 10px 0; }
+    .test-btn { padding: 8px 18px; background: var(--primary); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+    .test-btn:hover { background: var(--primary-dark); }
+  </style>
+</head>
+<body>
+  <h1>Markdown + KaTeX 渲染测试</h1>
+  <p>在下方文本框中粘贴 Markdown 文本（支持数学公式），点击"渲染"按钮查看效果。</p>
+
+  <textarea class="test-input" id="input">乖巧点头 好的主人！Crowl这就把最重要的公式整理出来给主人看~ (拿出一个小本本) 📝✨
+
+这里主要分回归任务（预测数值）和分类任务（判断类别）两种情况哦：
+
+---
+
+### 1️⃣ 回归任务的损失函数
+当我们想要预测一个具体的数字时（比如预测房价、气温）：
+
+#### 均方误差 (MSE - Mean Squared Error)
+这是最常用的公式。它计算的是真实值与预测值之间差值的平方，然后求平均。
+
+$$
+L_{\text{MSE}} = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2
+$$
+
+*   $y_i$：真实值（Ground Truth）
+*   $\hat{y}_i$：模型预测的值
+*   $n$：样本的数量
+
+> Crowl注：因为是平方，所以误差越大，惩罚越狠！🔥
+
+#### 平均绝对误差 (MAE - Mean Absolute Error)
+这个比较温和，直接算差的绝对值。
+
+$$
+L_{\text{MAE}} = \frac{1}{n} \sum_{i=1}^{n} |y_i - \hat{y}_i|
+$$
+
+---
+
+### 2️⃣ 分类任务的损失函数
+
+#### 二元交叉熵 (Binary Cross-Entropy Loss)
+
+$$
+L = -\frac{1}{n} \sum_{i=1}^{n} [y_i \cdot \log(\hat{y}_i) + (1-y_i) \cdot \log(1-\hat{y}_i)]
+$$
+
+行内公式测试：$\alpha + \beta = \gamma$，以及 $\int_0^1 x^2 dx = \frac{1}{3}$。
+
+LaTeX 风格测试：\(E = mc^2\) 和 \[\sum_{i=1}^{n} i = \frac{n(n+1)}{2}\]
+
+| 损失函数 | 适用场景 | 公式 |
+|---|---|---|
+| MSE | 回归 | $\frac{1}{n}\sum(y-\hat{y})^2$ |
+| 交叉熵 | 分类 | $-\sum y\log\hat{y}$ |
+
+1. 第一点
+2. 第二点
+3. 第三点
+
+- 项目一
+- 项目二
+  - 嵌套项
+
+```python
+def hello():
+    print("Hello, World!")
+```
+
+**粗体** *斜体* `行内代码` [链接](https://example.com)</textarea>
+
+  <button class="test-btn" onclick="renderTest()">渲染</button>
+
+  <h2>渲染结果：</h2>
+  <div class="tl-body" id="output"></div>
+
+  <script>
+    let _mathPlaceholderCounter = 0;
+    function renderMarkdown(text) {
+      if (!text) return '';
+      if (typeof marked === 'undefined' || typeof katex === 'undefined') {
+        return '<p style="color:red">marked 或 katex 未加载</p>';
+      }
+      try {
+        const mathStore = [];
+        const sessionIdx = ++_mathPlaceholderCounter;
+        function stashMath(match, expr, displayMode) {
+          const idx = mathStore.length;
+          mathStore.push({ expr: expr.trim(), displayMode });
+          return '\uE000MATH' + sessionIdx + '_' + idx + '_' + (displayMode ? 'D' : 'I') + '\uE001';
+        }
+        let processed = text;
+        processed = processed.replace(/\$\$([\s\S]+?)\$\$/g, (m, expr) => stashMath(m, expr, true));
+        processed = processed.replace(/\\\[([\s\S]+?)\\\]/g, (m, expr) => stashMath(m, expr, true));
+        processed = processed.replace(/(^|[^\\$])\$([^\n$][^\n$]*?[^\n$\\])\$(?!\d)/g, (m, pre, expr) => {
+          if (expr.length < 1) return m;
+          return pre + stashMath(m, expr, false);
+        });
+        processed = processed.replace(/\\\(([^\\\n]+?)\\\)/g, (m, expr) => stashMath(m, expr, false));
+
+        if (!marked._petAiConfigured) {
+          marked.setOptions({ gfm: true, breaks: true, headerIds: false, mangle: false, smartLists: true, smartypants: false });
+          marked._petAiConfigured = true;
+        }
+        let html = marked.parse(processed);
+
+        mathStore.forEach((item, i) => {
+          const placeholderD = '\uE000MATH' + sessionIdx + '_' + i + '_D\uE001';
+          const placeholderI = '\uE000MATH' + sessionIdx + '_' + i + '_I\uE001';
+          let rendered = '';
+          try {
+            rendered = katex.renderToString(item.expr, {
+              displayMode: item.displayMode,
+              throwOnError: false,
+              output: 'html',
+              strict: 'ignore',
+              trust: false,
+              macros: { '\\R': '\\mathbb{R}', '\\N': '\\mathbb{N}', '\\Z': '\\mathbb{Z}' },
+            });
+          } catch (e) {
+            rendered = '<code class="katex-error" title="' + e.message + '">' + item.expr + '</code>';
+          }
+          html = html.split(placeholderD).join(rendered);
+          html = html.split(placeholderI).join(rendered);
+        });
+        return html;
+      } catch (e) {
+        return '<p style="color:red">渲染失败: ' + e.message + '</p>';
+      }
+    }
+
+    function renderTest() {
+      const input = document.getElementById('input').value;
+      const output = document.getElementById('output');
+      output.innerHTML = renderMarkdown(input);
+    }
+
+    // 页面加载时自动渲染一次
+    window.addEventListener('load', renderTest);
+  </script>
+</body>
+</html>

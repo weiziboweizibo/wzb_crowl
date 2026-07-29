@@ -1,0 +1,2087 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>代码统计 - Crowl</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <!-- 共享点击音效与标题栏脚本 -->
+  <script src="../frontend/click-sound.js"></script>
+  <script src="../frontend/titlebar.js"></script>
+  <style>
+    /* ---------- 本窗口特有样式（基于共享设计令牌） ---------- */
+    body {
+      padding-top: 36px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 18px 24px 40px;
+    }
+    .page-title {
+      font-size: 22px;
+      margin-bottom: 18px;
+    }
+
+    /* ---------- 工具栏 ---------- */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .toolbar .path-input {
+      flex: 1;
+      min-width: 280px;
+      padding: 8px 12px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-main);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+      font-family: var(--font-mono);
+    }
+    .toolbar .path-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+    .toolbar .btn {
+      white-space: nowrap;
+    }
+
+    /* ---------- 进度区 ---------- */
+    .progress-card {
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 14px;
+      background: var(--bg-tertiary);
+      border-radius: 7px;
+      overflow: hidden;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary-light) 0%, var(--primary) 50%, var(--accent) 100%);
+      border-radius: 7px;
+      transition: width 0.2s ease;
+      box-shadow: 0 0 12px var(--primary-glow);
+      position: relative;
+      overflow: hidden;
+    }
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.4) 50%, transparent 100%);
+      animation: progress-shine 1.5s linear infinite;
+    }
+    @keyframes progress-shine {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    .progress-text {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .progress-text .perf {
+      color: var(--text-tertiary);
+      font-size: 11.5px;
+    }
+    .current-file {
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ---------- 汇总卡片 ---------- */
+    .stats-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      padding: 14px 16px;
+      text-align: left;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px; height: 100%;
+      background: linear-gradient(180deg, var(--primary-light), var(--accent));
+    }
+    .stat-card .stat-label {
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .stat-card .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+    .stat-card .stat-sub {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      margin-top: 2px;
+    }
+
+    /* ---------- 图表 + 表格区 ---------- */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 1100px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .chart-card {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+    .chart-card .section-title {
+      margin-bottom: 14px;
+    }
+    .chart-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    #pieChart {
+      max-width: 220px;
+      height: auto;
+    }
+    .legend {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      transition: background var(--transition-fast);
+    }
+    .legend-item:hover {
+      background: var(--primary-bg);
+    }
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+    .legend-label {
+      flex: 1;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+    .legend-value {
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+    .chart-empty {
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12.5px;
+      padding: 40px 0;
+    }
+
+    /* ---------- 表格区 ---------- */
+    .table-card {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .table-toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .search-input {
+      flex: 1;
+      min-width: 180px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-main);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+    .search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+    .result-count {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .table-wrap {
+      flex: 1;
+      overflow: auto;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      max-height: 560px;
+    }
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      background: var(--bg-main);
+    }
+    .results-table thead {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--primary-bg);
+    }
+    .results-table th {
+      padding: 10px 12px;
+      text-align: left;
+      font-weight: 600;
+      color: var(--primary-dark);
+      cursor: pointer;
+      user-select: none;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      transition: background var(--transition-fast);
+      font-size: 12px;
+    }
+    .results-table th:hover {
+      background: var(--primary-bg);
+      filter: brightness(0.96);
+    }
+    .results-table th .sort-arrow {
+      display: inline-block;
+      margin-left: 4px;
+      opacity: 0.4;
+      font-size: 10px;
+    }
+    .results-table th.sort-active .sort-arrow {
+      opacity: 1;
+      color: var(--primary);
+    }
+    .results-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border-light);
+      color: var(--text-primary);
+    }
+    .results-table tbody tr:nth-child(even) {
+      background: var(--primary-bg);
+      background: rgba(59, 130, 246, 0.03);
+    }
+    .results-table tbody tr:hover {
+      background: rgba(59, 130, 246, 0.08);
+      box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.2);
+    }
+    .results-table td.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .results-table td.path-cell {
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      max-width: 360px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .results-table td.name-cell {
+      font-weight: 500;
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ext-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+    }
+    .table-empty {
+      text-align: center;
+      padding: 40px 0;
+      color: var(--text-tertiary);
+      font-size: 13px;
+    }
+
+    /* ---------- 日志面板 ---------- */
+    .log-card {
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .log-panel {
+      max-height: 180px;
+      overflow-y: auto;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.6;
+    }
+    .log-line {
+      display: flex;
+      gap: 8px;
+      padding: 1px 0;
+    }
+    .log-time {
+      color: var(--text-tertiary);
+      flex-shrink: 0;
+    }
+    .log-level {
+      flex-shrink: 0;
+      font-weight: 600;
+      width: 52px;
+    }
+    .log-level.info { color: var(--primary); }
+    .log-level.success { color: var(--success); }
+    .log-level.warning { color: var(--warning); }
+    .log-level.error { color: var(--error); }
+    .log-msg {
+      color: var(--text-primary);
+      word-break: break-all;
+    }
+
+    /* ---------- 隐藏元素 ---------- */
+    .hidden { display: none !important; }
+
+    /* ---------- 拖放遮罩 ---------- */
+    .drag-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(59, 130, 246, 0.10);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      border: 3px dashed var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .drag-overlay.active { opacity: 1; }
+    .drag-overlay-inner {
+      background: var(--bg-main);
+      padding: 22px 36px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--primary-dark);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .drag-overlay-inner svg {
+      width: 28px; height: 28px;
+      color: var(--primary);
+    }
+
+    /* ---------- 最近目录下拉 ---------- */
+    .recent-wrap { position: relative; }
+    .recent-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 280px;
+      max-width: 480px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-md);
+      z-index: 100;
+      padding: 6px;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+    .recent-dropdown-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      border-bottom: 1px solid var(--border-light);
+      margin-bottom: 4px;
+    }
+    .recent-dropdown-clear {
+      background: none;
+      border: none;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+    .recent-dropdown-clear:hover {
+      background: var(--primary-bg);
+      color: var(--primary);
+    }
+    .recent-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-primary);
+      transition: background var(--transition-fast);
+    }
+    .recent-item:hover { background: var(--primary-bg); }
+    .recent-item .recent-path {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .recent-item .recent-time {
+      color: var(--text-tertiary);
+      font-size: 10.5px;
+      flex-shrink: 0;
+    }
+    .recent-empty {
+      padding: 14px 10px;
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12px;
+    }
+
+    /* ---------- 状态栏（页面级微调，主体样式来自 crowl-ui.css） ---------- */
+    body { padding-bottom: 28px; }
+    .crowl-statusbar .sb-label { color: var(--text-tertiary); margin-right: 2px; }
+    .crowl-statusbar .sb-divider {
+      width: 1px; height: 12px;
+      background: var(--border-light);
+    }
+    .crowl-statusbar .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .crowl-statusbar .status-dot.idle { background: #94A3B8; }
+    .crowl-statusbar .status-dot.scanning {
+      background: var(--primary);
+      box-shadow: 0 0 6px var(--primary-glow);
+      animation: sb-pulse 1.2s ease-in-out infinite;
+    }
+    .crowl-statusbar .status-dot.done { background: var(--success); }
+    .crowl-statusbar .status-dot.error { background: var(--error); }
+    @keyframes sb-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1 class="page-title">代码统计工具</h1>
+
+    <!-- 工具栏 -->
+    <div class="card toolbar">
+      <input type="text" class="path-input" id="pathInput" placeholder="选择文件夹或文件路径..." readonly>
+      <button class="btn btn-secondary" id="browseFolderBtn">选择文件夹</button>
+      <button class="btn btn-secondary" id="browseFileBtn">选择文件</button>
+      <button class="btn btn-primary" id="startBtn">开始统计</button>
+      <button class="btn btn-danger" id="stopBtn" disabled>停止</button>
+      <button class="btn btn-secondary" id="exportCsvBtn" disabled>导出 CSV</button>
+      <button class="btn btn-secondary" id="exportJsonBtn" disabled>导出 JSON</button>
+      <div class="recent-wrap">
+        <button class="btn btn-secondary" id="recentBtn" title="最近扫描的目录">最近 ▾</button>
+        <div class="recent-dropdown hidden" id="recentDropdown"></div>
+      </div>
+      <input type="file" id="folderInput" webkitdirectory directory multiple class="hidden">
+      <input type="file" id="fileInput" multiple class="hidden">
+    </div>
+
+    <!-- 进度区 -->
+    <div class="card progress-card">
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-text">
+        <span id="progressLabel">就绪</span>
+        <span class="perf" id="perfInfo"></span>
+      </div>
+      <div class="current-file" id="currentFile">&nbsp;</div>
+    </div>
+
+    <!-- 汇总卡片 -->
+    <div class="stats-cards" id="statsCards">
+      <div class="card stat-card">
+        <div class="stat-label">总文件数</div>
+        <div class="stat-value" id="statFiles">0</div>
+        <div class="stat-sub" id="statFilesSub">个代码文件</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">总行数</div>
+        <div class="stat-value" id="statLines">0</div>
+        <div class="stat-sub" id="statLinesSub">所有文件合计</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">代码行</div>
+        <div class="stat-value" id="statCode">0</div>
+        <div class="stat-sub" id="statCodeSub">占比 0%</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">注释行</div>
+        <div class="stat-value" id="statComment">0</div>
+        <div class="stat-sub" id="statCommentSub">占比 0%</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">空行</div>
+        <div class="stat-value" id="statBlank">0</div>
+        <div class="stat-sub" id="statBlankSub">占比 0%</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">总大小</div>
+        <div class="stat-value" id="statSize">0 B</div>
+        <div class="stat-sub" id="statSizeSub">平均 0 B/文件</div>
+      </div>
+    </div>
+
+    <!-- 图表 + 表格 -->
+    <div class="main-grid">
+      <!-- 饼图 -->
+      <div class="card chart-card">
+        <div class="section-title">文件类型占比</div>
+        <div class="chart-wrap">
+          <canvas id="pieChart" width="220" height="220"></canvas>
+          <div class="legend" id="chartLegend">
+            <div class="chart-empty">暂无数据，请先执行统计</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 表格 -->
+      <div class="card table-card">
+        <div class="table-toolbar">
+          <input type="text" class="search-input" id="searchInput" placeholder="搜索文件名或路径过滤结果...">
+          <span class="result-count" id="resultCount">0 个结果</span>
+        </div>
+        <div class="table-wrap">
+          <table class="results-table" id="resultsTable">
+            <thead>
+              <tr>
+                <th data-sort="name">文件名 <span class="sort-arrow">▼</span></th>
+                <th data-sort="path">路径 <span class="sort-arrow">▼</span></th>
+                <th data-sort="ext">类型 <span class="sort-arrow">▼</span></th>
+                <th data-sort="total" class="num">总行数 <span class="sort-arrow">▼</span></th>
+                <th data-sort="code" class="num">代码 <span class="sort-arrow">▼</span></th>
+                <th data-sort="comment" class="num">注释 <span class="sort-arrow">▼</span></th>
+                <th data-sort="blank" class="num">空行 <span class="sort-arrow">▼</span></th>
+                <th data-sort="size" class="num">大小 <span class="sort-arrow">▼</span></th>
+              </tr>
+            </thead>
+            <tbody id="tableBody">
+              <tr><td colspan="8" class="table-empty">暂无数据，请选择文件夹或文件后点击"开始统计"</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 日志面板 -->
+    <div class="card log-card">
+      <div class="section-title">运行日志</div>
+      <div class="log-panel" id="logPanel"></div>
+    </div>
+  </div>
+
+  <!-- ============ 状态栏 ============ -->
+  <div class="crowl-statusbar" id="statusbar">
+    <div class="crowl-statusbar-item">
+      <span class="status-dot idle" id="sbDot"></span>
+      <span id="sbStatus">就绪</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">文件：</span><span id="sbFiles">0</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">代码行：</span><span id="sbCode">0</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">注释：</span><span id="sbComment">0</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">空行：</span><span id="sbBlank">0</span>
+    </div>
+    <div class="crowl-statusbar-spacer"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">快捷键：</span>
+      <span style="color:var(--text-tertiary)">F1 帮助 · Ctrl+O 打开 · Ctrl+E 导出 · Esc 停止</span>
+    </div>
+  </div>
+
+  <!-- ============ 拖放遮罩 ============ -->
+  <div class="drag-overlay" id="dragOverlay">
+    <div class="drag-overlay-inner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7"/>
+        <path d="M12 3v12"/>
+        <polyline points="8 7 12 3 16 7"/>
+      </svg>
+      <span>松开以扫描此文件夹</span>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // ============================================================
+    // 常量定义（参考原 cc.py）
+    // ============================================================
+
+    // 支持的代码文件扩展名
+    const CODE_EXTENSIONS = new Set([
+      '.py', '.pyw',
+      '.js', '.jsx', '.mjs', '.cjs',
+      '.ts', '.tsx',
+      '.html', '.htm',
+      '.css', '.scss', '.sass', '.less',
+      '.java',
+      '.c', '.cpp', '.cc', '.cxx', '.h', '.hpp',
+      '.cs',
+      '.php',
+      '.rb',
+      '.go',
+      '.rs',
+      '.sh', '.bash',
+      '.sql',
+      '.xml', '.json', '.yaml', '.yml',
+      '.md', '.markdown',
+      '.txt'
+    ]);
+
+    // 忽略的目录名
+    const IGNORE_DIRS = new Set([
+      '.git', '.svn', '.hg',
+      'node_modules', 'bower_components',
+      '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache',
+      'venv', '.venv', 'env', '.env',
+      'dist', 'build', 'out', 'target',
+      '.idea', '.vscode', '.vs',
+      '__MACOSX', '.DS_Store',
+      'coverage', '.nyc_output',
+      '.next', '.nuxt',
+      '.gradle', '.mvn'
+    ]);
+
+    // 文件类型颜色（参考原 cc.py 的 FILE_COLORS）
+    const FILE_COLORS = {
+      '.py': '#3776AB', '.pyw': '#3776AB',
+      '.js': '#F7DF1E', '.jsx': '#F7DF1E', '.mjs': '#F7DF1E', '.cjs': '#F7DF1E',
+      '.ts': '#3178C6', '.tsx': '#3178C6',
+      '.html': '#E34F26', '.htm': '#E34F26',
+      '.css': '#1572B6', '.scss': '#CC6699', '.sass': '#CC6699', '.less': '#1D365D',
+      '.java': '#007396',
+      '.c': '#A8B9CC', '.cpp': '#00599C', '.cc': '#00599C', '.cxx': '#00599C',
+      '.h': '#A8B9CC', '.hpp': '#00599C',
+      '.cs': '#239120',
+      '.php': '#777BB4',
+      '.rb': '#CC342D',
+      '.go': '#00ADD8',
+      '.rs': '#DEA584',
+      '.sh': '#89E051', '.bash': '#89E051',
+      '.sql': '#CC2927',
+      '.xml': '#0060AC',
+      '.json': '#5B5B5B',
+      '.yaml': '#CB171E', '.yml': '#CB171E',
+      '.md': '#083FA1', '.markdown': '#083FA1',
+      '.txt': '#888888'
+    };
+
+    // 各语言注释配置：line = 行注释前缀，block = [开始, 结束]
+    const COMMENT_CONFIG = {
+      '.py':   { line: ['#'], block: [] },
+      '.pyw':  { line: ['#'], block: [] },
+      '.js':   { line: ['//'], block: [['/*', '*/']] },
+      '.jsx':  { line: ['//'], block: [['/*', '*/']] },
+      '.mjs':  { line: ['//'], block: [['/*', '*/']] },
+      '.cjs':  { line: ['//'], block: [['/*', '*/']] },
+      '.ts':   { line: ['//'], block: [['/*', '*/']] },
+      '.tsx':  { line: ['//'], block: [['/*', '*/']] },
+      '.html': { line: [], block: [['<!--', '-->']] },
+      '.htm':  { line: [], block: [['<!--', '-->']] },
+      '.css':  { line: [], block: [['/*', '*/']] },
+      '.scss': { line: ['//'], block: [['/*', '*/']] },
+      '.sass': { line: ['//'], block: [['/*', '*/']] },
+      '.less': { line: ['//'], block: [['/*', '*/']] },
+      '.java': { line: ['//'], block: [['/*', '*/']] },
+      '.c':    { line: ['//'], block: [['/*', '*/']] },
+      '.cpp':  { line: ['//'], block: [['/*', '*/']] },
+      '.cc':   { line: ['//'], block: [['/*', '*/']] },
+      '.cxx':  { line: ['//'], block: [['/*', '*/']] },
+      '.h':    { line: ['//'], block: [['/*', '*/']] },
+      '.hpp':  { line: ['//'], block: [['/*', '*/']] },
+      '.cs':   { line: ['//'], block: [['/*', '*/']] },
+      '.php':  { line: ['//', '#'], block: [['/*', '*/']] },
+      '.rb':   { line: ['#'], block: [['=begin', '=end']] },
+      '.go':   { line: ['//'], block: [['/*', '*/']] },
+      '.rs':   { line: ['//'], block: [['/*', '*/']] },
+      '.sh':   { line: ['#'], block: [] },
+      '.bash': { line: ['#'], block: [] },
+      '.sql':  { line: ['--'], block: [['/*', '*/']] },
+      '.xml':  { line: [], block: [['<!--', '-->']] },
+      '.json': { line: [], block: [] },
+      '.yaml': { line: ['#'], block: [] },
+      '.yml':  { line: ['#'], block: [] },
+      '.md':   { line: [], block: [] },
+      '.markdown': { line: [], block: [] },
+      '.txt':  { line: [], block: [] }
+    };
+
+    // ============================================================
+    // 状态
+    // ============================================================
+    let fs = null;
+    let path = null;
+    let ipcRenderer = null;
+    try {
+      fs = require('fs');
+      path = require('path');
+    } catch (e) {
+      // 非 Electron 环境
+    }
+    try {
+      ipcRenderer = require('electron').ipcRenderer;
+    } catch (e) {
+      // ipcRenderer 不可用
+    }
+
+    let allResults = [];          // 所有文件统计结果
+    let filteredResults = [];     // 当前过滤后的结果
+    let currentSort = { column: null, asc: false };
+    let isScanning = false;
+    let stopFlag = false;
+    let scanStartTime = 0;
+
+    // 大目录阈值：文件数超过此值时显示加载遮罩
+    const BIG_DIR_THRESHOLD = 500;
+    // localStorage 键与最近目录上限
+    const RECENT_DIRS_KEY = "password";
+    const MAX_RECENT_DIRS = 5;
+    // 当前活动的加载遮罩关闭函数
+    let activeLoadingClose = null;
+
+    // ============================================================
+    // 共享 UI 封装（兼容 crowl-ui.js 未加载完成时的回退）
+    // ============================================================
+
+    function showToast(message, type, opts) {
+      if (typeof window.crowlToast === 'function') {
+        window.crowlToast(message, type, opts);
+      } else {
+        // 回退：写入日志面板，避免静默丢失
+        log(message, type || 'info');
+      }
+    }
+
+    async function showConfirm(opts) {
+      if (typeof window.crowlConfirm === 'function') {
+        return await window.crowlConfirm(opts);
+      }
+      // 回退：crowl-ui.js 尚未就绪时，记录日志并按"取消"处理（保守默认）
+      const msg = (typeof opts === 'string') ? opts : (opts && opts.message) || '';
+      log('确认对话框不可用：' + msg, 'warning');
+      return false;
+    }
+
+    function showAlert(opts) {
+      if (typeof window.crowlAlert === 'function') {
+        return window.crowlAlert(opts);
+      }
+      const msg = (typeof opts === 'string') ? opts : (opts && opts.message) || '';
+      log(msg, 'warning');
+      return Promise.resolve(true);
+    }
+
+    function showLoading(text, subtext) {
+      if (activeLoadingClose) {
+        activeLoadingClose();
+        activeLoadingClose = null;
+      }
+      if (typeof window.crowlLoading === 'function') {
+        activeLoadingClose = window.crowlLoading(text, subtext);
+        return activeLoadingClose;
+      }
+      return function noop() {};
+    }
+
+    function hideLoading() {
+      if (activeLoadingClose) {
+        try { activeLoadingClose(); } catch (e) {}
+        activeLoadingClose = null;
+      }
+    }
+
+    function updateLoadingText(text, subtext) {
+      if (activeLoadingClose && typeof activeLoadingClose.setText === 'function') {
+        activeLoadingClose.setText(text, subtext);
+      }
+    }
+
+    // ============================================================
+    // 最近扫描目录管理（localStorage）
+    // ============================================================
+
+    const RecentDirs = {
+      list() {
+        try {
+          const raw = localStorage.getItem(RECENT_DIRS_KEY);
+          if (!raw) return [];
+          const arr = JSON.parse(raw);
+          return Array.isArray(arr) ? arr : [];
+        } catch (e) {
+          return [];
+        }
+      },
+      save(items) {
+        try {
+          localStorage.setItem(RECENT_DIRS_KEY, JSON.stringify(items));
+        } catch (e) {
+          // 静默失败（如隐私模式）
+        }
+      },
+      add(dirPath) {
+        if (!dirPath) return;
+        const items = this.list().filter(p => p.path !== dirPath);
+        items.unshift({ path: dirPath, time: Date.now() });
+        if (items.length > MAX_RECENT_DIRS) items.length = MAX_RECENT_DIRS;
+        this.save(items);
+        renderRecentDropdown();
+      },
+      clear() {
+        this.save([]);
+        renderRecentDropdown();
+      }
+    };
+
+    function formatRecentTime(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      const pad = (x) => String(x).padStart(2, '0');
+      const now = new Date();
+      const sameDay = d.toDateString() === now.toDateString();
+      if (sameDay) {
+        return `今天 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+      return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function renderRecentDropdown() {
+      const dropdown = document.getElementById('recentDropdown');
+      if (!dropdown) return;
+      const items = RecentDirs.list();
+      if (items.length === 0) {
+        dropdown.innerHTML = '<div class="recent-empty">暂无最近扫描记录</div>';
+        return;
+      }
+      let html = '<div class="recent-dropdown-header"><span>最近扫描</span>' +
+                 '<button class="recent-dropdown-clear" id="recentClearBtn" type="button">清空</button></div>';
+      for (const it of items) {
+        const safe = it.path.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        html += `<div class="recent-item" data-path="${safe}">` +
+                `<span class="recent-path"></span>` +
+                `<span class="recent-time">${formatRecentTime(it.time)}</span>` +
+                `</div>`;
+      }
+      dropdown.innerHTML = html;
+      // 写入 path 文本（防 XSS）
+      const pathEls = dropdown.querySelectorAll('.recent-item .recent-path');
+      const itemEls = dropdown.querySelectorAll('.recent-item');
+      items.forEach((it, i) => {
+        if (pathEls[i]) pathEls[i].textContent = it.path;
+        if (itemEls[i]) {
+          itemEls[i].title = it.path;
+          itemEls[i].addEventListener('click', () => {
+            document.getElementById('pathInput').value = it.path;
+            log(`已从最近记录载入路径: ${it.path}`, 'info');
+            hideRecentDropdown();
+            showToast('已载入路径，可点击"开始统计"', 'info', { duration: 2200 });
+          });
+        }
+      });
+      const clearBtn = document.getElementById('recentClearBtn');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const ok = await showConfirm({
+            title: '清空最近记录',
+            message: '确定要清空所有最近扫描记录吗？此操作不可撤销。',
+            confirmText: '清空',
+            cancelText: '取消',
+            tone: 'danger'
+          });
+          if (ok) {
+            RecentDirs.clear();
+            showToast('已清空最近扫描记录', 'success');
+            log('已清空最近扫描记录', 'info');
+          }
+        });
+      }
+    }
+
+    function showRecentDropdown() {
+      const dropdown = document.getElementById('recentDropdown');
+      if (!dropdown) return;
+      renderRecentDropdown();
+      dropdown.classList.remove('hidden');
+    }
+
+    function hideRecentDropdown() {
+      const dropdown = document.getElementById('recentDropdown');
+      if (dropdown) dropdown.classList.add('hidden');
+    }
+
+    function isRecentDropdownVisible() {
+      const dropdown = document.getElementById('recentDropdown');
+      return dropdown && !dropdown.classList.contains('hidden');
+    }
+
+    // ============================================================
+    // 帮助内容注册（含重试机制）
+    // ============================================================
+
+    function setupHelp() {
+      if (typeof crowlRegisterHelp !== 'function') {
+        // crowl-ui.js 尚未加载完成，稍后重试
+        setTimeout(setupHelp, 100);
+        return;
+      }
+      crowlRegisterHelp({
+        title: '帮助 · 代码统计工具',
+        about: {
+          name: '代码统计工具',
+          version: '1.0',
+          description: '快速统计代码库的文件数、代码行、注释行、空行与体积。支持 30+ 种语言、按扩展名聚合、饼图可视化、CSV/JSON 导出，并支持拖放文件夹自动扫描。',
+          author: 'Crowl Studio'
+        },
+        sections: [
+          {
+            title: '快捷键',
+            shortcuts: [
+              { action: '打开帮助', keys: 'F1' },
+              { action: '打开文件夹', keys: 'Ctrl + O' },
+              { action: '导出 CSV', keys: 'Ctrl + E' },
+              { action: '停止扫描', keys: 'Esc' }
+            ]
+          },
+          {
+            title: '使用说明',
+            body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                  '<li><b>选择路径</b>：点击「选择文件夹」/「选择文件」，或将文件夹直接拖入窗口。</li>' +
+                  '<li><b>开始统计</b>：点击「开始统计」或按 Ctrl+O 选择目录后自动开始。</li>' +
+                  '<li><b>停止</b>：扫描中可点击「停止」或按 Esc 中断。</li>' +
+                  '<li><b>过滤/排序</b>：在表格上方搜索框输入关键字过滤，点击表头按列排序。</li>' +
+                  '<li><b>导出</b>：扫描完成后点击「导出 CSV」/「导出 JSON」或按 Ctrl+E 导出 CSV。</li>' +
+                  '<li><b>最近</b>：最近扫描的 5 个目录自动保存在本地，可通过「最近 ▾」快速载入。</li>' +
+                  '</ol>'
+          },
+          {
+            title: '提示',
+            body: '<ul style="padding-left:18px;line-height:1.7;">' +
+                  '<li>支持 30+ 种语言（Python/JS/TS/Java/C/C++/Go/Rust/PHP/Ruby/SQL/HTML/CSS/Markdown 等）。</li>' +
+                  '<li>自动忽略 node_modules、.git、__pycache__、dist、build 等目录。</li>' +
+                  '<li>大目录扫描时显示加载遮罩，避免界面看起来卡死。</li>' +
+                  '<li>需要 Electron 环境以访问本地文件系统，纯浏览器中只能查看界面。</li>' +
+                  '</ul>'
+          }
+        ]
+      });
+    }
+
+    // ============================================================
+    // 状态栏更新
+    // ============================================================
+
+    function updateStatusbar(state, stats) {
+      const dot = document.getElementById('sbDot');
+      const statusEl = document.getElementById('sbStatus');
+      const filesEl = document.getElementById('sbFiles');
+      const codeEl = document.getElementById('sbCode');
+      const commentEl = document.getElementById('sbComment');
+      const blankEl = document.getElementById('sbBlank');
+      if (dot) {
+        dot.className = 'status-dot ' + (state || 'idle');
+      }
+      const stateText = {
+        idle: '就绪',
+        scanning: '扫描中…',
+        done: '完成',
+        error: '出错',
+        stopped: '已停止'
+      }[state || 'idle'] || '就绪';
+      if (statusEl) statusEl.textContent = stateText;
+      if (stats) {
+        if (filesEl) filesEl.textContent = formatNumber(stats.files || 0);
+        if (codeEl) codeEl.textContent = formatNumber(stats.code || 0);
+        if (commentEl) commentEl.textContent = formatNumber(stats.comment || 0);
+        if (blankEl) blankEl.textContent = formatNumber(stats.blank || 0);
+      }
+    }
+
+    function computeTotals(results) {
+      const files = results.length;
+      const code = results.reduce((s, r) => s + r.code, 0);
+      const comment = results.reduce((s, r) => s + r.comment, 0);
+      const blank = results.reduce((s, r) => s + r.blank, 0);
+      return { files, code, comment, blank };
+    }
+
+    // ============================================================
+    // 拖放遮罩控制
+    // ============================================================
+
+    let dragCounter = 0;
+
+    function showDragOverlay() {
+      const ov = document.getElementById('dragOverlay');
+      if (ov) ov.classList.add('active');
+    }
+
+    function hideDragOverlay() {
+      const ov = document.getElementById('dragOverlay');
+      if (ov) ov.classList.remove('active');
+    }
+
+    function hasFilesInTransfer(types) {
+      if (!types) return false;
+      for (let i = 0; i < types.length; i++) {
+        if (types[i] === 'Files') return true;
+      }
+      return false;
+    }
+
+    // ============================================================
+    // 工具函数
+    // ============================================================
+
+    function isCodeFile(filename) {
+      const ext = path ? path.extname(filename).toLowerCase() : getExt(filename);
+      return CODE_EXTENSIONS.has(ext);
+    }
+
+    function getExt(filename) {
+      const idx = filename.lastIndexOf('.');
+      if (idx < 0) return '';
+      return filename.substring(idx).toLowerCase();
+    }
+
+    function formatSize(bytes) {
+      if (bytes < 0) bytes = 0;
+      const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+      let val = bytes;
+      let i = 0;
+      while (val >= 1024 && i < units.length - 1) {
+        val /= 1024;
+        i++;
+      }
+      const digits = i === 0 ? 0 : 2;
+      return val.toFixed(digits) + ' ' + units[i];
+    }
+
+    function formatNumber(n) {
+      return n.toLocaleString('en-US');
+    }
+
+    function nowTimeStr() {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    // 日志输出
+    function log(message, level = 'info') {
+      const panel = document.getElementById('logPanel');
+      const line = document.createElement('div');
+      line.className = 'log-line';
+      line.innerHTML = `<span class="log-time">${nowTimeStr()}</span>` +
+                       `<span class="log-level ${level}">${level.toUpperCase()}</span>` +
+                       `<span class="log-msg"></span>`;
+      line.querySelector('.log-msg').textContent = message;
+      panel.appendChild(line);
+      panel.scrollTop = panel.scrollHeight;
+      // 控制日志条目上限，避免内存膨胀
+      while (panel.childElementCount > 500) {
+        panel.removeChild(panel.firstChild);
+      }
+    }
+
+    // ============================================================
+    // 行数分析
+    // ============================================================
+
+    function analyzeLines(content, ext) {
+      const config = COMMENT_CONFIG[ext] || { line: [], block: [] };
+      const lines = content.split(/\r\n|\r|\n/);
+      // 若文件以换行结尾，split 会产生一个空串元素，去掉它
+      if (lines.length > 0 && lines[lines.length - 1] === '' &&
+          content.length > 0 && /[\r\n]$/.test(content)) {
+        lines.pop();
+      }
+      let code = 0, comment = 0, blank = 0;
+      let inBlock = false;
+      let blockEnd = null;
+
+      for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i];
+        const trimmed = raw.trim();
+
+        if (!trimmed) {
+          if (inBlock) {
+            comment++;
+          } else {
+            blank++;
+          }
+          continue;
+        }
+
+        if (inBlock) {
+          // 检查块注释是否在此行结束
+          if (blockEnd && trimmed.indexOf(blockEnd) !== -1) {
+            inBlock = false;
+            // 检查结束符之后是否还有代码（简化：若有显著内容视为代码行，否则注释行）
+            const afterEnd = trimmed.substring(trimmed.indexOf(blockEnd) + blockEnd.length).trim();
+            if (afterEnd) {
+              code++;
+            } else {
+              comment++;
+            }
+          } else {
+            comment++;
+          }
+          continue;
+        }
+
+        // 检查是否以行注释开头
+        let isLineComment = false;
+        for (const lc of config.line) {
+          if (trimmed.startsWith(lc)) {
+            isLineComment = true;
+            break;
+          }
+        }
+        if (isLineComment) {
+          comment++;
+          continue;
+        }
+
+        // 检查是否以块注释开头
+        let blockStarted = false;
+        for (const [start, end] of config.block) {
+          if (trimmed.startsWith(start)) {
+            // 检查块是否在同一行结束
+            const endIdx = start.length < trimmed.length
+              ? trimmed.indexOf(end, start.length)
+              : -1;
+            if (endIdx !== -1) {
+              // 同行结束，检查结束符后是否有代码
+              const afterEnd = trimmed.substring(endIdx + end.length).trim();
+              if (afterEnd) {
+                code++;
+              } else {
+                comment++;
+              }
+            } else {
+              // 块注释跨行
+              inBlock = true;
+              blockEnd = end;
+              comment++;
+            }
+            blockStarted = true;
+            break;
+          }
+        }
+        if (blockStarted) continue;
+
+        // 否则视为代码行
+        code++;
+      }
+
+      return { total: lines.length, code, comment, blank };
+    }
+
+    // ============================================================
+    // 目录遍历
+    // ============================================================
+
+    function walkDirectory(dirPath, fileList) {
+      let entries;
+      try {
+        entries = fs.readdirSync(dirPath, { withFileTypes: true });
+      } catch (e) {
+        log(`无法读取目录 ${dirPath}: ${e.message}`, 'error');
+        return;
+      }
+      for (const entry of entries) {
+        if (stopFlag) return;
+        const fullPath = path.join(dirPath, entry.name);
+        if (entry.isDirectory()) {
+          if (IGNORE_DIRS.has(entry.name)) continue;
+          walkDirectory(fullPath, fileList);
+        } else if (entry.isFile()) {
+          if (isCodeFile(entry.name)) {
+            fileList.push(fullPath);
+          }
+        }
+      }
+    }
+
+    // ============================================================
+    // 扫描主流程
+    // ============================================================
+
+    async function startScan() {
+      const pathInput = document.getElementById('pathInput');
+      const target = pathInput.value.trim();
+
+      if (!target) {
+        showToast('未选择路径，请先选择文件夹或文件', 'warning');
+        log('未选择路径，请先选择文件夹或文件', 'warning');
+        return;
+      }
+      if (!fs || !path) {
+        showToast('当前环境不支持文件系统访问，请在 Electron 中打开', 'error', { duration: 5000 });
+        log('当前环境不支持 Node.js fs/path 模块，请在 Electron 中打开此页面', 'error');
+        return;
+      }
+
+      // 提前进入扫描态并更新状态栏
+      isScanning = true;
+      stopFlag = false;
+      scanStartTime = Date.now();
+      allResults = [];
+      setScanningUI(true);
+      updateStatusbar('scanning', { files: 0, code: 0, comment: 0, blank: 0 });
+      updateProgress(0, '正在扫描目录...');
+
+      // 收集要扫描的文件列表
+      let fileList = [];
+      let isDirectory = false;
+      try {
+        const stat = fs.statSync(target);
+        if (stat.isDirectory()) {
+          isDirectory = true;
+          log(`开始扫描目录: ${target}`, 'info');
+          // 大目录扫描可能耗时，显示加载遮罩
+          showLoading('正在扫描目录...', target);
+          // 让出主线程使遮罩渲染
+          await new Promise(r => setTimeout(r, 30));
+          walkDirectory(target, fileList);
+          hideLoading();
+        } else if (stat.isFile()) {
+          log(`开始扫描文件: ${target}`, 'info');
+          fileList.push(target);
+        } else {
+          hideLoading();
+          log(`不支持的路径类型: ${target}`, 'error');
+          showToast('不支持的路径类型', 'error');
+          isScanning = false;
+          setScanningUI(false);
+          updateStatusbar('error', computeTotals(allResults));
+          return;
+        }
+      } catch (e) {
+        hideLoading();
+        log(`路径无效或无法访问: ${e.message}`, 'error');
+        showToast(`路径无效或无法访问: ${e.message}`, 'error', { duration: 5000 });
+        isScanning = false;
+        setScanningUI(false);
+        updateStatusbar('error', computeTotals(allResults));
+        return;
+      }
+
+      // 用户在 walk 期间按了停止
+      if (stopFlag) {
+        hideLoading();
+        isScanning = false;
+        setScanningUI(false);
+        updateStatusbar('stopped', computeTotals(allResults));
+        log('用户中止扫描', 'warning');
+        return;
+      }
+
+      if (fileList.length === 0) {
+        log('未找到任何代码文件', 'warning');
+        showToast('未找到任何代码文件', 'warning');
+        updateProgress(100, '未找到代码文件');
+        isScanning = false;
+        setScanningUI(false);
+        updateStatusbar('idle', computeTotals(allResults));
+        return;
+      }
+
+      log(`共发现 ${fileList.length} 个代码文件，开始统计...`, 'info');
+      updateProgress(0, `0% - 准备处理 ${fileList.length} 个文件`);
+
+      let processed = 0;
+      let skipped = 0;
+
+      for (let i = 0; i < fileList.length; i++) {
+        if (stopFlag) {
+          log('用户中止扫描', 'warning');
+          break;
+        }
+        const filePath = fileList[i];
+        processed = i;
+
+        // 更新进度
+        const progress = Math.round(((i) / fileList.length) * 100);
+        updateProgress(progress, `${progress}% - 处理中 ${i + 1}/${fileList.length}`);
+        document.getElementById('currentFile').textContent = filePath;
+
+        try {
+          const fstat = fs.statSync(filePath);
+          const content = fs.readFileSync(filePath, 'utf-8');
+          const ext = path.extname(filePath).toLowerCase() || '(无扩展名)';
+          const stats = analyzeLines(content, ext);
+          allResults.push({
+            name: path.basename(filePath),
+            path: filePath,
+            ext: ext,
+            total: stats.total,
+            code: stats.code,
+            comment: stats.comment,
+            blank: stats.blank,
+            size: fstat.size
+          });
+        } catch (e) {
+          skipped++;
+          log(`无法读取文件 ${filePath}: ${e.message}`, 'error');
+        }
+
+        // 大目录时定期更新状态栏（每 50 个文件）
+        if (i > 0 && i % 50 === 0 && allResults.length > 0) {
+          updateStatusbar('scanning', computeTotals(allResults));
+        }
+
+        // 定期让出主线程，保持 UI 响应
+        if (i % 8 === 0) {
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+
+      // 完成
+      const elapsed = (Date.now() - scanStartTime) / 1000;
+      const finalProgress = stopFlag ? Math.round((processed + 1) / fileList.length * 100) : 100;
+      updateProgress(finalProgress, stopFlag
+        ? `已停止 - 处理 ${allResults.length}/${fileList.length}`
+        : `100% - 完成！共 ${allResults.length} 个文件，耗时 ${elapsed.toFixed(2)} 秒`);
+      document.getElementById('currentFile').textContent = '';
+
+      if (allResults.length > 0) {
+        log(`统计完成：${allResults.length} 个文件，跳过 ${skipped} 个，耗时 ${elapsed.toFixed(2)}s`, 'success');
+        showToast(`统计完成：${allResults.length} 个文件 · ${elapsed.toFixed(2)}s`, 'success');
+        // 保存最近扫描目录（仅目录扫描）
+        if (isDirectory) {
+          RecentDirs.add(target);
+        }
+      } else {
+        log('统计完成，但未获得任何有效结果', 'warning');
+        showToast('统计完成，但未获得任何有效结果', 'warning');
+      }
+
+      // 渲染结果
+      filteredResults = allResults.slice();
+      currentSort = { column: null, asc: false };
+      clearSortArrows();
+      renderSummary();
+      renderPieChart();
+      renderTable();
+
+      isScanning = false;
+      setScanningUI(false);
+      updateStatusbar(stopFlag ? 'stopped' : (allResults.length > 0 ? 'done' : 'idle'),
+                      computeTotals(allResults));
+    }
+
+    function stopScan() {
+      if (isScanning) {
+        stopFlag = true;
+        log('正在停止扫描...', 'info');
+        showToast('正在停止扫描...', 'info', { duration: 1500 });
+        updateStatusbar('stopped', computeTotals(allResults));
+      }
+    }
+
+    // ============================================================
+    // UI 更新
+    // ============================================================
+
+    function setScanningUI(scanning) {
+      document.getElementById('startBtn').disabled = scanning;
+      document.getElementById('stopBtn').disabled = !scanning;
+      document.getElementById('browseFolderBtn').disabled = scanning;
+      document.getElementById('browseFileBtn').disabled = scanning;
+      const hasResults = allResults.length > 0 && !scanning;
+      document.getElementById('exportCsvBtn').disabled = !hasResults;
+      document.getElementById('exportJsonBtn').disabled = !hasResults;
+    }
+
+    function updateProgress(percent, label) {
+      const clamped = Math.max(0, Math.min(100, percent));
+      document.getElementById('progressFill').style.width = clamped + '%';
+      document.getElementById('progressLabel').textContent = label;
+      if (isScanning && scanStartTime > 0) {
+        const elapsed = (Date.now() - scanStartTime) / 1000;
+        const done = allResults.length;
+        if (elapsed > 0 && done > 0) {
+          const fps = (done / elapsed).toFixed(1);
+          const lines = allResults.reduce((s, r) => s + r.total, 0);
+          const lps = Math.round(lines / elapsed);
+          document.getElementById('perfInfo').textContent =
+            `已处理 ${done} 文件 · ${fps} 文件/秒 · ${lps} 行/秒`;
+        }
+      } else if (!isScanning) {
+        document.getElementById('perfInfo').textContent = '';
+      }
+    }
+
+    function renderSummary() {
+      const total = allResults.length;
+      const lines = allResults.reduce((s, r) => s + r.total, 0);
+      const code = allResults.reduce((s, r) => s + r.code, 0);
+      const comment = allResults.reduce((s, r) => s + r.comment, 0);
+      const blank = allResults.reduce((s, r) => s + r.blank, 0);
+      const size = allResults.reduce((s, r) => s + r.size, 0);
+
+      document.getElementById('statFiles').textContent = formatNumber(total);
+      document.getElementById('statFilesSub').textContent = '个代码文件';
+      document.getElementById('statLines').textContent = formatNumber(lines);
+      document.getElementById('statLinesSub').textContent = `平均 ${total > 0 ? Math.round(lines / total) : 0} 行/文件`;
+      document.getElementById('statCode').textContent = formatNumber(code);
+      document.getElementById('statCodeSub').textContent = `占比 ${lines > 0 ? (code / lines * 100).toFixed(1) : 0}%`;
+      document.getElementById('statComment').textContent = formatNumber(comment);
+      document.getElementById('statCommentSub').textContent = `占比 ${lines > 0 ? (comment / lines * 100).toFixed(1) : 0}%`;
+      document.getElementById('statBlank').textContent = formatNumber(blank);
+      document.getElementById('statBlankSub').textContent = `占比 ${lines > 0 ? (blank / lines * 100).toFixed(1) : 0}%`;
+      document.getElementById('statSize').textContent = formatSize(size);
+      document.getElementById('statSizeSub').textContent = `平均 ${total > 0 ? formatSize(size / total) : '0 B'}/文件`;
+
+      // 同步更新状态栏数值（不改变状态）
+      const dot = document.getElementById('sbDot');
+      const currentState = dot ? (dot.className.replace('status-dot ', '') || 'idle') : 'idle';
+      updateStatusbar(currentState, { files: total, code, comment, blank });
+    }
+
+    // ============================================================
+    // 饼图绘制（Canvas）
+    // ============================================================
+
+    function renderPieChart() {
+      const canvas = document.getElementById('pieChart');
+      const ctx = canvas.getContext('2d');
+      const legend = document.getElementById('chartLegend');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (allResults.length === 0) {
+        legend.innerHTML = '<div class="chart-empty">暂无数据，请先执行统计</div>';
+        return;
+      }
+
+      // 按扩展名汇总文件数
+      const extCount = {};
+      for (const r of allResults) {
+        extCount[r.ext] = (extCount[r.ext] || 0) + 1;
+      }
+      const entries = Object.entries(extCount).sort((a, b) => b[1] - a[1]);
+      const total = allResults.length;
+
+      // 绘制饼图
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const radius = Math.min(cx, cy) - 8;
+      const innerRadius = radius * 0.55; // 环形
+
+      let startAngle = -Math.PI / 2;
+      for (const [ext, count] of entries) {
+        const sliceAngle = (count / total) * Math.PI * 2;
+        const color = FILE_COLORS[ext] || '#94A3B8';
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, startAngle + sliceAngle);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+
+        startAngle += sliceAngle;
+      }
+
+      // 中心镂空（绘制白色圆）
+      ctx.beginPath();
+      ctx.arc(cx, cy, innerRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+
+      // 中心文字
+      ctx.fillStyle = '#1E293B';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(formatNumber(total), cx, cy - 6);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('个文件', cx, cy + 12);
+
+      // 图例
+      legend.innerHTML = '';
+      for (const [ext, count] of entries) {
+        const pct = (count / total * 100).toFixed(1);
+        const color = FILE_COLORS[ext] || '#94A3B8';
+        const item = document.createElement('div');
+        item.className = 'legend-item';
+        item.innerHTML =
+          `<span class="legend-swatch" style="background:${color}"></span>` +
+          `<span class="legend-label"></span>` +
+          `<span class="legend-value">${count} · ${pct}%</span>`;
+        item.querySelector('.legend-label').textContent = ext;
+        legend.appendChild(item);
+      }
+    }
+
+    // ============================================================
+    // 表格渲染与排序
+    // ============================================================
+
+    function clearSortArrows() {
+      document.querySelectorAll('.results-table th').forEach(th => {
+        th.classList.remove('sort-active');
+        const arrow = th.querySelector('.sort-arrow');
+        if (arrow) arrow.textContent = '▼';
+      });
+    }
+
+    function applySort(results) {
+      if (!currentSort.column) return results;
+      const col = currentSort.column;
+      const asc = currentSort.asc;
+      const sorted = results.slice();
+      sorted.sort((a, b) => {
+        let va = a[col];
+        let vb = b[col];
+        // 数值列
+        if (['total', 'code', 'comment', 'blank', 'size'].includes(col)) {
+          va = Number(va); vb = Number(vb);
+          return asc ? va - vb : vb - va;
+        }
+        // 字符串列
+        va = String(va).toLowerCase();
+        vb = String(vb).toLowerCase();
+        if (va < vb) return asc ? -1 : 1;
+        if (va > vb) return asc ? 1 : -1;
+        return 0;
+      });
+      return sorted;
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('tableBody');
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      let rows = allResults;
+      if (query) {
+        rows = rows.filter(r =>
+          r.name.toLowerCase().includes(query) ||
+          r.path.toLowerCase().includes(query) ||
+          r.ext.toLowerCase().includes(query)
+        );
+      }
+      filteredResults = applySort(rows);
+
+      document.getElementById('resultCount').textContent =
+        `${filteredResults.length} 个结果` + (query ? ` (从 ${allResults.length} 中过滤)` : '');
+
+      if (filteredResults.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="table-empty">' +
+          (allResults.length === 0 ? '暂无数据，请选择文件夹或文件后点击"开始统计"' : '没有匹配的文件') +
+          '</td></tr>';
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      for (const r of filteredResults) {
+        const tr = document.createElement('tr');
+        const color = FILE_COLORS[r.ext] || '#888888';
+        tr.innerHTML =
+          `<td class="name-cell"></td>` +
+          `<td class="path-cell" title=""></td>` +
+          `<td><span class="ext-tag" style="background:${color}22;color:${color}">${r.ext}</span></td>` +
+          `<td class="num">${formatNumber(r.total)}</td>` +
+          `<td class="num">${formatNumber(r.code)}</td>` +
+          `<td class="num">${formatNumber(r.comment)}</td>` +
+          `<td class="num">${formatNumber(r.blank)}</td>` +
+          `<td class="num">${formatSize(r.size)}</td>`;
+        // 使用 textContent 防止 XSS
+        tr.cells[0].textContent = r.name;
+        tr.cells[1].textContent = r.path;
+        tr.cells[1].title = r.path;
+        frag.appendChild(tr);
+      }
+      tbody.innerHTML = '';
+      tbody.appendChild(frag);
+    }
+
+    function handleSort(column) {
+      if (currentSort.column === column) {
+        currentSort.asc = !currentSort.asc;
+      } else {
+        currentSort.column = column;
+        currentSort.asc = false;
+      }
+      // 更新箭头显示
+      clearSortArrows();
+      const th = document.querySelector(`.results-table th[data-sort="${column}"]`);
+      if (th) {
+        th.classList.add('sort-active');
+        const arrow = th.querySelector('.sort-arrow');
+        if (arrow) arrow.textContent = currentSort.asc ? '▲' : '▼';
+      }
+      renderTable();
+    }
+
+    // ============================================================
+    // 导出
+    // ============================================================
+
+    function exportCSV() {
+      if (allResults.length === 0) {
+        log('没有可导出的数据', 'warning');
+        showToast('没有可导出的数据', 'warning');
+        return;
+      }
+      const headers = ['文件名', '路径', '类型', '总行数', '代码行', '注释行', '空行', '大小(字节)'];
+      const rows = allResults.map(r => [
+        r.name, r.path, r.ext, r.total, r.code, r.comment, r.blank, r.size
+      ]);
+
+      const esc = (v) => {
+        const s = String(v);
+        if (/[",\n\r]/.test(s)) {
+          return '"' + s.replace(/"/g, '""') + '"';
+        }
+        return s;
+      };
+      let csv = '\uFEFF' + headers.map(esc).join(',') + '\n';
+      for (const row of rows) {
+        csv += row.map(esc).join(',') + '\n';
+      }
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const ts = formatTimestampForFile();
+      downloadBlob(blob, `code_stats_${ts}.csv`);
+      log(`已导出 CSV: code_stats_${ts}.csv (${allResults.length} 行)`, 'success');
+      showToast(`已导出 CSV：${allResults.length} 行`, 'success');
+    }
+
+    function exportJSON() {
+      if (allResults.length === 0) {
+        log('没有可导出的数据', 'warning');
+        showToast('没有可导出的数据', 'warning');
+        return;
+      }
+      const extStats = {};
+      for (const r of allResults) {
+        if (!extStats[r.ext]) extStats[r.ext] = { files: 0, lines: 0, code: 0, comment: 0, blank: 0, size: 0 };
+        const s = extStats[r.ext];
+        s.files++;
+        s.lines += r.total;
+        s.code += r.code;
+        s.comment += r.comment;
+        s.blank += r.blank;
+        s.size += r.size;
+      }
+      const totalLines = allResults.reduce((s, r) => s + r.total, 0);
+      const totalCode = allResults.reduce((s, r) => s + r.code, 0);
+      const totalComment = allResults.reduce((s, r) => s + r.comment, 0);
+      const totalBlank = allResults.reduce((s, r) => s + r.blank, 0);
+      const totalSize = allResults.reduce((s, r) => s + r.size, 0);
+
+      const data = {
+        export_time: new Date().toLocaleString('zh-CN'),
+        export_version: '2.0',
+        statistics: {
+          total_files: allResults.length,
+          total_lines: totalLines,
+          total_code_lines: totalCode,
+          total_comment_lines: totalComment,
+          total_blank_lines: totalBlank,
+          total_size: totalSize,
+          avg_lines: allResults.length > 0 ? Math.round(totalLines / allResults.length) : 0,
+          avg_size: allResults.length > 0 ? Math.round(totalSize / allResults.length) : 0,
+          elapsed_seconds: scanStartTime > 0 ? (Date.now() - scanStartTime) / 1000 : 0
+        },
+        extension_stats: extStats,
+        files: allResults.map(r => ({
+          name: r.name,
+          path: r.path,
+          ext: r.ext,
+          total_lines: r.total,
+          code_lines: r.code,
+          comment_lines: r.comment,
+          blank_lines: r.blank,
+          size: r.size
+        }))
+      };
+      const json = JSON.stringify(data, null, 2);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const ts = formatTimestampForFile();
+      downloadBlob(blob, `code_stats_${ts}.json`);
+      log(`已导出 JSON: code_stats_${ts}.json (${allResults.length} 个文件)`, 'success');
+      showToast(`已导出 JSON：${allResults.length} 个文件`, 'success');
+    }
+
+    function formatTimestampForFile() {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // ============================================================
+    // 文件选择
+    // ============================================================
+
+    function handleFolderInput() {
+      const input = document.getElementById('folderInput');
+      if (input.files && input.files.length > 0) {
+        // Electron 中 File 对象带 path 属性（绝对路径）
+        const firstFile = input.files[0];
+        let folderPath = '';
+        if (firstFile.path) {
+          // 从第一个文件的路径推导出目录
+          folderPath = path ? path.dirname(firstFile.path) : firstFile.path.substring(0, firstFile.path.lastIndexOf(path?.sep || '\\'));
+        }
+        document.getElementById('pathInput').value = folderPath;
+        log(`已选择文件夹: ${folderPath}`, 'info');
+        if (folderPath) showToast('已选择文件夹，可点击"开始统计"', 'info', { duration: 2200 });
+      }
+      // 重置 input 以便重复选择同一目录
+      input.value = '';
+    }
+
+    function handleFileInput() {
+      const input = document.getElementById('fileInput');
+      if (input.files && input.files.length > 0) {
+        if (input.files.length === 1) {
+          const f = input.files[0];
+          document.getElementById('pathInput').value = f.path || f.name;
+          log(`已选择文件: ${f.path || f.name}`, 'info');
+          showToast('已选择文件', 'info', { duration: 1800 });
+        } else {
+          // 多选：使用第一个文件的目录
+          const f = input.files[0];
+          if (f.path && path) {
+            document.getElementById('pathInput').value = path.dirname(f.path);
+            log(`已选择 ${input.files.length} 个文件，将扫描目录: ${path.dirname(f.path)}`, 'info');
+            showToast(`已选择 ${input.files.length} 个文件`, 'info', { duration: 2000 });
+          } else {
+            document.getElementById('pathInput').value = f.path || f.name;
+            log(`已选择 ${input.files.length} 个文件`, 'info');
+            showToast(`已选择 ${input.files.length} 个文件`, 'info', { duration: 2000 });
+          }
+        }
+      }
+      input.value = '';
+    }
+
+    // 尝试通过 ipcRenderer 调用原生对话框
+    async function browseWithDialog(isFolder) {
+      if (!ipcRenderer) return false;
+      try {
+        const result = await ipcRenderer.invoke('cc-show-open-dialog', {
+          title: isFolder ? '选择要统计的文件夹' : '选择要统计的文件',
+          properties: isFolder ? ['openDirectory'] : ['openFile', 'multiSelections']
+        });
+        if (result && !result.canceled && result.filePaths && result.filePaths.length > 0) {
+          document.getElementById('pathInput').value = result.filePaths[0];
+          log(`已选择${isFolder ? '文件夹' : '文件'}: ${result.filePaths[0]}`, 'info');
+          showToast(`已选择${isFolder ? '文件夹' : '文件'}`, 'info', { duration: 1800 });
+          return true;
+        }
+      } catch (e) {
+        // 主进程未注册该 IPC handler，回退到 input
+        log('原生对话框不可用，使用内置选择器', 'info');
+      }
+      return false;
+    }
+
+    // 触发"打开文件夹"流程：优先原生对话框，否则触发隐藏 input
+    async function triggerOpenFolder() {
+      const used = await browseWithDialog(true);
+      if (!used) {
+        document.getElementById('folderInput').click();
+      }
+    }
+
+    // 拖放文件夹处理：从 File 对象推导出目录路径
+    function getDirPathFromFile(file) {
+      if (!file) return '';
+      if (file.path) {
+        // Electron 中 File 对象携带绝对路径
+        return path ? path.dirname(file.path) : file.path.substring(0, file.path.lastIndexOf(path?.sep || '\\'));
+      }
+      // 浏览器环境无法获取绝对路径，使用 webkitRelativePath
+      const rel = file.webkitRelativePath || '';
+      if (rel && rel.indexOf('/') > 0) {
+        return rel.substring(0, rel.indexOf('/'));
+      }
+      return file.name || '';
+    }
+
+    // ============================================================
+    // 事件绑定
+    // ============================================================
+
+    document.addEventListener('DOMContentLoaded', () => {
+      log('代码统计工具已就绪', 'info');
+      if (!fs) {
+        log('警告：未检测到 Node.js fs 模块，请在 Electron (nodeIntegration: true) 环境中运行', 'warning');
+        showToast('当前环境不支持文件系统，请在 Electron 中打开', 'warning', { duration: 5000 });
+      }
+
+      // 初始化状态栏与最近目录下拉
+      updateStatusbar('idle', { files: 0, code: 0, comment: 0, blank: 0 });
+      renderRecentDropdown();
+
+      // 注册帮助内容（F1 + FAB）—— crowl-ui.js 加载完成会自动注入
+      setupHelp();
+
+      document.getElementById('browseFolderBtn').addEventListener('click', async () => {
+        // 优先尝试原生对话框
+        const used = await browseWithDialog(true);
+        if (!used) {
+          document.getElementById('folderInput').click();
+        }
+      });
+
+      document.getElementById('browseFileBtn').addEventListener('click', async () => {
+        const used = await browseWithDialog(false);
+        if (!used) {
+          document.getElementById('fileInput').click();
+        }
+      });
+
+      document.getElementById('folderInput').addEventListener('change', handleFolderInput);
+      document.getElementById('fileInput').addEventListener('change', handleFileInput);
+
+      document.getElementById('startBtn').addEventListener('click', () => {
+        if (isScanning) return;
+        startScan();
+      });
+      document.getElementById('stopBtn').addEventListener('click', stopScan);
+
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
+      document.getElementById('exportJsonBtn').addEventListener('click', exportJSON);
+
+      document.getElementById('searchInput').addEventListener('input', () => {
+        renderTable();
+      });
+
+      // 表头排序
+      document.querySelectorAll('.results-table th[data-sort]').forEach(th => {
+        th.addEventListener('click', () => {
+          handleSort(th.getAttribute('data-sort'));
+        });
+      });
+
+      // ============================================================
+      // 最近目录下拉
+      // ============================================================
+      const recentBtn = document.getElementById('recentBtn');
+      const recentDropdown = document.getElementById('recentDropdown');
+      if (recentBtn) {
+        recentBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isRecentDropdownVisible()) {
+            hideRecentDropdown();
+          } else {
+            showRecentDropdown();
+          }
+        });
+      }
+      // 点击外部关闭下拉
+      document.addEventListener('click', (e) => {
+        if (!isRecentDropdownVisible()) return;
+        if (recentDropdown && !recentDropdown.contains(e.target) &&
+            recentBtn && !recentBtn.contains(e.target)) {
+          hideRecentDropdown();
+        }
+      });
+      // Esc 关闭下拉
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && isRecentDropdownVisible()) {
+          hideRecentDropdown();
+        }
+      });
+
+      // ============================================================
+      // 键盘快捷键：Ctrl+O 打开目录 / Ctrl+E 导出 CSV / Esc 停止扫描
+      // （F1 由 crowlRegisterHelp 自动绑定打开帮助面板）
+      // ============================================================
+      window.addEventListener('keydown', (e) => {
+        // Ctrl+O：打开文件夹（避免与浏览器保存冲突，preventDefault）
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+            (e.key === 'o' || e.key === 'O')) {
+          e.preventDefault();
+          if (!isScanning) {
+            triggerOpenFolder();
+          } else {
+            showToast('扫描进行中，请先停止', 'warning', { duration: 2000 });
+          }
+          return;
+        }
+        // Ctrl+E：导出 CSV
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+            (e.key === 'e' || e.key === 'E')) {
+          e.preventDefault();
+          if (!document.getElementById('exportCsvBtn').disabled) {
+            exportCSV();
+          } else {
+            showToast('暂无可导出的数据，请先扫描', 'warning', { duration: 2000 });
+          }
+          return;
+        }
+        // Ctrl+S：屏蔽浏览器默认保存（避免误触）
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+            (e.key === 's' || e.key === 'S')) {
+          e.preventDefault();
+          return;
+        }
+        // Esc：停止扫描（或关闭下拉，已上面处理）
+        if (e.key === 'Escape') {
+          if (isScanning) {
+            e.preventDefault();
+            stopScan();
+          }
+        }
+      });
+
+      // ============================================================
+      // 拖放文件夹自动扫描
+      // ============================================================
+      const dragOverlay = document.getElementById('dragOverlay');
+      window.addEventListener('dragenter', (e) => {
+        if (!hasFilesInTransfer(e.dataTransfer && e.dataTransfer.types)) return;
+        e.preventDefault();
+        dragCounter++;
+        showDragOverlay();
+      });
+      window.addEventListener('dragover', (e) => {
+        if (!hasFilesInTransfer(e.dataTransfer && e.dataTransfer.types)) return;
+        e.preventDefault();
+        if (e.dataTransfer) {
+          // 显示为"复制"光标
+          e.dataTransfer.dropEffect = 'copy';
+        }
+      });
+      window.addEventListener('dragleave', (e) => {
+        if (!hasFilesInTransfer(e.dataTransfer && e.dataTransfer.types)) return;
+        dragCounter--;
+        if (dragCounter <= 0) {
+          dragCounter = 0;
+          hideDragOverlay();
+        }
+      });
+      window.addEventListener('drop', async (e) => {
+        if (!hasFilesInTransfer(e.dataTransfer && e.dataTransfer.types)) return;
+        e.preventDefault();
+        dragCounter = 0;
+        hideDragOverlay();
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (!files || files.length === 0) return;
+        if (isScanning) {
+          showToast('扫描进行中，请先停止再拖入文件夹', 'warning', { duration: 2500 });
+          return;
+        }
+        // 取第一个文件的目录作为扫描目标
+        const firstFile = files[0];
+        const dirPath = getDirPathFromFile(firstFile);
+        if (!dirPath) {
+          showToast('无法获取拖入文件夹的路径', 'error', { duration: 3000 });
+          log('拖放：未能从 File 对象推导出目录路径', 'warning');
+          return;
+        }
+        document.getElementById('pathInput').value = dirPath;
+        log(`已通过拖放入目录: ${dirPath}`, 'info');
+        showToast(`开始扫描: ${dirPath}`, 'info', { duration: 2000 });
+        // 自动开始扫描
+        await new Promise(r => setTimeout(r, 50));
+        startScan();
+      });
+    });
+  </script>
+</body>
+</html>

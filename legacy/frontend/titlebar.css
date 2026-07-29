@@ -1,0 +1,107 @@
+/* ============================================================
+ * Crowl - 自定义标题栏样式
+ * 设计风格：浅蓝白极简风 · 科技感
+ * 所有无边框窗口（chat/settings/intro/monitor）共用
+ * ============================================================ */
+
+.crowl-titlebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 16px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+  border-bottom: 1px solid #EDF2F7;
+  -webkit-app-region: drag;
+  user-select: none;
+  z-index: 9999;
+  box-shadow: 0 1px 3px rgba(59, 130, 246, 0.04);
+}
+
+.crowl-titlebar-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1E293B;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.3px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crowl-titlebar-title::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 14px;
+  background: linear-gradient(180deg, #60A5FA 0%, #06B6D4 100%);
+  border-radius: 2px;
+  box-shadow: 0 0 6px rgba(59, 130, 246, 0.35);
+  flex-shrink: 0;
+}
+
+.crowl-titlebar-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+
+.crowl-titlebar-btn {
+  width: 32px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #64748B;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background 0.15s, color 0.15s;
+  font-size: 12px;
+  font-family: var(--font-family, inherit);
+  padding: 0;
+}
+
+.crowl-titlebar-btn:hover {
+  background: #EFF6FF;
+  color: #2563EB;
+}
+
+.crowl-titlebar-btn:active {
+  background: #DBEAFE;
+  transform: scale(0.95);
+}
+
+.crowl-titlebar-btn.crowl-close:hover {
+  background: #EF4444;
+  color: #FFFFFF;
+}
+
+.crowl-titlebar-btn.crowl-close:active {
+  background: #DC2626;
+}
+
+.crowl-titlebar-btn svg {
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+
+.crowl-titlebar-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 窗口内容区域需要下移，避免被标题栏遮挡 */
+body.with-crowl-titlebar {
+  padding-top: 36px;
+}

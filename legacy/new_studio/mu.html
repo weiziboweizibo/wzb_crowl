@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>简谱绘制器</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <script src="../frontend/titlebar.js"></script>
+  <script src="../frontend/click-sound.js"></script>
+  <style>
+    /* ============================================================
+     * 简谱绘制器 - 专属样式
+     * 设计风格：浅蓝白配色 · 浅色极简风 · 科技感
+     * 功能：五线谱绘制、音符编辑、虚拟钢琴、MIDI 播放/导出
+     * ============================================================ */
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-family);
+    }
+
+    body {
+      padding-top: 36px;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-secondary);
+    }
+
+    /* === 主容器 === */
+    .mu-app {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 12px;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    /* === 顶部工具栏 === */
+    .mu-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .mu-tb-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mu-tb-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 4px;
+    }
+
+    .mu-tb-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      user-select: none;
+      white-space: nowrap;
+    }
+    .mu-tb-btn:hover {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+    }
+    .mu-tb-btn:active { transform: scale(0.96); }
+    .mu-tb-btn.active {
+      background: var(--primary-bg);
+      border-color: var(--primary);
+      color: var(--primary-dark);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+    }
+    .mu-tb-btn svg { width: 13px; height: 13px; }
+
+    .mu-tb-label {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      margin-right: 2px;
+    }
+
+    .mu-tb-input {
+      width: 42px;
+      padding: 3px 6px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      text-align: center;
+      color: var(--text-primary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color var(--transition-fast);
+    }
+    .mu-tb-input:focus { border-color: var(--primary-light); }
+
+    /* === 内容区域 === */
+    .mu-content {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 160px 1fr 200px;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    /* === 左侧面板 === */
+    .mu-left {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+
+    .mu-panel {
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+      padding: 8px 10px;
+    }
+
+    .mu-panel-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .mu-panel-title::before {
+      content: '';
+      width: 3px;
+      height: 12px;
+      background: linear-gradient(180deg, var(--primary-light), var(--primary-dark));
+      border-radius: 2px;
+    }
+
+    .mu-symbols-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+
+    .mu-sym-btn {
+      padding: 6px 4px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      text-align: center;
+      user-select: none;
+    }
+    .mu-sym-btn:hover {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+    }
+    .mu-sym-btn.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      border-color: var(--primary-dark);
+      color: #fff;
+    }
+
+    /* === 虚拟钢琴 === */
+    .mu-piano {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .mu-piano-row {
+      display: flex;
+      gap: 2px;
+    }
+    .mu-piano-key {
+      flex: 1;
+      padding: 8px 2px;
+      font-size: 10px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      border-radius: 4px;
+      user-select: none;
+      transition: all 0.08s ease;
+      border: 1px solid var(--border);
+    }
+    .mu-piano-key.white {
+      background: linear-gradient(180deg, #fff 0%, #f1f5f9 100%);
+      color: var(--text-primary);
+    }
+    .mu-piano-key.black {
+      background: linear-gradient(180deg, #475569 0%, #334155 100%);
+      color: #fff;
+      border-color: #1e293b;
+    }
+    .mu-piano-key:hover { transform: translateY(1px); }
+    .mu-piano-key:active { transform: scale(0.93); }
+    .mu-piano-key.white:active { background: var(--primary-bg); }
+    .mu-piano-key.black:active { background: var(--primary-dark); }
+
+    /* === 中间编辑区 === */
+    .mu-center {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .mu-editor-wrap {
+      flex: 1;
+      position: relative;
+      background: #fff;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .mu-canvas-scroll {
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      background: #fff;
+    }
+
+    .mu-canvas-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+    .mu-canvas-scroll::-webkit-scrollbar-track { background: var(--bg-tertiary); }
+    .mu-canvas-scroll::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 5px;
+    }
+    .mu-canvas-scroll::-webkit-scrollbar-thumb:hover { background: var(--text-tertiary); }
+
+    #muCanvas {
+      display: block;
+      background: #fff;
+    }
+
+    /* === 轨道标签 === */
+    .mu-tracks {
+      display: flex;
+      gap: 4px;
+      padding: 4px 6px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+      align-items: center;
+    }
+    .mu-track-tab {
+      padding: 4px 12px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      user-select: none;
+    }
+    .mu-track-tab:hover { border-color: var(--primary-light); }
+    .mu-track-tab.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      border-color: var(--primary-dark);
+    }
+    .mu-track-add {
+      padding: 4px 8px;
+      font-size: 14px;
+      color: var(--primary);
+      background: var(--primary-bg);
+      border: 1px dashed var(--primary-light);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+    .mu-track-add:hover { background: var(--primary); color: #fff; }
+
+    /* === 播放控制 === */
+    .mu-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    .mu-play-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      color: var(--text-secondary);
+      background: var(--bg-tertiary);
+    }
+    .mu-play-btn:hover { background: var(--primary-bg); color: var(--primary); }
+    .mu-play-btn:active { transform: scale(0.92); }
+    .mu-play-btn.primary {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+    }
+    .mu-play-btn.primary:hover { box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4); }
+    .mu-play-btn svg { width: 14px; height: 14px; }
+
+    .mu-progress-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .mu-progress {
+      flex: 1;
+      height: 6px;
+      background: var(--bg-tertiary);
+      border-radius: 3px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+    .mu-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary-light), var(--primary));
+      border-radius: 3px;
+      transition: width 0.1s linear;
+    }
+    .mu-time {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-tertiary);
+      min-width: 76px;
+      text-align: center;
+    }
+
+    .mu-vol-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .mu-vol-wrap svg { width: 14px; height: 14px; color: var(--text-tertiary); }
+    .mu-vol {
+      width: 70px;
+      height: 4px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--bg-tertiary);
+      border-radius: 2px;
+      outline: none;
+    }
+    .mu-vol::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      background: var(--primary);
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .mu-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+    .mu-toggle input { accent-color: var(--primary); }
+
+    /* === 右侧面板 === */
+    .mu-right {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+
+    .mu-field {
+      margin-bottom: 8px;
+    }
+    .mu-field:last-child { margin-bottom: 0; }
+    .mu-field-label {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      margin-bottom: 3px;
+      display: block;
+    }
+    .mu-field-value {
+      font-size: 11px;
+      color: var(--primary);
+      font-weight: 600;
+      text-align: center;
+    }
+    .mu-select {
+      width: 100%;
+      padding: 4px 6px;
+      font-size: 11px;
+      color: var(--text-primary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      cursor: pointer;
+    }
+    .mu-select:focus { border-color: var(--primary-light); }
+
+    .mu-range {
+      width: 100%;
+      height: 4px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--bg-tertiary);
+      border-radius: 2px;
+      outline: none;
+    }
+    .mu-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      background: linear-gradient(135deg, var(--primary-light), var(--primary));
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(59, 130, 246, 0.3);
+    }
+
+    /* === 状态栏 === */
+    .mu-statusbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 3px 10px;
+      font-size: 11px;
+      color: var(--text-tertiary);
+      background: rgba(255, 255, 255, 0.7);
+      border-top: 1px solid var(--border-light);
+      flex-shrink: 0;
+    }
+    .mu-statusbar .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 4px;
+    }
+    .mu-statusbar .dot.green { background: var(--success); }
+    .mu-statusbar .dot.gray { background: var(--text-tertiary); }
+    .mu-statusbar .spacer { flex: 1; }
+
+    /* === 空状态提示 === */
+    .mu-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--text-tertiary);
+      pointer-events: none;
+      opacity: 0.5;
+    }
+    .mu-empty svg { width: 48px; height: 48px; }
+    .mu-empty p { font-size: 13px; margin: 0; }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <script src="../frontend/crowl-ui.js"></script>
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+
+  <div class="mu-app">
+    <!-- ========== 顶部工具栏 ========== -->
+    <div class="mu-toolbar">
+      <!-- 文件操作 -->
+      <div class="mu-tb-group">
+        <button class="mu-tb-btn" id="btnNew" title="新建项目">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3h6l4 4v6H3z"/><path d="M9 3v4h4"/></svg>新建
+        </button>
+        <button class="mu-tb-btn" id="btnOpen" title="打开项目">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h5l2 2h5v7H2z"/></svg>打开
+        </button>
+        <button class="mu-tb-btn" id="btnSave" title="保存项目">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3h8l2 2v8H3z"/><path d="M5 3v4h5V3"/><path d="M5 9h6v4H5z"/></svg>保存
+        </button>
+        <button class="mu-tb-btn" id="btnExportMidi" title="导出 MIDI 文件">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 1H3v14h10V5z"/><path d="M9 1v4h4"/><path d="M6 9l2-2 2 2-2 2z"/></svg>MIDI
+        </button>
+      </div>
+
+      <div class="mu-tb-divider"></div>
+
+      <!-- 编辑工具 -->
+      <div class="mu-tb-group">
+        <button class="mu-tb-btn active" id="btnAddNote" title="添加音符模式">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5" cy="11" r="2.5"/><path d="M7.5 11V4l4-1v7"/><path d="M7.5 6l4-1"/></svg>音符
+        </button>
+        <button class="mu-tb-btn" id="btnAddRest" title="添加休止符模式">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5h8M4 8h8M4 11h8"/></svg>休止
+        </button>
+        <button class="mu-tb-btn" id="btnDelete" title="删除模式">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5h10M5 5V3h6v2M6 8v4M10 8v4M4 5l1 8h6l1-8"/></svg>删除
+        </button>
+        <button class="mu-tb-btn" id="btnSelect" title="选择移动模式">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 2l10 6-4 1-2 4z"/></svg>选择
+        </button>
+      </div>
+
+      <div class="mu-tb-divider"></div>
+
+      <!-- 撤销重做 -->
+      <div class="mu-tb-group">
+        <button class="mu-tb-btn" id="btnUndo" title="撤销 (Ctrl+Z)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 8h7a3 3 0 010 6H6"/><path d="M3 8l3-3M3 8l3 3"/></svg>撤销
+        </button>
+        <button class="mu-tb-btn" id="btnRedo" title="重做 (Ctrl+Y)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 8H6a3 3 0 000 6h4"/><path d="M13 8l-3-3M13 8l-3 3"/></svg>重做
+        </button>
+      </div>
+
+      <div class="mu-tb-divider"></div>
+
+      <!-- BPM -->
+      <div class="mu-tb-group">
+        <span class="mu-tb-label">BPM</span>
+        <input type="number" class="mu-tb-input" id="inpBpm" value="120" min="20" max="300">
+      </div>
+
+      <div class="mu-tb-divider"></div>
+
+      <!-- 拍号 -->
+      <div class="mu-tb-group">
+        <span class="mu-tb-label">拍号</span>
+        <input type="number" class="mu-tb-input" id="inpTsNum" value="4" min="1" max="32" style="width:32px">
+        <span style="color:var(--text-tertiary)">/</span>
+        <input type="number" class="mu-tb-input" id="inpTsDen" value="4" min="1" max="32" style="width:32px">
+      </div>
+    </div>
+
+    <!-- ========== 内容区 ========== -->
+    <div class="mu-content">
+      <!-- 左侧面板 -->
+      <div class="mu-left">
+        <div class="mu-panel">
+          <div class="mu-panel-title">乐谱元素</div>
+          <div class="mu-symbols-grid" id="symbolsGrid"></div>
+        </div>
+        <div class="mu-panel">
+          <div class="mu-panel-title">虚拟钢琴</div>
+          <div class="mu-piano" id="virtualPiano"></div>
+        </div>
+      </div>
+
+      <!-- 中间编辑区 -->
+      <div class="mu-center">
+        <!-- 轨道标签 -->
+        <div class="mu-tracks" id="tracksBar">
+          <span class="mu-tb-label">轨道:</span>
+        </div>
+
+        <!-- Canvas 编辑区 -->
+        <div class="mu-editor-wrap">
+          <div class="mu-canvas-scroll" id="canvasScroll">
+            <canvas id="muCanvas"></canvas>
+          </div>
+          <div class="mu-empty" id="emptyHint" style="display:none">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <p>点击画布添加音符</p>
+          </div>
+        </div>
+
+        <!-- 播放控制 -->
+        <div class="mu-controls">
+          <button class="mu-play-btn" id="btnRewind" title="回到开头">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 3v10M5 8l8-5v10z"/></svg>
+          </button>
+          <button class="mu-play-btn primary" id="btnPlay" title="播放/暂停">
+            <svg viewBox="0 0 16 16" fill="currentColor" id="playIcon"><path d="M4 3v10l8-5z"/></svg>
+          </button>
+          <button class="mu-play-btn" id="btnStop" title="停止">
+            <svg viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="4" width="8" height="8" rx="1"/></svg>
+          </button>
+
+          <div class="mu-progress-wrap">
+            <div class="mu-progress" id="progressBar">
+              <div class="mu-progress-fill" id="progressFill"></div>
+            </div>
+            <span class="mu-time" id="timeDisplay">00:00 / 00:00</span>
+          </div>
+
+          <label class="mu-toggle"><input type="checkbox" id="chkLoop"> 循环</label>
+          <label class="mu-toggle"><input type="checkbox" id="chkMetronome"> 节拍器</label>
+
+          <div class="mu-vol-wrap">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6v4h2l3 3V3L5 6z"/><path d="M11 5a4 4 0 010 6"/></svg>
+            <input type="range" class="mu-vol" id="volSlider" min="0" max="100" value="70">
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧面板 -->
+      <div class="mu-right">
+        <div class="mu-panel">
+          <div class="mu-panel-title">音符属性</div>
+          <div class="mu-field">
+            <span class="mu-field-label">时值</span>
+            <select class="mu-select" id="selDuration">
+              <option value="1.0">全音符 (1/1)</option>
+              <option value="0.5">二分音符 (1/2)</option>
+              <option value="0.25" selected>四分音符 (1/4)</option>
+              <option value="0.125">八分音符 (1/8)</option>
+              <option value="0.0625">十六分音符 (1/16)</option>
+              <option value="0.03125">三十二分音符 (1/32)</option>
+            </select>
+          </div>
+          <div class="mu-field">
+            <span class="mu-field-label">力度: <span class="mu-field-value" id="velValue">100</span></span>
+            <input type="range" class="mu-range" id="rngVelocity" min="0" max="127" value="100">
+          </div>
+          <div class="mu-field">
+            <span class="mu-field-label">演奏法</span>
+            <select class="mu-select" id="selArticulation">
+              <option value="Normal">普通</option>
+              <option value="Staccato">跳音</option>
+              <option value="Legato">连音</option>
+              <option value="Accent">重音</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mu-panel">
+          <div class="mu-panel-title">轨道设置</div>
+          <div class="mu-field">
+            <span class="mu-field-label">乐器</span>
+            <select class="mu-select" id="selInstrument">
+              <option value="0">钢琴</option>
+              <option value="40">小提琴</option>
+              <option value="73">长笛</option>
+              <option value="25">吉他</option>
+              <option value="56">小号</option>
+            </select>
+          </div>
+          <div class="mu-field">
+            <span class="mu-field-label">音量: <span class="mu-field-value" id="trackVolValue">70</span></span>
+            <input type="range" class="mu-range" id="rngTrackVolume" min="0" max="100" value="70">
+          </div>
+          <div class="mu-field">
+            <span class="mu-field-label">声像: <span class="mu-field-value" id="panValue">中</span></span>
+            <input type="range" class="mu-range" id="rngPan" min="0" max="100" value="50">
+          </div>
+        </div>
+
+        <div class="mu-panel">
+          <div class="mu-panel-title">轨道长度</div>
+          <div class="mu-field">
+            <span class="mu-field-label">小节数: <span class="mu-field-value" id="barsValue">5</span></span>
+            <input type="range" class="mu-range" id="rngBars" min="1" max="30" value="5">
+          </div>
+          <div class="mu-field">
+            <span class="mu-field-label">行数: <span class="mu-field-value" id="rowsValue">3</span></span>
+            <input type="range" class="mu-range" id="rngRows" min="1" max="10" value="3">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 状态栏 ========== -->
+    <div class="mu-statusbar">
+      <span><span class="dot green"></span>就绪</span>
+      <span id="statusMode">模式: 添加音符</span>
+      <span id="statusNotes">音符: 0</span>
+      <span id="statusTrack">轨道: 1</span>
+      <span class="spacer"></span>
+      <span>F1 帮助 · Ctrl+Z 撤销 · Ctrl+Y 重做</span>
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" accept=".json" style="display:none">
+
+  <script>
+    'use strict';
+
+    // ============================================================
+    // 简谱绘制器 - 核心逻辑
+    // 基于 mu.py 功能移植为 HTML/JS 版本
+    // ============================================================
+
+    // ---------- 状态 ----------
+    const state = {
+      title: '未命名作品',
+      bpm: 120,
+      timeSig: { num: 4, den: 4 },
+      tracks: [],          // [{ notes: [], instrument: 0, volume: 0.7, pan: 0.5 }]
+      currentTrack: 0,
+      editMode: 'add_note',
+      selectedNote: null,
+      bars: 5,
+      rows: 3,
+      duration: 0.25,
+      velocity: 100,
+      articulation: 'Normal',
+      undoStack: [],
+      redoStack: [],
+      isPlaying: false,
+      isPaused: false,
+      loop: false,
+      metronome: false,
+      volume: 0.7,
+      playStartTime: 0,
+      playOffset: 0,
+      scheduledNotes: [],
+      metronomeTimer: null
+    };
+
+    // ---------- 常量 ----------
+    const SYMBOLS = [
+      { id: 'note',       label: '音符',   icon: '♪' },
+      { id: 'rest',       label: '休止',   icon: '𝄽' },
+      { id: 'sharp',       label: '升号',   icon: '♯' },
+      { id: 'flat',        label: '降号',   icon: '♭' },
+      { id: 'natural',     label: '还原',   icon: '♮' },
+      { id: 'slur',        label: '连音',   icon: '⌒' },
+      { id: 'crescendo',   label: '渐强',   icon: '<' },
+      { id: 'diminuendo',  label: '渐弱',   icon: '>' }
+    ];
+
+    const PIANO_WHITE = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+    const PIANO_BLACK = ['C#', 'D#', null, 'F#', 'G#', 'A#', null];
+    const NOTE_TO_MIDI = { 'C':0,'C#':1,'D':2,'D#':3,'E':4,'F':5,'F#':6,'G':7,'G#':8,'A':9,'A#':10,'B':11 };
+
+    // Canvas 参数
+    const CANVAS = {
+      lineSpacing: 15,
+      startYSingle: 100,
+      staffGap: 200,    // 多行五线谱间距
+      leftMargin: 50,
+      barWidth: 175,
+      lineCount: 5
+    };
+
+    // ---------- Web Audio 合成器 ----------
+    let audioCtx = null;
+    let masterGain = null;
+
+    function initAudio() {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = state.volume;
+      masterGain.connect(audioCtx.destination);
+    }
+
+    // 播放单个音符（MIDI 音高）
+    function playNote(midi, duration = 0.5, velocity = 100) {
+      initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const freq = 440 * Math.pow(2, (midi - 69) / 12);
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+
+      const vel = velocity / 127;
+      const now = audioCtx.currentTime;
+      const attack = 0.01;
+      const decay = 0.1;
+      const sustainLevel = vel * 0.6;
+      const release = 0.15;
+
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(vel, now + attack);
+      gain.gain.linearRampToValueAtTime(sustainLevel, now + attack + decay);
+      gain.gain.setValueAtTime(sustainLevel, now + duration - release);
+      gain.gain.linearRampToValueAtTime(0, now + duration);
+
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + duration + 0.05);
+    }
+
+    // 节拍器
+    function playMetronomeTick(isAccent) {
+      initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = isAccent ? 1500 : 900;
+      osc.type = 'square';
+      const now = audioCtx.currentTime;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.15, now + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    }
+
+    // ---------- Canvas 绘制 ----------
+    const canvas = document.getElementById('muCanvas');
+    const ctx = canvas.getContext('2d');
+    const canvasScroll = document.getElementById('canvasScroll');
+
+    function resizeCanvas() {
+      const w = canvasScroll.clientWidth;
+      const totalWidth = CANVAS.leftMargin + state.bars * CANVAS.barWidth + 40;
+      const totalHeight = state.rows * CANVAS.staffGap + 120;
+      canvas.width = Math.max(w, totalWidth);
+      canvas.height = totalHeight;
+      drawAll();
+    }
+
+    function drawStaff() {
+      ctx.save();
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 1.5;
+      ctx.fillStyle = '#1E293B';
+      ctx.font = '14px sans-serif';
+
+      for (let row = 0; row < state.rows; row++) {
+        const yBase = CANVAS.startYSingle + row * CANVAS.staffGap;
+        // 5 条线
+        for (let i = 0; i < CANVAS.lineCount; i++) {
+          const y = yBase + i * CANVAS.lineSpacing;
+          ctx.beginPath();
+          ctx.moveTo(CANVAS.leftMargin, y);
+          ctx.lineTo(CANVAS.leftMargin + state.bars * CANVAS.barWidth, y);
+          ctx.stroke();
+        }
+        // 小节线
+        for (let i = 0; i <= state.bars; i++) {
+          const x = CANVAS.leftMargin + i * CANVAS.barWidth;
+          ctx.beginPath();
+          ctx.moveTo(x, yBase);
+          ctx.lineTo(x, yBase + (CANVAS.lineCount - 1) * CANVAS.lineSpacing);
+          ctx.stroke();
+        }
+        // 谱号
+        ctx.font = '30px serif';
+        ctx.fillStyle = '#1E293B';
+        ctx.fillText('𝄞', CANVAS.leftMargin + 6, yBase + 38);
+        // 拍号
+        ctx.font = '16px serif';
+        ctx.fillStyle = '#1E293B';
+        ctx.fillText(state.timeSig.num.toString(), CANVAS.leftMargin + 34, yBase + 20);
+        ctx.fillText(state.timeSig.den.toString(), CANVAS.leftMargin + 34, yBase + 38);
+      }
+      ctx.restore();
+    }
+
+    function drawNote(note) {
+      ctx.save();
+      const isSel = state.selectedNote === note;
+      const fill = isSel ? '#3B82F6' : '#1E293B';
+      const stroke = isSel ? '#2563EB' : '#1E293B';
+
+      if (note.type === 'note') {
+        const dur = note.duration;
+        ctx.fillStyle = dur >= 1.0 ? 'white' : fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.5;
+        // 音符头
+        ctx.beginPath();
+        ctx.ellipse(note.x, note.y, 9, 7, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // 符干
+        if (dur < 1.0) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(note.x + 8, note.y);
+          ctx.lineTo(note.x + 8, note.y - 25);
+          ctx.stroke();
+        }
+        // 符尾
+        if (dur <= 0.25) {
+          ctx.beginPath();
+          ctx.moveTo(note.x + 8, note.y - 25);
+          ctx.lineTo(note.x + 18, note.y - 20);
+          ctx.stroke();
+        }
+        if (dur <= 0.125) {
+          ctx.beginPath();
+          ctx.moveTo(note.x + 8, note.y - 25);
+          ctx.lineTo(note.x + 18, note.y - 25);
+          ctx.stroke();
+        }
+        if (dur <= 0.0625) {
+          ctx.beginPath();
+          ctx.moveTo(note.x + 8, note.y - 25);
+          ctx.lineTo(note.x + 18, note.y - 30);
+          ctx.stroke();
+        }
+        // 选中高亮
+        if (isSel) {
+          ctx.strokeStyle = '#3B82F6';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(note.x, note.y, 16, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (note.type === 'rest') {
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        const dur = note.duration;
+        if (dur >= 1.0) {
+          // 全休止符
+          ctx.fillRect(note.x - 7, note.y - 25, 14, 8);
+        } else if (dur >= 0.5) {
+          // 二分休止符
+          ctx.fillRect(note.x - 7, note.y + 15, 14, 8);
+        } else {
+          // 四分休止符（闪电形）
+          ctx.beginPath();
+          ctx.moveTo(note.x, note.y - 12);
+          ctx.lineTo(note.x + 5, note.y - 4);
+          ctx.lineTo(note.x - 4, note.y + 4);
+          ctx.lineTo(note.x + 2, note.y + 12);
+          ctx.stroke();
+        }
+      } else if (note.type === 'symbol') {
+        ctx.fillStyle = fill;
+        ctx.font = '20px serif';
+        let txt = '';
+        switch (note.symbol) {
+          case 'sharp': txt = '♯'; break;
+          case 'flat': txt = '♭'; break;
+          case 'natural': txt = '♮'; break;
+          case 'slur': txt = '⌒'; break;
+          case 'crescendo': txt = '<'; break;
+          case 'diminuendo': txt = '>'; break;
+        }
+        ctx.fillText(txt, note.x - 6, note.y + 6);
+      }
+      ctx.restore();
+    }
+
+    function drawPlaybackCursor(x) {
+      ctx.save();
+      ctx.strokeStyle = '#EF4444';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      for (let row = 0; row < state.rows; row++) {
+        const yBase = CANVAS.startYSingle + row * CANVAS.staffGap;
+        ctx.beginPath();
+        ctx.moveTo(x, yBase - 5);
+        ctx.lineTo(x, yBase + (CANVAS.lineCount - 1) * CANVAS.lineSpacing + 5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawAll() {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      drawStaff();
+      // 绘制当前轨道的音符
+      const track = state.tracks[state.currentTrack];
+      if (track) {
+        track.notes.forEach(n => drawNote(n));
+      }
+      // 空状态提示
+      const empty = document.getElementById('emptyHint');
+      if (track && track.notes.length === 0) {
+        empty.style.display = 'flex';
+      } else {
+        empty.style.display = 'none';
+      }
+    }
+
+    // ---------- 坐标计算 ----------
+    function calcPitchFromY(y) {
+      const noteIndex = Math.round((y - CANVAS.startYSingle) / (CANVAS.lineSpacing / 2));
+      return 72 - noteIndex; // C5=72 在第一线
+    }
+
+    function calcTimeFromX(x) {
+      return (x - CANVAS.leftMargin) / CANVAS.barWidth * state.timeSig.num;
+    }
+
+    function isPointInNote(x, y, note) {
+      return Math.abs(x - note.x) <= 14 && Math.abs(y - note.y) <= 14;
+    }
+
+    // ---------- 音符操作 ----------
+    function getCurrentTrack() {
+      if (!state.tracks[state.currentTrack]) createTrack();
+      return state.tracks[state.currentTrack];
+    }
+
+    function addNoteAt(x, y) {
+      const pitch = calcPitchFromY(y);
+      const note = {
+        type: 'note',
+        pitch, duration: state.duration,
+        time: calcTimeFromX(x), x, y,
+        velocity: state.velocity,
+        articulation: state.articulation
+      };
+      getCurrentTrack().notes.push(note);
+      saveState();
+      updateStatus();
+      drawAll();
+      // 试听
+      playNote(pitch, Math.max(0.2, state.duration * 2));
+    }
+
+    function addRestAt(x, y) {
+      const rest = {
+        type: 'rest', duration: state.duration,
+        time: calcTimeFromX(x), x, y
+      };
+      getCurrentTrack().notes.push(rest);
+      saveState();
+      updateStatus();
+      drawAll();
+    }
+
+    function addSymbolAt(x, y, symbol) {
+      const sym = { type: 'symbol', symbol, x, y, time: calcTimeFromX(x) };
+      getCurrentTrack().notes.push(sym);
+      saveState();
+      updateStatus();
+      drawAll();
+    }
+
+    function deleteNoteAt(x, y) {
+      const track = getCurrentTrack();
+      for (let i = track.notes.length - 1; i >= 0; i--) {
+        if (isPointInNote(x, y, track.notes[i])) {
+          track.notes.splice(i, 1);
+          saveState();
+          updateStatus();
+          drawAll();
+          return;
+        }
+      }
+    }
+
+    function selectNoteAt(x, y) {
+      const track = getCurrentTrack();
+      state.selectedNote = null;
+      for (const n of track.notes) {
+        if (isPointInNote(x, y, n)) {
+          state.selectedNote = n;
+          break;
+        }
+      }
+      drawAll();
+    }
+
+    function moveNote(x, y) {
+      if (!state.selectedNote) return;
+      state.selectedNote.x = x;
+      state.selectedNote.y = y;
+      if (state.selectedNote.type === 'note') {
+        state.selectedNote.pitch = calcPitchFromY(y);
+        state.selectedNote.time = calcTimeFromX(x);
+      }
+      drawAll();
+    }
+
+    // ---------- 撤销/重做 ----------
+    function saveState() {
+      state.undoStack.push(JSON.stringify({
+        tracks: state.tracks,
+        bpm: state.bpm,
+        timeSig: state.timeSig,
+        bars: state.bars,
+        rows: state.rows
+      }));
+      state.redoStack = [];
+      if (state.undoStack.length > 50) state.undoStack.shift();
+    }
+
+    function undo() {
+      if (state.undoStack.length < 2) {
+        showToast('没有可撤销的操作', 'info');
+        return;
+      }
+      state.redoStack.push(state.undoStack.pop());
+      const prev = JSON.parse(state.undoStack[state.undoStack.length - 1]);
+      applyState(prev);
+    }
+
+    function redo() {
+      if (state.redoStack.length === 0) {
+        showToast('没有可重做的操作', 'info');
+        return;
+      }
+      const next = JSON.parse(state.redoStack.pop());
+      state.undoStack.push(JSON.stringify(next));
+      applyState(next);
+    }
+
+    function applyState(s) {
+      state.tracks = s.tracks;
+      state.bpm = s.bpm;
+      state.timeSig = s.timeSig;
+      state.bars = s.bars;
+      state.rows = s.rows;
+      state.selectedNote = null;
+      document.getElementById('inpBpm').value = state.bpm;
+      document.getElementById('inpTsNum').value = state.timeSig.num;
+      document.getElementById('inpTsDen').value = state.timeSig.den;
+      document.getElementById('rngBars').value = state.bars;
+      document.getElementById('barsValue').textContent = state.bars;
+      document.getElementById('rngRows').value = state.rows;
+      document.getElementById('rowsValue').textContent = state.rows;
+      rebuildTracksBar();
+      resizeCanvas();
+      updateStatus();
+    }
+
+    // ---------- 轨道管理 ----------
+    function createTrack() {
+      const idx = state.tracks.length;
+      state.tracks.push({ notes: [], instrument: 0, volume: 0.7, pan: 0.5, name: `轨道 ${idx + 1}` });
+      state.currentTrack = idx;
+      rebuildTracksBar();
+      updateStatus();
+    }
+
+    function rebuildTracksBar() {
+      const bar = document.getElementById('tracksBar');
+      bar.innerHTML = '<span class="mu-tb-label">轨道:</span>';
+      state.tracks.forEach((t, i) => {
+        const tab = document.createElement('div');
+        tab.className = 'mu-track-tab' + (i === state.currentTrack ? ' active' : '');
+        tab.textContent = t.name || `轨道 ${i + 1}`;
+        tab.onclick = () => {
+          state.currentTrack = i;
+          state.selectedNote = null;
+          rebuildTracksBar();
+          drawAll();
+          updateStatus();
+        };
+        bar.appendChild(tab);
+      });
+      const addBtn = document.createElement('div');
+      addBtn.className = 'mu-track-add';
+      addBtn.textContent = '+';
+      addBtn.title = '添加新轨道';
+      addBtn.onclick = () => { createTrack(); drawAll(); };
+      bar.appendChild(addBtn);
+    }
+
+    // ---------- 播放 ----------
+    function calculateTotalDuration() {
+      let max = 0;
+      state.tracks.forEach(track => {
+        track.notes.forEach(n => {
+          const end = (n.time || 0) + (n.duration || 0);
+          if (end > max) max = end;
+        });
+      });
+      return max * (60 / state.bpm);
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    let playTimers = [];
+
+    function playMusic() {
+      if (state.isPlaying && !state.isPaused) {
+        pauseMusic();
+        return;
+      }
+      const track = getCurrentTrack();
+      if (!track || track.notes.length === 0) {
+        showToast('当前轨道没有可播放的音符', 'warning');
+        return;
+      }
+      initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      state.isPlaying = true;
+      state.isPaused = false;
+      document.getElementById('playIcon').innerHTML = '<path d="M4 3h3v10H4zM9 3h3v10H9z"/>';
+
+      const beatDur = 60 / state.bpm;
+      const total = calculateTotalDuration();
+      const startMs = Date.now();
+      const startOffset = state.playOffset;
+
+      playTimers.forEach(clearTimeout);
+      playTimers = [];
+
+      // 排序音符并调度
+      const notes = [...track.notes].filter(n => n.type === 'note' || n.type === 'rest');
+      notes.sort((a, b) => (a.time || 0) - (b.time || 0));
+
+      notes.forEach(n => {
+        const delayMs = ((n.time || 0) * beatDur - startOffset) * 1000;
+        if (delayMs < 0) return;
+        if (n.type === 'note') {
+          const dur = n.duration * beatDur;
+          const vel = n.velocity || 100;
+          const t = setTimeout(() => {
+            playNote(n.pitch, Math.max(0.1, dur), vel);
+          }, delayMs);
+          playTimers.push(t);
+        }
+      });
+
+      // 节拍器
+      if (state.metronome) {
+        startMetronome();
+      }
+
+      // 进度更新
+      function updateProgress() {
+        if (!state.isPlaying) return;
+        const elapsed = (Date.now() - startMs) / 1000 + startOffset;
+        const progress = total > 0 ? Math.min(100, (elapsed / total) * 100) : 0;
+        document.getElementById('progressFill').style.width = progress + '%';
+        document.getElementById('timeDisplay').textContent =
+          `${formatTime(elapsed)} / ${formatTime(total)}`;
+
+        // 播放光标
+        if (progress > 0 && progress < 100) {
+          const x = CANVAS.leftMargin + (elapsed / beatDur / state.timeSig.num) * CANVAS.barWidth;
+          drawAll();
+          if (x <= canvas.width) drawPlaybackCursor(x);
+        }
+
+        if (elapsed >= total) {
+          if (state.loop) {
+            state.playOffset = 0;
+            stopMusic();
+            setTimeout(playMusic, 100);
+          } else {
+            stopMusic();
+          }
+        } else {
+          requestAnimationFrame(updateProgress);
+        }
+      }
+      requestAnimationFrame(updateProgress);
+    }
+
+    function pauseMusic() {
+      state.isPaused = true;
+      state.isPlaying = false;
+      playTimers.forEach(clearTimeout);
+      playTimers = [];
+      stopMetronome();
+      document.getElementById('playIcon').innerHTML = '<path d="M4 3v10l8-5z"/>';
+    }
+
+    function stopMusic() {
+      state.isPlaying = false;
+      state.isPaused = false;
+      state.playOffset = 0;
+      playTimers.forEach(clearTimeout);
+      playTimers = [];
+      stopMetronome();
+      document.getElementById('progressFill').style.width = '0%';
+      document.getElementById('timeDisplay').textContent = '00:00 / 00:00';
+      document.getElementById('playIcon').innerHTML = '<path d="M4 3v10l8-5z"/>';
+      drawAll();
+    }
+
+    function startMetronome() {
+      stopMetronome();
+      const beatMs = 60000 / state.bpm;
+      let beat = 0;
+      state.metronomeTimer = setInterval(() => {
+        playMetronomeTick(beat % state.timeSig.num === 0);
+        beat++;
+      }, beatMs);
+    }
+
+    function stopMetronome() {
+      if (state.metronomeTimer) {
+        clearInterval(state.metronomeTimer);
+        state.metronomeTimer = null;
+      }
+    }
+
+    // ---------- MIDI 导出 ----------
+    function exportMIDI() {
+      const hasNotes = state.tracks.some(t => t.notes.some(n => n.type === 'note'));
+      if (!hasNotes) {
+        showToast('没有可导出的音符', 'warning');
+        return;
+      }
+
+      const ticksPerQuarter = 480;
+      const tracks = state.tracks.length;
+      const midiData = [];
+
+      // Header chunk
+      midiData.push(...strToBytes('MThd'));
+      midiData.push(0, 0, 0, 6);          // header length
+      midiData.push(0, 1);                 // format 1
+      midiData.push(...wordToBytes(tracks)); // num tracks
+      midiData.push(...wordToBytes(ticksPerQuarter));
+
+      // Track chunks
+      state.tracks.forEach((track, idx) => {
+        const events = [];
+        const tempo = state.bpm;
+        const beatDur = 60 / tempo;
+        const ticksPerBeat = ticksPerQuarter;
+        // 拍号元事件
+        events.push({ time: 0, data: [0xFF, 0x58, 0x04, state.timeSig.num, Math.log2(state.timeSig.den), 24, 8] });
+        // 速度元事件 (microseconds per quarter)
+        const mspq = Math.round(60000000 / tempo);
+        events.push({ time: 0, data: [0xFF, 0x51, 0x03, (mspq >> 16) & 0xFF, (mspq >> 8) & 0xFF, mspq & 0xFF] });
+        // 乐器
+        events.push({ time: 0, data: [0xC0 | idx, track.instrument || 0] });
+
+        // 排序音符
+        const notes = track.notes.filter(n => n.type === 'note').sort((a, b) => (a.time||0) - (b.time||0));
+        notes.forEach(n => {
+          const startTick = Math.round((n.time || 0) * ticksPerBeat);
+          const durTicks = Math.max(1, Math.round((n.duration || 0.25) * ticksPerBeat));
+          const vel = n.velocity || 100;
+          events.push({ time: startTick, data: [0x90 | idx, n.pitch, vel] });       // Note On
+          events.push({ time: startTick + durTicks, data: [0x80 | idx, n.pitch, 0] }); // Note Off
+        });
+
+        // 按 time 排序
+        events.sort((a, b) => a.time - b.time);
+
+        // 写入 delta time
+        const trackBytes = [];
+        let lastTime = 0;
+        events.forEach(e => {
+          const delta = e.time - lastTime;
+          lastTime = e.time;
+          trackBytes.push(...writeVarLen(delta));
+          trackBytes.push(...e.data);
+        });
+        // End of track
+        trackBytes.push(0x00, 0xFF, 0x2F, 0x00);
+
+        midiData.push(...strToBytes('MTrk'));
+        midiData.push(...dwordToBytes(trackBytes.length));
+        midiData.push(...trackBytes);
+      });
+
+      // 下载
+      const blob = new Blob([new Uint8Array(midiData)], { type: 'audio/midi' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (state.title || '未命名作品') + '.mid';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('MIDI 文件已导出', 'success');
+    }
+
+    function strToBytes(s) { return s.split('').map(c => c.charCodeAt(0)); }
+    function wordToBytes(w) { return [(w >> 8) & 0xFF, w & 0xFF]; }
+    function dwordToBytes(d) { return [(d >> 24) & 0xFF, (d >> 16) & 0xFF, (d >> 8) & 0xFF, d & 0xFF]; }
+    function writeVarLen(value) {
+      const bytes = [value & 0x7F];
+      value >>= 7;
+      while (value > 0) {
+        bytes.unshift((value & 0x7F) | 0x80);
+        value >>= 7;
+      }
+      return bytes;
+    }
+
+    // ---------- 文件操作 ----------
+    function newProject() {
+      state.tracks = [];
+      state.title = '未命名作品';
+      state.currentTrack = 0;
+      state.selectedNote = null;
+      state.undoStack = [];
+      state.redoStack = [];
+      createTrack();
+      saveState();
+      drawAll();
+      showToast('已创建新项目', 'success');
+    }
+
+    function saveProject() {
+      const data = {
+        title: state.title, bpm: state.bpm,
+        timeSig: state.timeSig, bars: state.bars, rows: state.rows,
+        tracks: state.tracks
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (state.title || '未命名作品') + '.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('项目已保存', 'success');
+    }
+
+    function openProject() {
+      const input = document.getElementById('fileInput');
+      input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            state.title = data.title || '未命名作品';
+            state.bpm = data.bpm || 120;
+            state.timeSig = data.timeSig || { num: 4, den: 4 };
+            state.bars = data.bars || 5;
+            state.rows = data.rows || 3;
+            state.tracks = data.tracks || [];
+            state.currentTrack = 0;
+            state.selectedNote = null;
+            state.undoStack = [];
+            state.redoStack = [];
+            if (state.tracks.length === 0) createTrack();
+            else { rebuildTracksBar(); saveState(); }
+            document.getElementById('inpBpm').value = state.bpm;
+            document.getElementById('inpTsNum').value = state.timeSig.num;
+            document.getElementById('inpTsDen').value = state.timeSig.den;
+            document.getElementById('rngBars').value = state.bars;
+            document.getElementById('barsValue').textContent = state.bars;
+            document.getElementById('rngRows').value = state.rows;
+            document.getElementById('rowsValue').textContent = state.rows;
+            resizeCanvas();
+            updateStatus();
+            showToast('项目加载成功', 'success');
+          } catch (err) {
+            showToast('加载失败: ' + err.message, 'error');
+          }
+        };
+        reader.readAsText(file);
+        input.value = '';
+      };
+      input.click();
+    }
+
+    // ---------- 模式切换 ----------
+    function setMode(mode, btnId) {
+      state.editMode = mode;
+      document.querySelectorAll('.mu-tb-btn').forEach(b => b.classList.remove('active'));
+      // 对应工具栏按钮
+      const modeBtnMap = {
+        'add_note': 'btnAddNote', 'add_rest': 'btnAddRest',
+        'delete_note': 'btnDelete', 'select': 'btnSelect'
+      };
+      const btn = document.getElementById(modeBtnMap[mode]);
+      if (btn) btn.classList.add('active');
+      // 符号按钮
+      if (mode.startsWith('add_') && !['add_note', 'add_rest'].includes(mode)) {
+        const sym = mode.substring(4);
+        document.querySelectorAll('.mu-sym-btn').forEach(b => {
+          if (b.dataset.sym === sym) b.classList.add('active');
+          else b.classList.remove('active');
+        });
+      } else {
+        document.querySelectorAll('.mu-sym-btn').forEach(b => b.classList.remove('active'));
+      }
+      canvas.style.cursor = mode === 'select' ? 'pointer' : (mode === 'delete_note' ? 'not-allowed' : 'crosshair');
+      updateStatus();
+    }
+
+    function setSymbolMode(sym) {
+      setMode('add_' + sym, null);
+    }
+
+    // ---------- 状态更新 ----------
+    function updateStatus() {
+      const modeNames = {
+        'add_note': '添加音符', 'add_rest': '添加休止符',
+        'delete_note': '删除', 'select': '选择'
+      };
+      let modeText = modeNames[state.editMode] || `添加${state.editMode.replace('add_', '')}`;
+      document.getElementById('statusMode').textContent = '模式: ' + modeText;
+      const track = getCurrentTrack();
+      const noteCount = track ? track.notes.length : 0;
+      document.getElementById('statusNotes').textContent = '音符: ' + noteCount;
+      document.getElementById('statusTrack').textContent = '轨道: ' + (state.currentTrack + 1);
+    }
+
+    // ---------- 初始化 UI ----------
+    function initSymbols() {
+      const grid = document.getElementById('symbolsGrid');
+      SYMBOLS.forEach(s => {
+        const btn = document.createElement('div');
+        btn.className = 'mu-sym-btn';
+        btn.dataset.sym = s.id;
+        btn.innerHTML = `<div style="font-size:14px;">${s.icon}</div><div>${s.label}</div>`;
+        btn.onclick = () => {
+          if (s.id === 'note') setMode('add_note', 'btnAddNote');
+          else if (s.id === 'rest') setMode('add_rest', 'btnAddRest');
+          else setSymbolMode(s.id);
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    function initPiano() {
+      const piano = document.getElementById('virtualPiano');
+      // 白键
+      const whiteRow = document.createElement('div');
+      whiteRow.className = 'mu-piano-row';
+      PIANO_WHITE.forEach(note => {
+        const key = document.createElement('div');
+        key.className = 'mu-piano-key white';
+        key.textContent = note;
+        key.onclick = () => {
+          const midi = 60 + NOTE_TO_MIDI[note]; // C4 起
+          playNote(midi, 0.5, state.velocity);
+        };
+        whiteRow.appendChild(key);
+      });
+      piano.appendChild(whiteRow);
+      // 黑键
+      const blackRow = document.createElement('div');
+      blackRow.className = 'mu-piano-row';
+      PIANO_BLACK.forEach(note => {
+        if (note) {
+          const key = document.createElement('div');
+          key.className = 'mu-piano-key black';
+          key.textContent = note;
+          key.onclick = () => {
+            const midi = 60 + NOTE_TO_MIDI[note];
+            playNote(midi, 0.5, state.velocity);
+          };
+          blackRow.appendChild(key);
+        } else {
+          const spacer = document.createElement('div');
+          spacer.className = 'mu-piano-key';
+          spacer.style.visibility = 'hidden';
+          spacer.style.border = 'none';
+          blackRow.appendChild(spacer);
+        }
+      });
+      piano.appendChild(blackRow);
+    }
+
+    function initEvents() {
+      // Canvas 事件
+      let isDragging = false;
+      canvas.addEventListener('mousedown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) + canvasScroll.scrollLeft;
+        const y = (e.clientY - rect.top) + canvasScroll.scrollTop;
+
+        if (state.editMode === 'add_note') addNoteAt(x, y);
+        else if (state.editMode === 'add_rest') addRestAt(x, y);
+        else if (state.editMode === 'delete_note') deleteNoteAt(x, y);
+        else if (state.editMode === 'select') {
+          selectNoteAt(x, y);
+          if (state.selectedNote) isDragging = true;
+        } else if (state.editMode.startsWith('add_')) {
+          const sym = state.editMode.substring(4);
+          if (!['note', 'rest'].includes(sym)) addSymbolAt(x, y, sym);
+        }
+      });
+
+      canvas.addEventListener('mousemove', (e) => {
+        if (!isDragging || state.editMode !== 'select') return;
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) + canvasScroll.scrollLeft;
+        const y = (e.clientY - rect.top) + canvasScroll.scrollTop;
+        moveNote(x, y);
+      });
+
+      canvas.addEventListener('mouseup', () => {
+        if (isDragging) {
+          isDragging = false;
+          saveState();
+        }
+      });
+
+      // 工具栏按钮
+      document.getElementById('btnNew').onclick = newProject;
+      document.getElementById('btnOpen').onclick = openProject;
+      document.getElementById('btnSave').onclick = saveProject;
+      document.getElementById('btnExportMidi').onclick = exportMIDI;
+      document.getElementById('btnAddNote').onclick = () => setMode('add_note', 'btnAddNote');
+      document.getElementById('btnAddRest').onclick = () => setMode('add_rest', 'btnAddRest');
+      document.getElementById('btnDelete').onclick = () => setMode('delete_note', 'btnDelete');
+      document.getElementById('btnSelect').onclick = () => setMode('select', 'btnSelect');
+      document.getElementById('btnUndo').onclick = undo;
+      document.getElementById('btnRedo').onclick = redo;
+
+      // BPM
+      document.getElementById('inpBpm').onchange = (e) => {
+        const v = parseInt(e.target.value);
+        if (v >= 20 && v <= 300) {
+          state.bpm = v;
+          saveState();
+        } else {
+          e.target.value = state.bpm;
+          showToast('BPM 必须在 20-300 之间', 'warning');
+        }
+      };
+
+      // 拍号
+      const applyTs = () => {
+        const num = parseInt(document.getElementById('inpTsNum').value);
+        const den = parseInt(document.getElementById('inpTsDen').value);
+        if (num > 0 && den > 0 && (den & (den - 1)) === 0) {
+          state.timeSig = { num, den };
+          saveState();
+          drawAll();
+        } else {
+          showToast('拍号分母必须是 2 的幂', 'warning');
+        }
+      };
+      document.getElementById('inpTsNum').onchange = applyTs;
+      document.getElementById('inpTsDen').onchange = applyTs;
+
+      // 播放控制
+      document.getElementById('btnPlay').onclick = playMusic;
+      document.getElementById('btnStop').onclick = stopMusic;
+      document.getElementById('btnRewind').onclick = () => {
+        stopMusic();
+        drawAll();
+      };
+      document.getElementById('chkLoop').onchange = (e) => state.loop = e.target.checked;
+      document.getElementById('chkMetronome').onchange = (e) => state.metronome = e.target.checked;
+      document.getElementById('volSlider').oninput = (e) => {
+        state.volume = e.target.value / 100;
+        if (masterGain) masterGain.gain.value = state.volume;
+      };
+
+      // 进度条点击
+      document.getElementById('progressBar').onclick = (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const pct = (e.clientX - rect.left) / rect.width;
+        const total = calculateTotalDuration();
+        state.playOffset = pct * total;
+        document.getElementById('progressFill').style.width = (pct * 100) + '%';
+      };
+
+      // 右侧面板
+      document.getElementById('selDuration').onchange = (e) => state.duration = parseFloat(e.target.value);
+      document.getElementById('rngVelocity').oninput = (e) => {
+        state.velocity = parseInt(e.target.value);
+        document.getElementById('velValue').textContent = state.velocity;
+      };
+      document.getElementById('selArticulation').onchange = (e) => state.articulation = e.target.value;
+      document.getElementById('selInstrument').onchange = (e) => {
+        const track = getCurrentTrack();
+        track.instrument = parseInt(e.target.value);
+        saveState();
+      };
+      document.getElementById('rngTrackVolume').oninput = (e) => {
+        const v = parseInt(e.target.value);
+        document.getElementById('trackVolValue').textContent = v;
+        getCurrentTrack().volume = v / 100;
+      };
+      document.getElementById('rngPan').oninput = (e) => {
+        const v = parseInt(e.target.value);
+        document.getElementById('panValue').textContent = v < 45 ? '左' : (v > 55 ? '右' : '中');
+        getCurrentTrack().pan = v / 100;
+      };
+      document.getElementById('rngBars').oninput = (e) => {
+        state.bars = parseInt(e.target.value);
+        document.getElementById('barsValue').textContent = state.bars;
+        resizeCanvas();
+      };
+      document.getElementById('rngRows').oninput = (e) => {
+        state.rows = parseInt(e.target.value);
+        document.getElementById('rowsValue').textContent = state.rows;
+        resizeCanvas();
+      };
+
+      // 快捷键
+      document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          if (e.key === 'z') { e.preventDefault(); undo(); }
+          else if (e.key === 'y') { e.preventDefault(); redo(); }
+          else if (e.key === 's') { e.preventDefault(); saveProject(); }
+          else if (e.key === 'o') { e.preventDefault(); openProject(); }
+        }
+        if (e.key === 'Delete' && state.selectedNote) {
+          const track = getCurrentTrack();
+          const idx = track.notes.indexOf(state.selectedNote);
+          if (idx >= 0) {
+            track.notes.splice(idx, 1);
+            state.selectedNote = null;
+            saveState();
+            updateStatus();
+            drawAll();
+          }
+        }
+        if (e.key === 'Escape') {
+          state.selectedNote = null;
+          drawAll();
+        }
+      });
+
+      // 窗口大小变化
+      window.addEventListener('resize', resizeCanvas);
+    }
+
+    // ---------- 帮助注册 ----------
+    function registerHelp() {
+      if (typeof crowlRegisterHelp === 'function') {
+        crowlRegisterHelp('简谱绘制器', [
+          { title: '基本操作', content: '选择"音符"模式后点击画布添加音符；Y坐标决定音高，X坐标决定时间位置。' },
+          { title: '音符时值', content: '在右侧"音符属性"面板选择时值（全/二分/四分/八分/十六分/三十二分音符）。' },
+          { title: '选择移动', content: '切换到"选择"模式后，点击音符选中，拖动可移动位置。按 Delete 删除选中音符。' },
+          { title: '虚拟钢琴', content: '左侧虚拟钢琴键盘可点击试听音符音高，用于确认音高后添加到乐谱。' },
+          { title: '多轨道', content: '点击"+"添加新轨道，每个轨道可设置不同乐器、音量和声像。' },
+          { title: '播放控制', content: '点击播放按钮播放乐谱，支持循环和节拍器。进度条可点击跳转。' },
+          { title: 'MIDI 导出', content: '点击"MIDI"按钮导出标准 .mid 文件，可在任意音乐软件中打开。' },
+          { title: '项目保存', content: '点击"保存"将项目保存为 JSON 格式，包含所有轨道和设置。' },
+          { title: '快捷键', content: 'Ctrl+Z 撤销 · Ctrl+Y 重做 · Ctrl+S 保存 · Ctrl+O 打开 · Delete 删除 · Esc 取消选择' },
+          { title: '五线谱说明', content: '五线谱从下到上为 E4-G4-B4-D5-F5，谱号为高音谱号(𝄞)。拍号显示在谱号右侧。' }
+        ]);
+      } else {
+        setTimeout(registerHelp, 300);
+      }
+    }
+
+    // ---------- 启动 ----------
+    function init() {
+      initSymbols();
+      initPiano();
+      initEvents();
+      createTrack();
+      saveState();
+      resizeCanvas();
+      updateStatus();
+      registerHelp();
+      console.log('[简谱绘制器] 初始化完成');
+    }
+
+    // DOM 加载后启动
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>

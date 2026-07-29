@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>B站视频下载</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <script src="../frontend/titlebar.js"></script>
+  <script src="../frontend/click-sound.js"></script>
+  <style>
+    /* ============================================================
+     * B站视频下载工具 - 专属样式
+     * 设计风格：浅蓝白配色 · 浅色极简风 · 科技感
+     * 引擎：yt-dlp.exe（支持完整视频下载 + 仅音频提取）
+     * 参考：legacy/Bili23-Downloader-main
+     * ============================================================ */
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-family);
+    }
+
+    body {
+      padding-top: 36px;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-secondary);
+    }
+
+    /* === 主容器 === */
+    .bd-app {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px 14px;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    /* === URL 输入栏 === */
+    .bd-url-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    .bd-url-input {
+      flex: 1;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-family: var(--font-family);
+      color: var(--text-primary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+    .bd-url-input:focus {
+      border-color: var(--primary-light);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+    .bd-url-input::placeholder { color: var(--text-tertiary); }
+
+    .bd-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      user-select: none;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.25);
+    }
+    .bd-btn:hover {
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+      transform: translateY(-1px);
+    }
+    .bd-btn:active { transform: translateY(0) scale(0.97); }
+    .bd-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .bd-btn svg { width: 14px; height: 14px; }
+
+    .bd-btn-secondary {
+      color: var(--text-secondary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      box-shadow: none;
+    }
+    .bd-btn-secondary:hover {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* === 内容区 === */
+    .bd-content {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    /* === 左侧：视频信息 + 下载选项 === */
+    .bd-left {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* 视频信息卡片 */
+    .bd-video-card {
+      display: flex;
+      gap: 12px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    .bd-video-card.empty { display: none; }
+
+    .bd-thumbnail {
+      width: 160px;
+      height: 100px;
+      border-radius: var(--radius-sm);
+      object-fit: cover;
+      background: var(--bg-tertiary);
+      flex-shrink: 0;
+    }
+
+    .bd-video-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bd-video-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.4;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    .bd-video-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .bd-video-meta-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .bd-video-meta-item svg { width: 12px; height: 12px; color: var(--text-tertiary); }
+
+    .bd-video-uploader {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .bd-up-avatar {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--bg-tertiary);
+    }
+
+    /* === 下载选项面板 === */
+    .bd-options {
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    .bd-options-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .bd-options-title::before {
+      content: '';
+      width: 3px;
+      height: 12px;
+      background: linear-gradient(180deg, var(--primary-light), var(--primary-dark));
+      border-radius: 2px;
+    }
+
+    .bd-option-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .bd-option-row:last-child { margin-bottom: 0; }
+
+    .bd-option-label {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      min-width: 60px;
+    }
+
+    .bd-mode-tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+    .bd-mode-tab {
+      padding: 5px 14px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      border: none;
+      background: transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+    .bd-mode-tab.active {
+      background: var(--bg-main);
+      color: var(--primary-dark);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .bd-select {
+      padding: 5px 10px;
+      font-size: 12px;
+      color: var(--text-primary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      cursor: pointer;
+      flex: 1;
+    }
+    .bd-select:focus { border-color: var(--primary-light); }
+
+    .bd-path-input {
+      flex: 1;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+    }
+    .bd-path-input:focus { border-color: var(--primary-light); }
+
+    .bd-download-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    /* === 下载进度 === */
+    .bd-progress-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+      min-height: 0;
+    }
+
+    .bd-progress-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 100%;
+      color: var(--text-tertiary);
+      font-size: 13px;
+    }
+    .bd-progress-empty svg { width: 48px; height: 48px; opacity: 0.5; }
+
+    .bd-task-item {
+      padding: 10px 12px;
+      background: var(--bg-main);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+      transition: border-color var(--transition-fast);
+    }
+    .bd-task-item:last-child { margin-bottom: 0; }
+    .bd-task-item.active { border-color: var(--primary-light); }
+
+    .bd-task-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .bd-task-name {
+      flex: 1;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bd-task-status {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+    .bd-task-status.downloading { background: var(--info-light); color: var(--info); }
+    .bd-task-status.completed { background: var(--success-light); color: var(--success); }
+    .bd-task-status.error { background: var(--error-light); color: var(--error); }
+    .bd-task-status.cancelled { background: var(--bg-tertiary); color: var(--text-tertiary); }
+    .bd-task-status.queued { background: var(--warning-light); color: var(--warning); }
+
+    .bd-task-progress-bar {
+      height: 6px;
+      background: var(--bg-tertiary);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .bd-task-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary-light), var(--primary));
+      border-radius: 3px;
+      transition: width 0.2s ease;
+    }
+    .bd-task-progress-fill.completed { background: var(--success); }
+    .bd-task-progress-fill.error { background: var(--error); }
+
+    .bd-task-detail {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+
+    .bd-task-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .bd-task-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+    .bd-task-btn:hover { border-color: var(--primary-light); color: var(--primary); }
+    .bd-task-btn.danger:hover { border-color: var(--error); color: var(--error); }
+
+    /* === 右侧侧栏 === */
+    .bd-right {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .bd-side-panel {
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .bd-side-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .bd-side-title::before {
+      content: '';
+      width: 3px;
+      height: 12px;
+      background: linear-gradient(180deg, var(--primary-light), var(--primary-dark));
+      border-radius: 2px;
+    }
+
+    .bd-history-list {
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .bd-history-item {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 11px;
+      cursor: pointer;
+      transition: background var(--transition-fast);
+    }
+    .bd-history-item:last-child { border-bottom: none; }
+    .bd-history-item:hover { background: var(--primary-bg); }
+
+    .bd-history-name {
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .bd-history-time {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      margin-top: 2px;
+    }
+
+    .bd-tips {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      line-height: 1.6;
+    }
+    .bd-tips code {
+      background: var(--bg-tertiary);
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+    }
+
+    /* === 状态栏 === */
+    .bd-statusbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 3px 10px;
+      font-size: 11px;
+      color: var(--text-tertiary);
+      background: rgba(255, 255, 255, 0.7);
+      border-top: 1px solid var(--border-light);
+      flex-shrink: 0;
+    }
+    .bd-statusbar .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 4px;
+    }
+    .bd-statusbar .dot.green { background: var(--success); }
+    .bd-statusbar .dot.gray { background: var(--text-tertiary); }
+    .bd-statusbar .dot.orange { background: var(--warning); }
+    .bd-statusbar .spacer { flex: 1; }
+
+    /* === 加载动画 === */
+    .bd-loading {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: bd-spin 0.8s linear infinite;
+    }
+    @keyframes bd-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* 滚动条 */
+    .bd-progress-wrap::-webkit-scrollbar,
+    .bd-history-list::-webkit-scrollbar { width: 6px; }
+    .bd-progress-wrap::-webkit-scrollbar-track,
+    .bd-history-list::-webkit-scrollbar-track { background: transparent; }
+    .bd-progress-wrap::-webkit-scrollbar-thumb,
+    .bd-history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <script src="../frontend/crowl-ui.js"></script>
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+
+  <!-- 调试/错误信息（初始隐藏） -->
+  <div id="debugBanner" style="display:none; padding:6px 12px; background:#FEE2E2; color:#991B1B; font-size:12px; border-bottom:1px solid #FECACA; flex-shrink:0;"></div>
+
+  <div class="bd-app">
+    <!-- ========== URL 输入栏 ========== -->
+    <div class="bd-url-bar">
+      <input type="text" class="bd-url-input" id="urlInput"
+             placeholder="粘贴 B站视频链接（如 https://www.bilibili.com/video/BVxxxxx）..."
+             autocomplete="off">
+      <button class="bd-btn" id="parseBtn">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l3 3"/></svg>
+        解析
+      </button>
+      <button class="bd-btn bd-btn-secondary" id="pasteBtn" title="从剪贴板粘贴">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="3" width="8" height="11" rx="1"/><path d="M6 1h4v2H6z"/></svg>
+        粘贴
+      </button>
+    </div>
+
+    <!-- ========== 内容区 ========== -->
+    <div class="bd-content">
+      <!-- 左侧 -->
+      <div class="bd-left">
+        <!-- 视频信息卡片 -->
+        <div class="bd-video-card empty" id="videoCard">
+          <img class="bd-thumbnail" id="thumbnail" src="" alt="">
+          <div class="bd-video-info">
+            <div class="bd-video-title" id="videoTitle"></div>
+            <div class="bd-video-meta">
+              <div class="bd-video-meta-item">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><polyline points="8 4 8 8 11 10"/></svg>
+                <span id="videoDuration"></span>
+              </div>
+              <div class="bd-video-meta-item">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 6l6-3 6 3-6 3z"/><path d="M2 6v5l6 3 6-3V6"/></svg>
+                <span id="videoViews"></span>
+              </div>
+              <div class="bd-video-meta-item" id="videoBvid"></div>
+            </div>
+            <div class="bd-video-uploader">
+              <img class="bd-up-avatar" id="upAvatar" src="" alt="">
+              <span id="uploaderName"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 下载选项 -->
+        <div class="bd-options" id="optionsPanel" style="display:none">
+          <div class="bd-options-title">下载选项</div>
+          <div class="bd-option-row">
+            <span class="bd-option-label">模式</span>
+            <div class="bd-mode-tabs">
+              <button class="bd-mode-tab active" data-mode="video">完整视频</button>
+              <button class="bd-mode-tab" data-mode="audio">仅提取音频</button>
+            </div>
+          </div>
+          <div class="bd-option-row" id="qualityRow">
+            <span class="bd-option-label">画质</span>
+            <select class="bd-select" id="qualitySelect">
+              <option value="best">最高画质</option>
+              <option value="1080p">1080P</option>
+              <option value="720p">720P</option>
+              <option value="480p">480P</option>
+              <option value="360p">360P</option>
+            </select>
+          </div>
+          <div class="bd-option-row" id="audioFormatRow" style="display:none">
+            <span class="bd-option-label">格式</span>
+            <select class="bd-select" id="audioFormatSelect">
+              <option value="mp3">MP3</option>
+              <option value="m4a">M4A</option>
+              <option value="wav">WAV</option>
+              <option value="flac">FLAC</option>
+            </select>
+          </div>
+          <div class="bd-option-row">
+            <span class="bd-option-label">保存至</span>
+            <input type="text" class="bd-path-input" id="savePath" readonly>
+            <button class="bd-btn bd-btn-secondary" id="browseBtn" style="padding:5px 10px">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h5l2 2h5v7H2z"/></svg>
+              浏览
+            </button>
+          </div>
+          <div class="bd-download-actions">
+            <button class="bd-btn" id="downloadBtn">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v9M5 8l3 3 3-3M3 14h10"/></svg>
+              开始下载
+            </button>
+            <button class="bd-btn bd-btn-secondary" id="clearBtn">
+              清除
+            </button>
+          </div>
+        </div>
+
+        <!-- 下载进度列表 -->
+        <div class="bd-progress-wrap" id="progressWrap">
+          <div class="bd-progress-empty" id="progressEmpty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+            <p>暂无下载任务</p>
+            <p style="font-size:11px">粘贴 B站链接后点击「解析」</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧侧栏 -->
+      <div class="bd-right">
+        <div class="bd-side-panel">
+          <div class="bd-side-title">下载历史</div>
+          <div class="bd-history-list" id="historyList">
+            <div style="font-size:11px;color:var(--text-tertiary);text-align:center;padding:12px 0">暂无历史记录</div>
+          </div>
+        </div>
+        <div class="bd-side-panel">
+          <div class="bd-side-title">使用提示</div>
+          <div class="bd-tips">
+            支持：<br>
+            • 投稿视频 <code>BV/av</code><br>
+            • 番剧/影视 <code>bangumi</code><br>
+            • 收藏夹/合集<br>
+            • UP主空间<br><br>
+            <strong>完整视频</strong>：下载含画面的视频文件（MP4/MKV）<br><br>
+            <strong>仅提取音频</strong>：只提取音轨并转换为 MP3/M4A 等格式<br><br>
+            高画质（1080P+）需要 ffmpeg 进行合并
+          </div>
+        </div>
+        <div class="bd-side-panel">
+          <div class="bd-side-title">引擎状态</div>
+          <div style="font-size:11px;color:var(--text-secondary);line-height:1.8" id="engineStatus">
+            <div>yt-dlp: <span id="ytdlpStatus">检查中...</span></div>
+            <div>ffmpeg: <span id="ffmpegStatus">检查中...</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 状态栏 ========== -->
+    <div class="bd-statusbar">
+      <span><span class="dot gray" id="statusDot"></span><span id="statusText">就绪</span></span>
+      <span id="statusTaskCount">任务: 0</span>
+      <span class="spacer"></span>
+      <span>F1 帮助 · Ctrl+V 粘贴链接</span>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // ============================================================
+    // B站视频下载工具 - 核心逻辑
+    // 引擎：yt-dlp.exe（通过 Electron nodeIntegration 直接调用）
+    // 参考：legacy/Bili23-Downloader-main
+    // ============================================================
+
+    // ---------- Node.js 模块（Electron nodeIntegration） ----------
+    let childProcess, fs, path, https, os;
+    let nodeLoadError = null;
+    try {
+      childProcess = require('child_process');
+      fs = require('fs');
+      path = require('path');
+      https = require('https');
+      os = require('os');
+    } catch (e) {
+      nodeLoadError = e;
+      console.error('[BD] Node.js 模块加载失败:', e.message);
+      showDebug('Node.js 模块加载失败: ' + e.message + '。请确保 nodeIntegration 已开启。');
+    }
+
+    function showDebug(msg) {
+      const banner = document.getElementById('debugBanner');
+      if (banner) { banner.style.display = 'block'; banner.textContent = msg; }
+    }
+
+    // ---------- 路径配置 ----------
+    let TOOLS_DIR, YTDLP_EXE, FFMPEG_EXE;
+    if (path && fs && os) {
+      TOOLS_DIR = path.join(__dirname, '..', 'tools');
+      YTDLP_EXE = path.join(TOOLS_DIR, 'yt-dlp.exe');
+      FFMPEG_EXE = path.join(TOOLS_DIR, 'ffmpeg.exe');
+    }
+    const YTDLP_VERSION = '2025.07.21'; // yt-dlp 最新版本（定期更新）
+    const YTDLP_URL = `https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/yt-dlp.exe`;
+    // GitHub release 有时在国内访问慢，提供备用镜像
+    const YTDLP_MIRROR_URL = `https://mirror.ghproxy.com/https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/yt-dlp.exe`;
+
+    // ---------- 状态 ----------
+    const state = {
+      videoInfo: null,      // 当前解析的视频信息
+      downloadMode: 'video', // video | audio
+      tasks: [],            // 下载任务列表
+      currentTask: null,   // 当前正在进行的任务
+      history: [],          // 下载历史
+      ytdlpReady: false,
+      ffmpegReady: false,
+      ffmpegPath: '',
+      mp3Supported: false,
+      saveDir: (os && path) ? path.join(os.homedir(), 'Downloads', 'BiliDown') : ''
+    };
+
+    // 确保保存目录存在
+    try { fs.mkdirSync(state.saveDir, { recursive: true }); } catch (e) {}
+
+    // ---------- DOM 引用 ----------
+    const $ = (id) => document.getElementById(id);
+
+    // ---------- 工具函数 ----------
+    function setStatus(text, color) {
+      $('statusText').textContent = text;
+      const dot = $('statusDot');
+      dot.className = 'dot ' + (color || 'gray');
+    }
+
+    function showToast(msg, type) {
+      if (typeof crowlToast === 'function') crowlToast(msg, type || 'info');
+      else console.log('[Toast]', type, msg);
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes < 0) return '--';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let i = 0;
+      while (bytes >= 1024 && i < units.length - 1) { bytes /= 1024; i++; }
+      return bytes.toFixed(1) + ' ' + units[i];
+    }
+
+    function formatTime(sec) {
+      if (!sec || sec < 0) return '00:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      const h = Math.floor(m / 60);
+      if (h > 0) return `${h}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function formatSpeed(speed) {
+      if (!speed || speed < 0) return '--';
+      return formatBytes(speed) + '/s';
+    }
+
+    function formatETA(sec) {
+      if (!sec || sec < 0 || sec === Infinity) return '--';
+      if (sec < 60) return Math.ceil(sec) + '秒';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}分${s}秒`;
+    }
+
+    // ---------- yt-dlp 引擎管理 ----------
+    // 检查 ffmpeg 是否支持指定编码器（如 libmp3lame）
+    function checkFfmpegEncoderAsync(encoder) {
+      return new Promise((resolve) => {
+        try {
+          childProcess.exec('ffmpeg -hide_banner -encoders', {
+            encoding: 'utf-8',
+            windowsHide: true,
+            timeout: 10000
+          }, (error, stdout, stderr) => {
+            if (error) { resolve(false); return; }
+            resolve((stdout || stderr || '').includes(encoder));
+          });
+        } catch (e) {
+          resolve(false);
+        }
+      });
+    }
+
+    // 检测系统 ffmpeg 是否可用（异步）
+    function checkSystemFfmpegAsync() {
+      return new Promise((resolve) => {
+        try {
+          childProcess.exec('ffmpeg -version', { windowsHide: true, timeout: 10000 }, (error) => {
+            resolve(!error);
+          });
+        } catch (e) { resolve(false); }
+      });
+    }
+
+    async function checkEngine() {
+      if (!fs || !childProcess) {
+        $('ytdlpStatus').innerHTML = '<span style="color:var(--error)">Node 模块不可用</span>';
+        $('ffmpegStatus').innerHTML = '<span style="color:var(--error)">Node 模块不可用</span>';
+        showDebug('Node.js 模块未加载：渲染进程无法使用 child_process/fs。');
+        return;
+      }
+      // 检查 yt-dlp
+      if (fs.existsSync(YTDLP_EXE)) {
+        state.ytdlpReady = true;
+        $('ytdlpStatus').innerHTML = '<span style="color:var(--success)">已就绪 ✓</span>';
+      } else {
+        $('ytdlpStatus').innerHTML = '<span style="color:var(--warning)">未安装</span> <a href="#" id="dlYtdlp" style="color:var(--primary)">点击下载</a>';
+        const a = $('dlYtdlp');
+        if (a) a.onclick = (e) => { e.preventDefault(); downloadYtDlp(); };
+      }
+
+      // 检查 ffmpeg（用于音视频合并/转码）
+      let ffmpegPath = '';
+      let ffmpegSource = '';
+      if (fs.existsSync(FFMPEG_EXE)) {
+        ffmpegPath = FFMPEG_EXE;
+        ffmpegSource = '本地';
+      } else if (await checkSystemFfmpegAsync()) {
+        ffmpegPath = 'ffmpeg';
+        ffmpegSource = '系统';
+      }
+
+      if (ffmpegPath) {
+        state.ffmpegReady = true;
+        state.ffmpegPath = ffmpegPath;
+        // 检测 MP3 编码支持（libmp3lame）
+        const hasLame = await checkFfmpegEncoderAsync('libmp3lame');
+        if (hasLame) {
+          state.mp3Supported = true;
+          $('ffmpegStatus').innerHTML = `<span style="color:var(--success)">${ffmpegSource}已安装 ✓</span> <span style="font-size:10px;color:var(--text-tertiary)">(MP3可用)</span>`;
+        } else {
+          state.mp3Supported = false;
+          $('ffmpegStatus').innerHTML = `<span style="color:var(--warning)">${ffmpegSource}已安装</span> <span style="font-size:10px;color:var(--warning)" title="此 ffmpeg 为精简版，不支持 MP3 编码">⚠️ MP3不可用</span> <a href="#" id="dlFfmpeg" style="color:var(--primary);font-size:10px">[下载完整版]</a>`;
+          const a = $('dlFfmpeg');
+          if (a) a.onclick = (ev) => { ev.preventDefault(); downloadFfmpeg(); };
+        }
+      } else {
+        state.ffmpegReady = false;
+        state.mp3Supported = false;
+        $('ffmpegStatus').innerHTML = '<span style="color:var(--warning)">未安装（高画质合并需要）</span>';
+      }
+    }
+
+    async function downloadYtDlp() {
+      setStatus('正在下载 yt-dlp...', 'orange');
+      $('dlYtdlp').textContent = '下载中...';
+      $('dlYtdlp').onclick = null;
+      try {
+        await downloadFile(YTDLP_URL, YTDLP_EXE);
+        state.ytdlpReady = true;
+        $('ytdlpStatus').innerHTML = '<span style="color:var(--success)">已就绪 ✓</span>';
+        showToast('yt-dlp 下载完成', 'success');
+        setStatus('就绪', 'green');
+      } catch (e) {
+        // 尝试镜像
+        try {
+          await downloadFile(YTDLP_MIRROR_URL, YTDLP_EXE);
+          state.ytdlpReady = true;
+          $('ytdlpStatus').innerHTML = '<span style="color:var(--success)">已就绪 ✓</span>';
+          showToast('yt-dlp 下载完成（镜像）', 'success');
+          setStatus('就绪', 'green');
+        } catch (e2) {
+          $('ytdlpStatus').innerHTML = '<span style="color:var(--error)">下载失败</span> <a href="#" id="dlYtdlp2" style="color:var(--primary)">重试</a>';
+          $('dlYtdlp2').onclick = (ev) => { ev.preventDefault(); downloadYtDlp(); };
+          showToast('yt-dlp 下载失败: ' + e2.message, 'error');
+          setStatus('下载失败', 'gray');
+        }
+      }
+    }
+
+    function downloadFile(url, dest) {
+      return new Promise((resolve, reject) => {
+        const file = fs.createWriteStream(dest);
+        const handleResponse = (res) => {
+          if (res.statusCode === 302 || res.statusCode === 301) {
+            // 跟随重定向
+            downloadFile(res.headers.location, dest).then(resolve).catch(reject);
+            return;
+          }
+          if (res.statusCode !== 200) {
+            reject(new Error('HTTP ' + res.statusCode));
+            return;
+          }
+          res.pipe(file);
+          file.on('finish', () => { file.close(); resolve(); });
+          file.on('error', (e) => { fs.unlink(dest, () => {}); reject(e); });
+        };
+        const req = https.get(url, handleResponse);
+        req.on('error', (e) => { fs.unlink(dest, () => {}); reject(e); });
+        req.setTimeout(60000, () => { req.destroy(); reject(new Error('下载超时')); });
+      });
+    }
+
+    // 下载并安装完整版 ffmpeg（支持 libmp3lame）
+    async function downloadFfmpeg() {
+      const FFMPEG_ZIP = path.join(TOOLS_DIR, 'ffmpeg-release-essentials.zip');
+      const FFMPEG_TEMP = path.join(TOOLS_DIR, 'ffmpeg-temp');
+      const FFMPEG_URL = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip';
+
+      setStatus('正在下载完整版 ffmpeg...', 'orange');
+      $('ffmpegStatus').innerHTML = '<span style="color:var(--warning)">下载中...</span>';
+      showToast('开始下载完整版 ffmpeg（约 150MB）...', 'info');
+
+      try {
+        // 1. 下载 zip
+        await downloadFile(FFMPEG_URL, FFMPEG_ZIP);
+
+        // 2. 清理并创建临时目录
+        try { fs.rmSync(FFMPEG_TEMP, { recursive: true, force: true }); } catch (e) {}
+        fs.mkdirSync(FFMPEG_TEMP, { recursive: true });
+
+        // 3. 用 PowerShell 解压
+        setStatus('正在解压 ffmpeg...', 'orange');
+        await new Promise((resolve, reject) => {
+          const ps = childProcess.spawn('powershell.exe', [
+            '-NoProfile', '-ExecutionPolicy', 'Bypass',
+            '-Command',
+            `Expand-Archive -Path "${FFMPEG_ZIP}" -DestinationPath "${FFMPEG_TEMP}" -Force`
+          ], { windowsHide: true });
+          ps.on('close', (code) => {
+            if (code === 0) resolve();
+            else reject(new Error('解压失败，退出码: ' + code));
+          });
+          ps.on('error', reject);
+        });
+
+        // 4. 找到解压后的 ffmpeg.exe（在 ffmpeg-release-essentials/bin/ffmpeg.exe）
+        const findFfmpeg = (dir) => {
+          const entries = fs.readdirSync(dir, { withFileTypes: true });
+          for (const entry of entries) {
+            const fullPath = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+              const found = findFfmpeg(fullPath);
+              if (found) return found;
+            } else if (entry.name.toLowerCase() === 'ffmpeg.exe') {
+              return fullPath;
+            }
+          }
+          return null;
+        };
+        const foundFfmpeg = findFfmpeg(FFMPEG_TEMP);
+        if (!foundFfmpeg) throw new Error('解压后未找到 ffmpeg.exe');
+
+        // 5. 复制到 tools 目录
+        fs.copyFileSync(foundFfmpeg, FFMPEG_EXE);
+
+        // 6. 清理临时文件
+        try { fs.rmSync(FFMPEG_TEMP, { recursive: true, force: true }); } catch (e) {}
+        try { fs.unlinkSync(FFMPEG_ZIP); } catch (e) {}
+
+        // 7. 重新检测
+        await checkEngine();
+        showToast('完整版 ffmpeg 安装完成，MP3 已可用', 'success');
+        setStatus('ffmpeg 安装完成', 'green');
+      } catch (e) {
+        console.error('[BD] ffmpeg 下载失败:', e);
+        $('ffmpegStatus').innerHTML = '<span style="color:var(--error)">下载失败</span> <a href="#" id="dlFfmpeg" style="color:var(--primary)">重试</a>';
+        const a = $('dlFfmpeg');
+        if (a) a.onclick = (ev) => { ev.preventDefault(); downloadFfmpeg(); };
+        showToast('ffmpeg 下载失败: ' + e.message, 'error');
+        setStatus('ffmpeg 下载失败', 'gray');
+      }
+    }
+
+    // ---------- 视频解析 ----------
+    async function parseVideo(url) {
+      if (!state.ytdlpReady) {
+        showToast('yt-dlp 未安装，请先下载', 'warning');
+        return;
+      }
+      $('parseBtn').disabled = true;
+      $('parseBtn').innerHTML = '<span class="bd-loading"></span> 解析中...';
+      setStatus('正在解析视频信息...', 'orange');
+
+      try {
+        // 使用 yt-dlp 的 -J 参数获取视频信息 JSON
+        const args = [
+          '-J',                          // 输出 JSON
+          '--no-warnings',
+          '--no-playlist',               // 不下载播放列表
+          '--socket-timeout', '30',
+          url
+        ];
+        // 如果有 ffmpeg，添加位置参数
+        if (state.ffmpegReady && fs.existsSync(FFMPEG_EXE)) {
+          args.unshift('--ffmpeg-location', FFMPEG_EXE);
+        }
+
+        const result = await runYtDlp(args);
+        const info = JSON.parse(result);
+
+        state.videoInfo = info;
+        displayVideoInfo(info);
+        $('optionsPanel').style.display = 'block';
+        setStatus('解析完成', 'green');
+        showToast('视频解析成功', 'success');
+      } catch (e) {
+        console.error('[BD] 解析失败:', e);
+        showToast('解析失败: ' + e.message, 'error');
+        setStatus('解析失败', 'gray');
+      } finally {
+        $('parseBtn').disabled = false;
+        $('parseBtn').innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l3 3"/></svg> 解析';
+      }
+    }
+
+    function runYtDlp(args) {
+      return new Promise((resolve, reject) => {
+        const proc = childProcess.spawn(YTDLP_EXE, args, {
+          cwd: TOOLS_DIR,
+          windowsHide: true,
+          env: { ...process.env }
+        });
+        let stdout = '';
+        let stderr = '';
+        proc.stdout.on('data', (d) => { stdout += d.toString(); });
+        proc.stderr.on('data', (d) => { stderr += d.toString(); });
+        proc.on('close', (code) => {
+          if (code === 0) resolve(stdout);
+          else reject(new Error(stderr || 'yt-dlp 退出码: ' + code));
+        });
+        proc.on('error', (e) => reject(new Error('启动 yt-dlp 失败: ' + e.message)));
+      });
+    }
+
+    // ---------- 显示视频信息 ----------
+    function displayVideoInfo(info) {
+      const card = $('videoCard');
+      card.classList.remove('empty');
+
+      $('videoTitle').textContent = info.title || '未知标题';
+      $('videoDuration').textContent = formatTime(info.duration || 0);
+      $('videoViews').textContent = (info.view_count || 0).toLocaleString() + ' 次观看';
+      $('videoBvid').textContent = info.id || '';
+
+      // 缩略图
+      if (info.thumbnail) {
+        $('thumbnail').src = info.thumbnail;
+      }
+
+      // UP主信息
+      if (info.uploader) {
+        $('uploaderName').textContent = info.uploader;
+      }
+      if (info.uploader_id) {
+        // B站头像 API
+        // $('upAvatar').src = ...
+      }
+
+      // 填充画质选项（根据可用格式）
+      if (info.formats && info.formats.length > 0) {
+        const heights = [...new Set(info.formats
+          .map(f => f.height)
+          .filter(h => h && h > 0))]
+          .sort((a, b) => b - a);
+        const sel = $('qualitySelect');
+        sel.innerHTML = '<option value="best">最高画质</option>';
+        for (const h of heights) {
+          if (h >= 2160) sel.innerHTML += `<option value="${h}p">8K 超高清 (${h}P)</option>`;
+          else if (h >= 1440) sel.innerHTML += `<option value="${h}p">4K 超清 (${h}P)</option>`;
+          else if (h >= 1080) sel.innerHTML += `<option value="${h}p">1080P 高清</option>`;
+          else if (h >= 720) sel.innerHTML += `<option value="${h}p">720P 高清</option>`;
+          else if (h >= 480) sel.innerHTML += `<option value="${h}p">480P 清晰</option>`;
+          else sel.innerHTML += `<option value="${h}p">${h}P</option>`;
+        }
+      }
+
+      // 保存路径
+      $('savePath').value = state.saveDir;
+    }
+
+    // ---------- 下载 ----------
+    async function startDownload() {
+      if (!state.videoInfo) {
+        showToast('请先解析视频', 'warning');
+        return;
+      }
+      if (!state.ytdlpReady) {
+        showToast('yt-dlp 未安装', 'warning');
+        return;
+      }
+
+      const info = state.videoInfo;
+      const url = info.webpage_url || info.original_url;
+      const mode = state.downloadMode;
+      const quality = $('qualitySelect').value;
+      const audioFormat = $('audioFormatSelect').value;
+      const outDir = $('savePath').value || state.saveDir;
+
+      // 如果选择 MP3 但当前 ffmpeg 不支持 libmp3lame，自动下载完整版 ffmpeg
+      if (mode === 'audio' && audioFormat === 'mp3' && !state.mp3Supported) {
+        showToast('当前 ffmpeg 不支持 MP3，正在下载完整版 ffmpeg...', 'warning');
+        await downloadFfmpeg();
+        if (!state.mp3Supported) {
+          showToast('完整版 ffmpeg 安装失败，无法输出 MP3', 'error');
+          return;
+        }
+      }
+
+      // 确保目录存在
+      try { fs.mkdirSync(outDir, { recursive: true }); } catch (e) {}
+
+      // 构造输出模板
+      const safeTitle = (info.title || 'video').replace(/[\\\\/:*?"<>|]/g, '_');
+      const outputTpl = path.join(outDir, safeTitle + '.%(ext)s');
+
+      // 构造参数
+      const args = [
+        '--newline',                  // 每行进度输出
+        '--progress',                 // 显示进度
+        '--no-part',                  // 不保留 .part 文件
+        '-o', outputTpl,              // 输出模板
+      ];
+
+      // ffmpeg 位置：优先本地 tools/ffmpeg.exe，否则用系统 ffmpeg
+      if (state.ffmpegReady) {
+        if (fs.existsSync(FFMPEG_EXE)) {
+          args.push('--ffmpeg-location', FFMPEG_EXE);
+        } else if (state.ffmpegPath && state.ffmpegPath !== 'ffmpeg') {
+          args.push('--ffmpeg-location', state.ffmpegPath);
+        }
+        // 如果是系统 PATH 中的 ffmpeg，不需要 --ffmpeg-location
+      }
+
+      if (mode === 'audio') {
+        // 仅提取音频
+        let actualFormat = audioFormat;
+        // MP3 需要 libmp3lame 编码器，检测是否支持
+        if (audioFormat === 'mp3' && !state.mp3Supported) {
+          showToast('当前 ffmpeg 不支持 MP3 编码（缺少 libmp3lame），已自动切换为 M4A 格式', 'warning');
+          actualFormat = 'm4a';
+          $('audioFormatSelect').value = 'm4a';
+        }
+        // WAV/FLAC 也需要 ffmpeg 转码
+        if ((actualFormat === 'wav' || actualFormat === 'flac') && !state.ffmpegReady) {
+          showToast(`${actualFormat.toUpperCase()} 转码需要 ffmpeg，已自动切换为 M4A 格式`, 'warning');
+          actualFormat = 'm4a';
+          $('audioFormatSelect').value = 'm4a';
+        }
+
+        if (actualFormat === 'm4a') {
+          // M4A 是原始格式，直接下载音频流，不需要转码
+          args.push('-f', 'bestaudio');
+        } else {
+          // 需要转码的格式
+          args.push('-x');
+          args.push('--audio-format', actualFormat);
+          args.push('--audio-quality', '0');
+        }
+      } else {
+        // 完整视频
+        if (quality === 'best') {
+          args.push('-f', 'bestvideo+bestaudio/best');
+        } else {
+          // 按分辨率选择
+          const h = parseInt(quality);
+          args.push('-f', `bestvideo[height<=${h}]+bestaudio/best[height<=${h}]/best`);
+        }
+        args.push('--merge-output-format', 'mp4');     // 合并为 mp4
+      }
+
+      args.push(url);
+
+      // 创建任务
+      const task = {
+        id: Date.now(),
+        title: info.title || '未知',
+        url: url,
+        mode: mode,
+        progress: 0,
+        speed: 0,
+        eta: 0,
+        size: 0,
+        status: 'downloading',
+        outputFile: '',
+        args: args,
+        process: null
+      };
+
+      state.tasks.unshift(task);
+      state.currentTask = task;
+      renderTasks();
+      setStatus('正在下载: ' + task.title, 'orange');
+      $('downloadBtn').disabled = true;
+
+      // 启动 yt-dlp 进程
+      const proc = childProcess.spawn(YTDLP_EXE, args, {
+        cwd: outDir,
+        windowsHide: true,
+        env: { ...process.env }
+      });
+      task.process = proc;
+
+      let lastProgressLine = '';
+
+      proc.stdout.on('data', (data) => {
+        const lines = data.toString().split('\n');
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          parseProgress(line, task);
+          lastProgressLine = line;
+        }
+      });
+
+      proc.stderr.on('data', (data) => {
+        const text = data.toString().trim();
+        if (text) console.log('[BD] yt-dlp stderr:', text);
+      });
+
+      proc.on('close', (code) => {
+        if (task.status === 'cancelled') {
+          setStatus('下载已取消', 'gray');
+        } else if (code === 0) {
+          task.status = 'completed';
+          task.progress = 100;
+          // 尝试找到输出文件
+          try {
+            const files = fs.readdirSync(outDir)
+              .filter(f => f.startsWith(safeTitle))
+              .map(f => ({ name: f, mtime: fs.statSync(path.join(outDir, f)).mtimeMs }))
+              .sort((a, b) => b.mtime - a.mtime);
+            if (files.length > 0) {
+              task.outputFile = path.join(outDir, files[0].name);
+            }
+          } catch (e) {}
+          // 加入历史
+          state.history.unshift({
+            title: task.title,
+            file: task.outputFile,
+            mode: task.mode,
+            time: new Date().toLocaleString('zh-CN')
+          });
+          if (state.history.length > 50) state.history.length = 50;
+          renderHistory();
+          setStatus('下载完成', 'green');
+          showToast('下载完成: ' + task.title, 'success');
+        } else {
+          task.status = 'error';
+          setStatus('下载失败 (代码 ' + code + ')', 'gray');
+          showToast('下载失败，退出码: ' + code, 'error');
+        }
+        state.currentTask = null;
+        $('downloadBtn').disabled = false;
+        renderTasks();
+        updateTaskCount();
+      });
+
+      proc.on('error', (e) => {
+        task.status = 'error';
+        setStatus('启动下载失败', 'gray');
+        showToast('启动失败: ' + e.message, 'error');
+        $('downloadBtn').disabled = false;
+        renderTasks();
+      });
+
+      updateTaskCount();
+    }
+
+    // 解析 yt-dlp 进度输出
+    function parseProgress(line, task) {
+      // yt-dlp 进度格式: [download] xx.x% of ~xxxKiB at xxxKiB/s ETA xx:xx
+      const match = line.match(/\[download\]\s+([\d.]+)%\s+of\s+~?([\d.]+)(\w+)/i);
+      if (match) {
+        task.progress = parseFloat(match[1]);
+        const size = parseFloat(match[2]);
+        const unit = match[3].toUpperCase();
+        const mult = { 'B': 1, 'KIB': 1024, 'MIB': 1024*1024, 'GIB': 1024*1024*1024 };
+        task.size = size * (mult[unit] || 1);
+      }
+      // 速度
+      const speedMatch = line.match(/at\s+([\d.]+)(\w+)\/s/i);
+      if (speedMatch) {
+        const s = parseFloat(speedMatch[1]);
+        const u = speedMatch[2].toUpperCase();
+        const mult = { 'B': 1, 'KIB': 1024, 'MIB': 1024*1024, 'GIB': 1024*1024*1024 };
+        task.speed = s * (mult[u] || 1);
+      }
+      // ETA
+      const etaMatch = line.match(/ETA\s+(\d{2}:\d{2})/i);
+      if (etaMatch) {
+        const [m, s] = etaMatch[1].split(':').map(Number);
+        task.eta = m * 60 + s;
+      }
+      // 已完成（[download] 100% of xxx）
+      if (line.includes('[download]') && line.includes('100%')) {
+        task.progress = 100;
+      }
+      // 合并/提取阶段
+      if (line.includes('[Merger]')) {
+        task.status = 'merging';
+      }
+      if (line.includes('[ExtractAudio]')) {
+        task.status = 'extracting';
+      }
+      renderTasks();
+    }
+
+    // ---------- 取消下载 ----------
+    function cancelTask(task) {
+      if (task.process && !task.process.killed) {
+        task.process.kill('SIGTERM');
+        task.status = 'cancelled';
+        renderTasks();
+        setStatus('已取消', 'gray');
+      }
+    }
+
+    // ---------- 渲染 ----------
+    function renderTasks() {
+      const wrap = $('progressWrap');
+      if (state.tasks.length === 0) {
+        wrap.innerHTML = '';
+        const empty = document.createElement('div');
+        empty.className = 'bd-progress-empty';
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', 'M12 3v12M7 10l5 5 5-5M5 21h14');
+        svg.appendChild(path);
+        empty.appendChild(svg);
+        const p1 = document.createElement('p');
+        p1.textContent = '暂无下载任务';
+        empty.appendChild(p1);
+        const p2 = document.createElement('p');
+        p2.style.fontSize = '11px';
+        p2.textContent = '粘贴 B站链接后点击「解析」';
+        empty.appendChild(p2);
+        wrap.appendChild(empty);
+        return;
+      }
+      wrap.innerHTML = '';
+      const statusMap = {
+        downloading: '下载中',
+        merging: '合并中',
+        extracting: '提取中',
+        completed: '已完成',
+        error: '失败',
+        cancelled: '已取消',
+        queued: '排队中'
+      };
+      state.tasks.forEach(t => {
+        const statusText = statusMap[t.status] || t.status;
+        const modeText = t.mode === 'audio' ? '音频' : '视频';
+        const active = t.status === 'downloading' || t.status === 'merging' || t.status === 'extracting';
+        const item = document.createElement('div');
+        item.className = 'bd-task-item' + (active ? ' active' : '');
+
+        const header = document.createElement('div');
+        header.className = 'bd-task-header';
+        const name = document.createElement('span');
+        name.className = 'bd-task-name';
+        name.textContent = t.title;
+        const status = document.createElement('span');
+        status.className = 'bd-task-status ' + t.status;
+        status.textContent = statusText;
+        header.appendChild(name);
+        header.appendChild(status);
+        item.appendChild(header);
+
+        const bar = document.createElement('div');
+        bar.className = 'bd-task-progress-bar';
+        const fill = document.createElement('div');
+        let fillClass = 'bd-task-progress-fill';
+        if (t.status === 'completed') fillClass += ' completed';
+        if (t.status === 'error') fillClass += ' error';
+        fill.className = fillClass;
+        fill.style.width = (t.progress || 0) + '%';
+        bar.appendChild(fill);
+        item.appendChild(bar);
+
+        const detail = document.createElement('div');
+        detail.className = 'bd-task-detail';
+        const detailLeft = document.createElement('span');
+        detailLeft.textContent = modeText + ' · ' + t.progress.toFixed(1) + '%';
+        const detailRight = document.createElement('span');
+        detailRight.textContent = formatSpeed(t.speed) + ' · ETA ' + formatETA(t.eta);
+        detail.appendChild(detailLeft);
+        detail.appendChild(detailRight);
+        item.appendChild(detail);
+
+        const actions = document.createElement('div');
+        actions.className = 'bd-task-actions';
+        if (t.status === 'completed' && t.outputFile) {
+          const openBtn = document.createElement('button');
+          openBtn.className = 'bd-task-btn';
+          openBtn.textContent = '打开位置';
+          openBtn.onclick = () => {
+            try {
+              childProcess.exec('explorer /select,' + t.outputFile);
+            } catch (e) {
+              showToast('无法打开文件位置', 'warning');
+            }
+          };
+          actions.appendChild(openBtn);
+        }
+        if (t.status === 'downloading' || t.status === 'merging' || t.status === 'extracting') {
+          const cancelBtn = document.createElement('button');
+          cancelBtn.className = 'bd-task-btn danger';
+          cancelBtn.textContent = '取消';
+          cancelBtn.onclick = () => cancelTask(t);
+          actions.appendChild(cancelBtn);
+        }
+        const removeBtn = document.createElement('button');
+        removeBtn.className = 'bd-task-btn danger';
+        removeBtn.textContent = '移除';
+        removeBtn.onclick = () => {
+          state.tasks = state.tasks.filter(task => task.id !== t.id);
+          renderTasks();
+          updateTaskCount();
+        };
+        actions.appendChild(removeBtn);
+        item.appendChild(actions);
+        wrap.appendChild(item);
+      });
+    }
+
+    function renderHistory() {
+      const list = $('historyList');
+      if (state.history.length === 0) {
+        list.innerHTML = '<div style="font-size:11px;color:var(--text-tertiary);text-align:center;padding:12px 0">暂无历史记录</div>';
+        return;
+      }
+      list.innerHTML = state.history.map((h, i) => `
+        <div class="bd-history-item" onclick="window.__bd_openHistory(${i})" title="${escapeHtml(h.file || '')}">
+          <div class="bd-history-name">${escapeHtml(h.title)}</div>
+          <div class="bd-history-time">${h.time} · ${h.mode === 'audio' ? '音频' : '视频'}</div>
+        </div>
+      `).join('');
+    }
+
+    function updateTaskCount() {
+      const active = state.tasks.filter(t => ['downloading', 'merging', 'extracting'].includes(t.status)).length;
+      $('statusTaskCount').textContent = `任务: ${active} 进行中 / ${state.tasks.length} 总计`;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    // ---------- 事件 ----------
+    function initEvents() {
+      // 解析按钮
+      $('parseBtn').onclick = () => {
+        const url = $('urlInput').value.trim();
+        if (!url) { showToast('请输入视频链接', 'warning'); return; }
+        parseVideo(url);
+      };
+
+      // 回车解析
+      $('urlInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') $('parseBtn').click();
+      });
+
+      // 粘贴按钮
+      $('pasteBtn').onclick = async () => {
+        try {
+          const text = await navigator.clipboard.readText();
+          $('urlInput').value = text.trim();
+          showToast('已粘贴', 'info');
+        } catch (e) {
+          showToast('粘贴失败，请手动粘贴', 'warning');
+        }
+      };
+
+      // 模式切换
+      document.querySelectorAll('.bd-mode-tab').forEach(tab => {
+        tab.onclick = () => {
+          document.querySelectorAll('.bd-mode-tab').forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+          state.downloadMode = tab.dataset.mode;
+          $('qualityRow').style.display = state.downloadMode === 'video' ? 'flex' : 'none';
+          $('audioFormatRow').style.display = state.downloadMode === 'audio' ? 'flex' : 'none';
+        };
+      });
+
+      // 浏览目录
+      $('browseBtn').onclick = async () => {
+        try {
+          const { ipcRenderer } = require('electron');
+          const result = await ipcRenderer.invoke('dialog:showOpenDialog', {
+            properties: ['openDirectory', 'createDirectory'],
+            defaultPath: state.saveDir
+          });
+          if (result && !result.canceled && result.filePaths && result.filePaths.length > 0) {
+            state.saveDir = result.filePaths[0];
+            $('savePath').value = state.saveDir;
+            try { fs.mkdirSync(state.saveDir, { recursive: true }); } catch (e) {}
+          }
+        } catch (e) {
+          console.error('[BD] 浏览目录失败:', e);
+          showToast('浏览目录失败: ' + e.message, 'error');
+        }
+      };
+
+      // 下载按钮
+      $('downloadBtn').onclick = startDownload;
+
+      // 清除按钮
+      $('clearBtn').onclick = () => {
+        state.videoInfo = null;
+        $('videoCard').classList.add('empty');
+        $('optionsPanel').style.display = 'none';
+        $('urlInput').value = '';
+      };
+
+      // 全局函数（供 onclick 调用）
+      window.__bd_cancelTask = (id) => {
+        const t = state.tasks.find(t => t.id === id);
+        if (t) cancelTask(t);
+      };
+      window.__bd_removeTask = (id) => {
+        state.tasks = state.tasks.filter(t => t.id !== id);
+        renderTasks();
+        updateTaskCount();
+      };
+      window.__bd_openHistory = (i) => {
+        const h = state.history[i];
+        if (h && h.file) {
+          try {
+            childProcess.exec('explorer /select,' + h.file);
+          } catch (e) {
+            showToast('无法打开文件位置', 'warning');
+          }
+        }
+      };
+
+      // 快捷键
+      document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.key === 'v' && document.activeElement !== $('urlInput')) {
+          $('pasteBtn').click();
+        }
+      });
+    }
+
+    // ---------- 帮助注册 ----------
+    function registerHelp() {
+      if (typeof crowlRegisterHelp === 'function') {
+        crowlRegisterHelp('B站视频下载', [
+          { title: '基本使用', content: '1. 粘贴 B站视频链接到输入框 2. 点击「解析」获取视频信息 3. 选择下载模式（完整视频/仅音频）4. 点击「开始下载」' },
+          { title: '支持链接', content: '支持投稿视频(BV/av)、番剧、课程、收藏夹、合集、UP主空间等多种链接格式。' },
+          { title: '完整视频', content: '下载含画面的视频文件。选择画质后，工具会自动下载最佳视频流和音频流并合并为 MP4。高画质(1080P+)需要 ffmpeg。' },
+          { title: '仅提取音频', content: '只下载音轨并转换为 MP3/M4A/WAV/FLAC 格式。适合制作音乐、播客或节省空间。注意：MP3/WAV/FLAC 转码需要完整版 ffmpeg（含 libmp3lame），若当前 ffmpeg 不支持则会自动回退为 M4A 格式（B站原始音频格式，无需转码）。' },
+          { title: '画质选择', content: '可选最高画质、1080P、720P、480P、360P等。工具会根据视频实际可用格式自动选择最接近的。' },
+          { title: '保存路径', content: '默认保存到「下载/BiliDown」目录，可点击「浏览」更改。文件名自动使用视频标题。' },
+          { title: '下载管理', content: '下载列表显示实时进度、速度、剩余时间。可取消进行中的任务。完成的任务会自动加入历史记录。' },
+          { title: '引擎说明', content: '使用 yt-dlp 作为下载引擎（开源、免费），支持 B站绝大多数内容类型。首次使用需下载 yt-dlp.exe。' },
+          { title: 'ffmpeg', content: 'ffmpeg 用于音视频流合并和格式转换。1080P 及以上画质需要 ffmpeg。如未安装，仍可下载 720P 及以下的单文件视频。' },
+          { title: '快捷键', content: 'Ctrl+V 粘贴链接 · Enter 解析' }
+        ]);
+      } else {
+        setTimeout(registerHelp, 300);
+      }
+    }
+
+    // ---------- 启动 ----------
+    async function init() {
+      try {
+        initEvents();
+        renderHistory();
+        updateTaskCount();
+        await checkEngine();
+        registerHelp();
+        console.log('[B站下载] 初始化完成，工具目录:', TOOLS_DIR);
+      } catch (e) {
+        console.error('[B站下载] 初始化失败:', e);
+        $('ytdlpStatus').innerHTML = '<span style="color:var(--error)">初始化失败</span>';
+        $('ffmpegStatus').innerHTML = '<span style="color:var(--error)">初始化失败</span>';
+        setStatus('初始化失败: ' + e.message, 'gray');
+      }
+    }
+
+    // 全局错误捕获
+    window.onerror = function(msg, url, line, col, err) {
+      console.error('[B站下载] 全局错误:', msg, err);
+      showDebug('运行时错误: ' + msg + (err ? ' (' + err.message + ')' : ''));
+      return false;
+    };
+    window.addEventListener('unhandledrejection', function(e) {
+      console.error('[B站下载] 未处理 Promise 错误:', e.reason);
+      showDebug('未处理 Promise 错误: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+    });
+
+    // 直接启动初始化
+    init();
+  </script>
+</body>
+</html>

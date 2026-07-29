@@ -1,0 +1,2504 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>安全监控工具</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <script src="../frontend/titlebar.js"></script>
+  <script src="../frontend/click-sound.js"></script>
+  <style>
+    /* ============================================================
+     * 安全监控工具专用样式
+     * 设计风格：浅蓝白配色 · 浅色极简风 · 科技感
+     * ============================================================ */
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    body {
+      padding-top: 36px;
+      font-family: var(--font-family);
+    }
+
+    /* === 主容器 === */
+    .sc-container {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 16px;
+      height: calc(100vh - 36px);
+    }
+
+    /* === 顶部状态栏 === */
+    .top-bar {
+      display: grid;
+      grid-template-columns: 240px 1fr 280px;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    /* === 安全评分卡片 === */
+    .score-card {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      backdrop-filter: blur(8px);
+      transition: all var(--transition-fast);
+    }
+
+    .score-ring {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 700;
+      color: #FFFFFF;
+      flex-shrink: 0;
+      box-shadow: 0 0 16px rgba(59, 130, 246, 0.3);
+      position: relative;
+      transition: all var(--transition-normal);
+    }
+    .score-ring.grade-A { background: linear-gradient(135deg, #10B981 0%, #059669 100%); box-shadow: 0 0 16px rgba(16, 185, 129, 0.5); }
+    .score-ring.grade-B { background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%); box-shadow: 0 0 16px rgba(59, 130, 246, 0.5); }
+    .score-ring.grade-C { background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%); box-shadow: 0 0 16px rgba(245, 158, 11, 0.5); }
+    .score-ring.grade-D { background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%); box-shadow: 0 0 16px rgba(239, 68, 68, 0.5); }
+    .score-ring.grade-unknown { background: linear-gradient(135deg, #94A3B8 0%, #64748B 100%); }
+
+    .score-info { flex: 1; min-width: 0; }
+    .score-label {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .score-value {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+    .score-detail {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      font-family: var(--font-mono);
+    }
+
+    /* === 防火墙状态卡片 === */
+    .firewall-card {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+    }
+
+    .firewall-profiles {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .fw-profile {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 6px 8px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      min-width: 0;
+    }
+    .fw-profile-name {
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .fw-profile-state {
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .fw-profile-state.on { color: var(--success); }
+    .fw-profile-state.off { color: var(--error); }
+    .fw-profile-state.unknown { color: var(--text-tertiary); }
+
+    /* === 实时监控开关卡片 === */
+    .monitor-card {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      backdrop-filter: blur(8px);
+    }
+
+    .monitor-info { flex: 1; min-width: 0; }
+    .monitor-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .monitor-meta {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      margin-top: 2px;
+      font-family: var(--font-mono);
+    }
+
+    .btn-refresh {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    /* === 标签页导航 === */
+    .tab-nav {
+      display: flex;
+      gap: 2px;
+      background: var(--bg-tertiary);
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-light);
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    .tab-nav::-webkit-scrollbar { height: 4px; }
+
+    .tab-nav-btn {
+      padding: 7px 14px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      transition: all 0.15s;
+      white-space: nowrap;
+      position: relative;
+    }
+    .tab-nav-btn:hover {
+      color: var(--primary-dark);
+      background: rgba(59, 130, 246, 0.08);
+    }
+    .tab-nav-btn.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+    }
+    .tab-nav-btn .tab-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.25);
+      margin-left: 4px;
+    }
+    .tab-nav-btn:not(.active) .tab-badge {
+      background: var(--bg-main);
+      color: var(--text-secondary);
+    }
+    .tab-nav-btn .tab-badge.danger { background: var(--error); color: #fff; }
+    .tab-nav-btn .tab-badge.warning { background: var(--warning); color: #fff; }
+
+    /* === 标签页内容区 === */
+    .tab-content {
+      flex: 1;
+      min-height: 0;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .tab-panel {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .tab-panel.active {
+      display: flex;
+    }
+
+    .panel-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border-light);
+      background: var(--bg-secondary);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .panel-toolbar-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .panel-toolbar-title::before {
+      content: '';
+      width: 4px;
+      height: 12px;
+      background: linear-gradient(180deg, var(--primary-light), var(--accent));
+      border-radius: 2px;
+    }
+    .panel-spacer { flex: 1; }
+    .panel-count {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+
+    /* === 表格 === */
+    .table-wrap {
+      flex: 1;
+      overflow: auto;
+      min-height: 0;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .data-table thead {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    .data-table th {
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-weight: 600;
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .data-table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border-light);
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+    .data-table tbody tr {
+      transition: background 0.1s;
+    }
+    .data-table tbody tr:hover {
+      background: var(--primary-bg);
+    }
+    .data-table tbody tr.row-danger {
+      background: var(--error-light);
+    }
+    .data-table tbody tr.row-danger:hover {
+      background: #FEE2E2;
+    }
+    .data-table tbody tr.row-warning {
+      background: var(--warning-light);
+    }
+    .data-table tbody tr.row-warning:hover {
+      background: #FEF3C7;
+    }
+    .data-table .mono {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .data-table .proc-name {
+      font-weight: 600;
+    }
+    .data-table .truncate {
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* === 空状态 === */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 40px 20px;
+      color: var(--text-tertiary);
+      text-align: center;
+    }
+    .empty-icon {
+      font-size: 36px;
+      opacity: 0.4;
+    }
+    .empty-text {
+      font-size: 13px;
+    }
+    .empty-hint {
+      font-size: 11px;
+      color: var(--text-tertiary);
+    }
+
+    /* === 加载状态 === */
+    .loading-state {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      padding: 30px;
+    }
+
+    /* === 文件监控面板 === */
+    .file-monitor-form {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+    }
+    .file-monitor-form .input {
+      flex: 1;
+      min-width: 0;
+    }
+    .file-monitor-list {
+      flex: 1;
+      overflow: auto;
+      padding: 8px 12px;
+    }
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      margin-bottom: 6px;
+      background: var(--bg-main);
+      transition: all 0.15s;
+    }
+    .file-item:hover { border-color: var(--primary-light); }
+    .file-item.modified { border-color: var(--warning); background: var(--warning-light); }
+    .file-item.missing { border-color: var(--error); background: var(--error-light); }
+    .file-item-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--primary-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .file-item.modified .file-item-icon { background: var(--warning-light); }
+    .file-item.missing .file-item-icon { background: var(--error-light); }
+    .file-item-info { flex: 1; min-width: 0; }
+    .file-item-path {
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .file-item-meta {
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      margin-top: 2px;
+    }
+    .file-item-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .file-item-actions .btn {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    /* === 报警列表 === */
+    .alarm-list {
+      flex: 1;
+      overflow: auto;
+      padding: 8px 12px;
+    }
+    .alarm-item {
+      display: flex;
+      gap: 10px;
+      padding: 10px 12px;
+      border-left: 3px solid var(--border);
+      background: var(--bg-secondary);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      margin-bottom: 6px;
+    }
+    .alarm-item.critical { border-left-color: var(--error); background: var(--error-light); }
+    .alarm-item.warning { border-left-color: var(--warning); background: var(--warning-light); }
+    .alarm-item.info { border-left-color: var(--info); background: var(--info-light); }
+    .alarm-icon {
+      font-size: 16px;
+      flex-shrink: 0;
+      line-height: 1.4;
+    }
+    .alarm-body { flex: 1; min-width: 0; }
+    .alarm-message {
+      font-size: 12.5px;
+      color: var(--text-primary);
+      font-weight: 500;
+      word-break: break-word;
+    }
+    .alarm-meta {
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      margin-top: 3px;
+      font-family: var(--font-mono);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* === 系统日志面板 === */
+    .log-viewer {
+      flex: 1;
+      overflow: auto;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.6;
+    }
+    .log-entry {
+      padding: 6px 8px;
+      border-bottom: 1px dashed var(--border-light);
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .log-entry:hover { background: var(--bg-secondary); }
+    .log-time {
+      color: var(--text-tertiary);
+      flex-shrink: 0;
+    }
+    .log-level {
+      font-weight: 700;
+      flex-shrink: 0;
+      min-width: 50px;
+    }
+    .log-level.Error, .log-level.错误 { color: var(--error); }
+    .log-level.Warning, .log-level.警告 { color: var(--warning); }
+    .log-level.Information, .log-level.信息 { color: var(--info); }
+    .log-source {
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      min-width: 100px;
+    }
+    .log-msg {
+      color: var(--text-primary);
+      flex: 1;
+      word-break: break-word;
+    }
+
+    /* === 进程项 === */
+    .proc-row .proc-name { color: var(--text-primary); }
+    .proc-row.suspicious .proc-name { color: var(--error); }
+
+    /* === 底部日志 === */
+    .bottom-log {
+      background: rgba(15, 23, 42, 0.92);
+      color: #CBD5E1;
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.5;
+      height: 110px;
+      overflow-y: auto;
+      flex-shrink: 0;
+      border: 1px solid rgba(59, 130, 246, 0.2);
+      box-shadow: inset 0 0 12px rgba(59, 130, 246, 0.1);
+    }
+    .bottom-log .log-line { margin-bottom: 2px; }
+    .bottom-log .log-line.info { color: #93C5FD; }
+    .bottom-log .log-line.success { color: #6EE7B7; }
+    .bottom-log .log-line.warning { color: #FCD34D; }
+    .bottom-log .log-line.error { color: #FCA5A5; }
+    .bottom-log .log-time { color: #64748B; margin-right: 6px; }
+
+    .bottom-log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px;
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+      border: 1px solid rgba(59, 130, 246, 0.2);
+      border-bottom: none;
+      font-size: 11px;
+      color: #94A3B8;
+    }
+    .bottom-log-header .clear-log-btn {
+      background: transparent;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #CBD5E1;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .bottom-log-header .clear-log-btn:hover {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: var(--error);
+      color: #FCA5A5;
+    }
+    .bottom-log-wrap { flex-shrink: 0; }
+    .bottom-log-wrap .bottom-log {
+      height: 90px;
+      border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+    }
+
+    /* === 启动项操作按钮 === */
+    .startup-actions {
+      display: flex;
+      gap: 4px;
+    }
+    .startup-actions .btn {
+      padding: 3px 8px;
+      font-size: 10.5px;
+    }
+    .startup-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .startup-status.enabled { color: var(--success); }
+    .startup-status.disabled { color: var(--text-tertiary); }
+
+    /* === 滚动条 === */
+    .table-wrap::-webkit-scrollbar,
+    .log-viewer::-webkit-scrollbar,
+    .alarm-list::-webkit-scrollbar,
+    .file-monitor-list::-webkit-scrollbar,
+    .bottom-log::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    /* === 刷新间隔选择器 === */
+    .interval-select {
+      padding: 5px 8px;
+      font-size: 12px;
+      font-family: inherit;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-main);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+    .interval-select:hover { border-color: var(--primary-light); }
+    .interval-select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(59,130,246,0.15); }
+
+    /* === 右键菜单 === */
+    .sc-ctx-menu {
+      position: fixed;
+      min-width: 168px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      padding: 4px 0;
+      z-index: 9999;
+      display: none;
+      font-size: 12px;
+    }
+    .sc-ctx-menu.open { display: block; animation: sc-ctx-in 0.12s ease; }
+    .sc-ctx-item {
+      padding: 7px 14px;
+      cursor: pointer;
+      color: var(--text-primary);
+      transition: all var(--transition-fast);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sc-ctx-item:hover { background: var(--primary-bg); color: var(--primary-dark); }
+    .sc-ctx-item.danger:hover { background: var(--error-light); color: var(--error); }
+    .sc-ctx-sep { height: 1px; background: var(--border-light); margin: 4px 0; }
+    @keyframes sc-ctx-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* === 响应式 === */
+    @media (max-width: 1024px) {
+      .top-bar {
+        grid-template-columns: 1fr 1fr;
+      }
+      .monitor-card { grid-column: 1 / -1; }
+    }
+    @media (max-width: 640px) {
+      .top-bar {
+        grid-template-columns: 1fr;
+      }
+      .firewall-profiles {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <div class="sc-container">
+
+    <!-- === 顶部状态栏 === -->
+    <div class="top-bar">
+      <!-- 安全评分卡片 -->
+      <div class="score-card">
+        <div class="score-ring grade-unknown" id="scoreRing">?</div>
+        <div class="score-info">
+          <div class="score-label">安全评分</div>
+          <div class="score-value" id="scoreValue">未评估</div>
+          <div class="score-detail" id="scoreDetail">点击刷新开始评估</div>
+        </div>
+      </div>
+
+      <!-- 防火墙状态卡片 -->
+      <div class="firewall-card">
+        <div class="firewall-profiles" id="firewallProfiles">
+          <div class="fw-profile">
+            <span class="fw-profile-name">域网络</span>
+            <span class="fw-profile-state unknown">未知</span>
+          </div>
+          <div class="fw-profile">
+            <span class="fw-profile-name">专用网络</span>
+            <span class="fw-profile-state unknown">未知</span>
+          </div>
+          <div class="fw-profile">
+            <span class="fw-profile-name">公用网络</span>
+            <span class="fw-profile-state unknown">未知</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 实时监控开关卡片 -->
+      <div class="monitor-card">
+        <div class="monitor-info">
+          <div class="monitor-title">
+            <span class="status-dot" id="monitorDot"></span>
+            <span>实时监控</span>
+          </div>
+          <div class="monitor-meta" id="monitorMeta">已停止 · 10s 间隔</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="monitorToggle">
+          <span class="switch-slider"></span>
+        </label>
+        <select id="intervalSelect" class="interval-select" title="自动刷新间隔">
+          <option value="5">5s</option>
+          <option value="10">10s</option>
+          <option value="30">30s</option>
+          <option value="60">60s</option>
+        </select>
+        <button class="btn btn-primary btn-refresh" id="refreshBtn">立即刷新</button>
+      </div>
+    </div>
+
+    <!-- === 标签页导航 === -->
+    <div class="tab-nav" id="tabNav">
+      <button class="tab-nav-btn active" data-tab="ports">开放端口 <span class="tab-badge" id="badge-ports">0</span></button>
+      <button class="tab-nav-btn" data-tab="connections">网络连接 <span class="tab-badge" id="badge-connections">0</span></button>
+      <button class="tab-nav-btn" data-tab="processes">进程 <span class="tab-badge" id="badge-processes">0</span></button>
+      <button class="tab-nav-btn" data-tab="startup">启动项 <span class="tab-badge" id="badge-startup">0</span></button>
+      <button class="tab-nav-btn" data-tab="logs">系统日志</button>
+      <button class="tab-nav-btn" data-tab="files">文件监控 <span class="tab-badge" id="badge-files">0</span></button>
+      <button class="tab-nav-btn" data-tab="alarms">报警 <span class="tab-badge" id="badge-alarms">0</span></button>
+    </div>
+
+    <!-- === 标签页内容 === -->
+    <div class="tab-content">
+
+      <!-- 开放端口 -->
+      <div class="tab-panel active" data-panel="ports">
+        <div class="panel-toolbar">
+          <div class="panel-toolbar-title">开放端口（监听中）</div>
+          <div class="panel-spacer"></div>
+          <span class="panel-count" id="count-ports">0 个端口</span>
+          <button class="btn btn-secondary" id="refreshPorts">刷新端口</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>协议</th>
+                <th>本地地址</th>
+                <th>本地端口</th>
+                <th>状态</th>
+                <th>PID</th>
+                <th>进程名</th>
+              </tr>
+            </thead>
+            <tbody id="portsTbody"></tbody>
+          </table>
+          <div class="empty-state" id="portsEmpty">
+            <div class="empty-icon">🔌</div>
+            <div class="empty-text">暂无开放端口数据</div>
+            <div class="empty-hint">点击右上角"刷新端口"按钮获取</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 网络连接 -->
+      <div class="tab-panel" data-panel="connections">
+        <div class="panel-toolbar">
+          <div class="panel-toolbar-title">当前网络连接</div>
+          <div class="panel-spacer"></div>
+          <span class="panel-count" id="count-connections">0 个连接</span>
+          <button class="btn btn-secondary" id="refreshConnections">刷新连接</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>协议</th>
+                <th>本地地址</th>
+                <th>外部地址</th>
+                <th>状态</th>
+                <th>PID</th>
+                <th>进程名</th>
+              </tr>
+            </thead>
+            <tbody id="connectionsTbody"></tbody>
+          </table>
+          <div class="empty-state" id="connectionsEmpty">
+            <div class="empty-icon">🌐</div>
+            <div class="empty-text">暂无网络连接数据</div>
+            <div class="empty-hint">点击右上角"刷新连接"按钮获取</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 进程 -->
+      <div class="tab-panel" data-panel="processes">
+        <div class="panel-toolbar">
+          <div class="panel-toolbar-title">运行进程（红色为可疑进程）</div>
+          <div class="panel-spacer"></div>
+          <span class="panel-count" id="count-processes">0 个进程</span>
+          <button class="btn btn-secondary" id="refreshProcesses">刷新进程</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>PID</th>
+                <th>进程名</th>
+                <th>内存(MB)</th>
+                <th>状态</th>
+                <th>可执行路径</th>
+              </tr>
+            </thead>
+            <tbody id="processesTbody"></tbody>
+          </table>
+          <div class="empty-state" id="processesEmpty">
+            <div class="empty-icon">⚙️</div>
+            <div class="empty-text">暂无进程数据</div>
+            <div class="empty-hint">点击右上角"刷新进程"按钮获取</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 启动项 -->
+      <div class="tab-panel" data-panel="startup">
+        <div class="panel-toolbar">
+          <div class="panel-toolbar-title">开机自启动项</div>
+          <div class="panel-spacer"></div>
+          <span class="panel-count" id="count-startup">0 项</span>
+          <button class="btn btn-secondary" id="refreshStartup">刷新启动项</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>名称</th>
+                <th>命令</th>
+                <th>位置</th>
+                <th>用户</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="startupTbody"></tbody>
+          </table>
+          <div class="empty-state" id="startupEmpty">
+            <div class="empty-icon">🚀</div>
+            <div class="empty-text">暂无启动项数据</div>
+            <div class="empty-hint">点击右上角"刷新启动项"按钮获取</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 系统日志 -->
+      <div class="tab-panel" data-panel="logs">
+        <div class="panel-toolbar">
+          <div class="panel-toolbar-title">Windows 系统事件日志（最近 30 条）</div>
+          <div class="panel-spacer"></div>
+          <select id="logSource" style="width:auto;font-size:12px;">
+            <option value="System">System</option>
+            <option value="Security">Security</option>
+            <option value="Application">Application</option>
+          </select>
+          <button class="btn btn-secondary" id="refreshLogs">刷新日志</button>
+        </div>
+        <div class="log-viewer" id="logViewer">
+          <div class="empty-state">
+            <div class="empty-icon">📋</div>
+            <div class="empty-text">暂无日志数据</div>
+            <div class="empty-hint">点击右上角"刷新日志"按钮获取</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 文件监控 -->
+      <div class="tab-panel" data-panel="files">
+        <div class="panel-toolbar">
+          <div class="panel-toolbar-title">文件完整性监控</div>
+          <div class="file-monitor-form">
+            <input type="text" class="input" id="filePathInput" placeholder="输入文件完整路径，如 C:\Windows\System32\drivers\etc\hosts">
+            <button class="btn btn-primary" id="addFileBtn">添加监控</button>
+          </div>
+          <button class="btn btn-secondary" id="checkFilesBtn">检测变更</button>
+          <button class="btn btn-ghost" id="clearFilesBtn">清空</button>
+        </div>
+        <div class="file-monitor-list" id="fileMonitorList">
+          <div class="empty-state">
+            <div class="empty-icon">📁</div>
+            <div class="empty-text">尚未监控任何文件</div>
+            <div class="empty-hint">添加关键系统文件以监控其完整性</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 报警 -->
+      <div class="tab-panel" data-panel="alarms">
+        <div class="panel-toolbar">
+          <div class="panel-toolbar-title">报警记录（持久化保存）</div>
+          <div class="panel-spacer"></div>
+          <span class="panel-count" id="count-alarms">0 条</span>
+          <button class="btn btn-secondary" id="refreshAlarms">刷新</button>
+          <button class="btn btn-danger" id="clearAlarmsBtn">清空记录</button>
+        </div>
+        <div class="alarm-list" id="alarmList">
+          <div class="empty-state">
+            <div class="empty-icon">🔔</div>
+            <div class="empty-text">暂无报警记录</div>
+            <div class="empty-hint">系统检测到异常时会自动记录</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- === 底部日志 === -->
+    <div class="bottom-log-wrap">
+      <div class="bottom-log-header">
+        <span>运行日志</span>
+        <button class="clear-log-btn" id="clearBottomLog">清空</button>
+      </div>
+      <div class="bottom-log" id="bottomLog"></div>
+    </div>
+
+  </div>
+
+  <script>
+    /* ============================================================
+     * 安全监控工具 - 主程序
+     * 依赖：Electron renderer + nodeIntegration: true
+     * ============================================================ */
+    (function () {
+      'use strict';
+
+      // ---------- 模块加载 ----------
+      let childProcess = null;
+      let fs = null;
+      let path = null;
+      let os = null;
+      try {
+        childProcess = require('child_process');
+        fs = require('fs');
+        path = require('path');
+        os = require('os');
+      } catch (e) {
+        console.warn('[SC] Node 模块加载失败，将运行于降级模式:', e.message);
+      }
+
+      // ---------- 常量配置 ----------
+      const REFRESH_INTERVAL_MS = 10 * 1000;  // 实时监控间隔 10 秒
+      const MAX_ALARM_RECORDS = 500;          // 报警记录上限
+      const STORAGE_KEYS = {
+        alarms: 'sc_alarms',
+        files: 'sc_file_baselines',
+        disabledStartup: 'sc_disabled_startup',
+        prefInterval: 'sc_pref_interval',
+        prefLogSource: 'sc_pref_log_source'
+      };
+
+      // 已知安全进程白名单（小写匹配）
+      const SAFE_PROCESSES = new Set([
+        'system', 'system idle process', 'registry', 'smss.exe',
+        'csrss.exe', 'wininit.exe', 'services.exe', 'lsass.exe',
+        'svchost.exe', 'fontdrvhost.exe', 'dwm.exe', 'winlogon.exe',
+        'explorer.exe', 'taskhostw.exe', 'runtimebroker.exe',
+        'sihost.exe', 'taskhost.exe', 'ctfmon.exe', 'conhost.exe',
+        'spoolsv.exe', 'searchindexer.exe', 'searchprotocolhost.exe',
+        'searchfilterhost.exe', 'wudfhost.exe', 'wmiprvse.exe',
+        'msmpeng.exe', 'msascuil.exe', 'securityhealthservice.exe',
+        'securityhealthsystray.exe', 'ntoskrnl.exe', 'hal.dll',
+        'acpi.sys', 'ndis.sys', 'tcpip.sys', 'explorer.exe',
+        'applicationframehost.exe', 'backgroundtaskhost.exe',
+        'shellexperiencehost.exe', 'startmenuexperiencehost.exe',
+        'textinputhost.exe', 'cortana.exe', 'yourphone.exe',
+        'microsoftedge.exe', 'microsoftedgeupdate.exe',
+        'chrome.exe', 'firefox.exe', 'code.exe', 'node.exe',
+        'powershell.exe', 'cmd.exe', 'wmic.exe', 'wevtutil.exe',
+        'electron.exe', 'trae.exe', 'trae-cn.exe', 'trae-helper.exe',
+        'widgetservice.exe', 'phoneexperiencehost.exe',
+        'microsoft.photos.exe', 'microsoftedgecp.exe',
+        'crashpad_handler.exe', 'setup.exe', 'update.exe',
+        'rapiclient.exe', 'rapimgr.exe', 'mousi.exe',
+        'audiodg.exe', 'wlanext.exe', 'nlmproxy.exe',
+        'trayicon.exe', 'pet.exe', 'pet-ai.exe',
+        'python.exe', 'py.exe', 'git.exe', 'gh.exe'
+      ]);
+
+      // 可疑进程关键字（小写匹配）
+      const SUSPICIOUS_KEYWORDS = [
+        'malware', 'virus', 'trojan', 'backdoor', 'keylog',
+        'rat.exe', 'stealer', 'cryptominer', 'miner.exe',
+        'hacktool', 'crack', 'patcher', 'spyware', 'botnet',
+        'nc.exe', 'ncat.exe', 'mimikatz', 'cobaltstrike',
+        'beacon.exe', 'shell.exe', 'payload.exe'
+      ];
+
+      // ---------- 状态 ----------
+      const State = {
+        monitorRunning: false,
+        monitorTimer: null,
+        lastRefresh: null,
+        currentTab: 'ports',
+        refreshInterval: REFRESH_INTERVAL_MS,  // 用户可调，由 Prefs 持久化
+        logSource: 'System',                   // 系统日志源，由 Prefs 持久化
+        // 缓存数据
+        firewall: null,
+        ports: [],
+        connections: [],
+        processes: [],
+        startup: [],
+        eventLogs: [],
+        fileBaselines: {},  // { path: { mtime, size, hash } }
+        alarms: [],
+        disabledStartup: []  // 用户在本工具中禁用的启动项名称
+      };
+
+      // ---------- 工具函数 ----------
+      const $ = (sel, root = document) => root.querySelector(sel);
+      const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+      function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+      function formatTime(d) {
+        d = d || new Date();
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+               ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+      }
+
+      function escapeHtml(s) {
+        if (s == null) return '';
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // ---------- 统一日志输出 ----------
+      const Logger = {
+        el: null,
+        init() { this.el = $('#bottomLog'); },
+        log(level, msg) {
+          if (!this.el) return;
+          const line = document.createElement('div');
+          line.className = 'log-line ' + (level || 'info');
+          const t = formatTime();
+          line.innerHTML = '<span class="log-time">[' + escapeHtml(t) + ']</span>' + escapeHtml(msg);
+          this.el.appendChild(line);
+          this.el.scrollTop = this.el.scrollHeight;
+          // 控制台同步
+          const fn = console[level] || console.log;
+          fn('[SC]', msg);
+        },
+        info(msg) { this.log('info', msg); },
+        success(msg) { this.log('success', msg); },
+        warn(msg) { this.log('warning', msg); },
+        error(msg) { this.log('error', msg); },
+        clear() {
+          if (this.el) this.el.innerHTML = '';
+        }
+      };
+
+      // ---------- 系统命令执行 ----------
+      const SysCmd = {
+        /**
+         * 同步执行命令，返回 stdout 字符串
+         * @param {string} cmd
+         * @param {object} opts
+         * @returns {string}
+         */
+        exec(cmd, opts) {
+          if (!childProcess) {
+            throw new Error('child_process 不可用（非 Electron 环境）');
+          }
+          const defaultOpts = {
+            encoding: 'utf8',
+            windowsHide: true,
+            maxBuffer: 10 * 1024 * 1024,
+            timeout: 30000
+          };
+          try {
+            const out = childProcess.execSync(cmd, Object.assign({}, defaultOpts, opts || {}));
+            return out ? String(out) : '';
+          } catch (e) {
+            // execSync 在非零退出码时抛出，但 stderr/stdout 仍可能在 e.stdout/e.stderr
+            const stdout = e.stdout ? String(e.stdout) : '';
+            const stderr = e.stderr ? String(e.stderr) : '';
+            // 对于部分命令（如 netstat 没有连接时返回非零），仍返回 stdout
+            if (stdout) return stdout;
+            throw new Error(stderr || e.message);
+          }
+        },
+        /**
+         * 执行 PowerShell 命令
+         */
+        execPowerShell(psScript, opts) {
+          const escaped = psScript.replace(/"/g, '\\"');
+          const cmd = 'powershell -NoProfile -NonInteractive -Command "' + escaped + '"';
+          return this.exec(cmd, opts);
+        }
+      };
+
+      // ---------- 防火墙 ----------
+      const Firewall = {
+        get() {
+          // netsh advfirewall show allprofiles state
+          // 输出示例：
+          // 域配置文件设置:
+          // 状态                                 已启用
+          const out = SysCmd.exec('netsh advfirewall show allprofiles state');
+          const profiles = { domain: null, private: null, public: null };
+          const map = {
+            '域配置文件': 'domain', 'Domain Profile': 'domain',
+            '专用网络配置文件': 'private', 'Private Profile': 'private',
+            '公用网络配置文件': 'public', 'Public Profile': 'public'
+          };
+          let currentKey = null;
+          const lines = out.split(/\r?\n/);
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line) continue;
+            let matched = false;
+            for (const k in map) {
+              if (line.indexOf(k) >= 0) {
+                currentKey = map[k];
+                matched = true;
+                break;
+              }
+            }
+            if (matched) continue;
+            if (currentKey && (line.indexOf('状态') >= 0 || line.toLowerCase().indexOf('state') >= 0)) {
+              const parts = line.split(/\s+/);
+              const val = parts[parts.length - 1].trim();
+              profiles[currentKey] = (val === '启用' || val === 'ON' || val.toLowerCase() === 'on' || val === '已启用');
+            }
+          }
+          Logger.info('防火墙状态获取成功：' + JSON.stringify(profiles));
+          return profiles;
+        },
+        render(data) {
+          const el = $('#firewallProfiles');
+          if (!el) return;
+          const items = [
+            { key: 'domain', name: '域网络' },
+            { key: 'private', name: '专用网络' },
+            { key: 'public', name: '公用网络' }
+          ];
+          el.innerHTML = items.map(item => {
+            const v = data ? data[item.key] : null;
+            const cls = v === null ? 'unknown' : (v ? 'on' : 'off');
+            const dot = v === null ? '○' : (v ? '●' : '✕');
+            const text = v === null ? '未知' : (v ? '已启用' : '已禁用');
+            return '<div class="fw-profile">' +
+                   '<span class="fw-profile-name">' + item.name + '</span>' +
+                   '<span class="fw-profile-state ' + cls + '">' + dot + ' ' + text + '</span>' +
+                   '</div>';
+          }).join('');
+        }
+      };
+
+      // ---------- 进程名解析（PID -> 进程名缓存） ----------
+      const ProcessCache = {
+        map: {},  // pid -> name
+        refresh() {
+          // tasklist /fo csv /nh
+          try {
+            const out = SysCmd.exec('tasklist /fo csv /nh');
+            const lines = out.split(/\r?\n/);
+            this.map = {};
+            for (const line of lines) {
+              if (!line.trim()) continue;
+              // 格式: "name","pid","session","sessionnum","mem"
+              const m = line.match(/^"([^"]+)","(\d+)"/);
+              if (m) {
+                this.map[m[2]] = m[1];
+              }
+            }
+            Logger.info('进程列表缓存刷新：' + Object.keys(this.map).length + ' 个进程');
+          } catch (e) {
+            Logger.warn('进程缓存刷新失败：' + e.message);
+          }
+        },
+        getName(pid) {
+          if (pid == null || pid === '0') return pid === '0' ? 'System Idle' : '-';
+          return this.map[String(pid)] || '-';
+        }
+      };
+
+      // ---------- 端口监控 ----------
+      const Ports = {
+        get() {
+          ProcessCache.refresh();
+          // netstat -ano 输出：
+          // 协议  本地地址          外部地址        状态           PID
+          // TCP    XXX.XX.XX.XX:135            XXX.XX.XX.XX:0              LISTENING       1234
+          const out = SysCmd.exec('netstat -ano');
+          const ports = [];
+          const lines = out.split(/\r?\n/);
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            // 跳过表头
+            if (trimmed.indexOf('协议') === 0 || trimmed.toLowerCase().indexOf('proto') === 0) continue;
+            if (trimmed.indexOf('TCP') !== 0 && trimmed.indexOf('UDP') !== 0 &&
+                trimmed.toLowerCase().indexOf('tcp') !== 0 && trimmed.toLowerCase().indexOf('udp') !== 0) continue;
+            const parts = trimmed.split(/\s+/);
+            if (parts.length < 4) continue;
+            const proto = parts[0].toUpperCase();
+            const local = parts[1];
+            const stateIdx = proto === 'UDP' ? 3 : 3;
+            const pidIdx = proto === 'UDP' ? 4 : 4;
+            // 处理 UDP 没有外部地址的情况：UDP XXX.XX.XX.XX:500 *:* 1234
+            let localAddr, localPort, foreignAddr, state, pid;
+            const localParts = local.split(':');
+            localPort = localParts[localParts.length - 1];
+            localAddr = localParts.slice(0, -1).join(':');
+            if (proto === 'UDP') {
+              // UDP XXX.XX.XX.XX:500 *:* 1234
+              foreignAddr = parts[2] || '*:*';
+              state = '*';
+              pid = parts[3];
+            } else {
+              // TCP XXX.XX.XX.XX:135 XXX.XX.XX.XX:0 LISTENING 1234
+              foreignAddr = parts[2] || '';
+              state = parts[3] || '';
+              pid = parts[4];
+            }
+            // 只显示 LISTENING 状态的端口
+            if (state.toUpperCase() !== 'LISTENING') continue;
+            const procName = ProcessCache.getName(pid);
+            ports.push({
+              proto: proto,
+              localAddr: localAddr,
+              localPort: localPort,
+              foreignAddr: foreignAddr,
+              state: state,
+              pid: pid,
+              procName: procName
+            });
+          }
+          Logger.info('开放端口获取成功：' + ports.length + ' 个监听端口');
+          return ports;
+        },
+        render(data) {
+          const tbody = $('#portsTbody');
+          const empty = $('#portsEmpty');
+          if (!data || data.length === 0) {
+            tbody.innerHTML = '';
+            empty.style.display = 'flex';
+            $('#count-ports').textContent = '0 个端口';
+            $('#badge-ports').textContent = '0';
+            return;
+          }
+          empty.style.display = 'none';
+          tbody.innerHTML = data.map(p => {
+            return '<tr>' +
+                   '<td class="mono">' + escapeHtml(p.proto) + '</td>' +
+                   '<td class="mono">' + escapeHtml(p.localAddr) + '</td>' +
+                   '<td class="mono"><strong>' + escapeHtml(p.localPort) + '</strong></td>' +
+                   '<td><span class="badge badge-success">' + escapeHtml(p.state) + '</span></td>' +
+                   '<td class="mono">' + escapeHtml(p.pid) + '</td>' +
+                   '<td class="proc-name">' + escapeHtml(p.procName) + '</td>' +
+                   '</tr>';
+          }).join('');
+          $('#count-ports').textContent = data.length + ' 个端口';
+          $('#badge-ports').textContent = data.length;
+        }
+      };
+
+      // ---------- 网络连接监控 ----------
+      const Connections = {
+        get() {
+          if (Object.keys(ProcessCache.map).length === 0) ProcessCache.refresh();
+          const out = SysCmd.exec('netstat -ano');
+          const conns = [];
+          const lines = out.split(/\r?\n/);
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            if (trimmed.indexOf('协议') === 0 || trimmed.toLowerCase().indexOf('proto') === 0) continue;
+            if (trimmed.indexOf('TCP') !== 0 && trimmed.indexOf('UDP') !== 0 &&
+                trimmed.toLowerCase().indexOf('tcp') !== 0 && trimmed.toLowerCase().indexOf('udp') !== 0) continue;
+            const parts = trimmed.split(/\s+/);
+            if (parts.length < 4) continue;
+            const proto = parts[0].toUpperCase();
+            const local = parts[1];
+            let foreignAddr, state, pid;
+            if (proto === 'UDP') {
+              foreignAddr = parts[2] || '*:*';
+              state = '*';
+              pid = parts[3];
+            } else {
+              foreignAddr = parts[2] || '';
+              state = parts[3] || '';
+              pid = parts[4];
+            }
+            // 排除 LISTENING（属于端口监控）
+            if (state.toUpperCase() === 'LISTENING') continue;
+            const localParts = local.split(':');
+            const localPort = localParts[localParts.length - 1];
+            const localAddr = localParts.slice(0, -1).join(':');
+            const procName = ProcessCache.getName(pid);
+            conns.push({
+              proto: proto,
+              localAddr: localAddr + ':' + localPort,
+              foreignAddr: foreignAddr,
+              state: state,
+              pid: pid,
+              procName: procName
+            });
+          }
+          Logger.info('网络连接获取成功：' + conns.length + ' 个连接');
+          return conns;
+        },
+        render(data) {
+          const tbody = $('#connectionsTbody');
+          const empty = $('#connectionsEmpty');
+          if (!data || data.length === 0) {
+            tbody.innerHTML = '';
+            empty.style.display = 'flex';
+            $('#count-connections').textContent = '0 个连接';
+            $('#badge-connections').textContent = '0';
+            return;
+          }
+          empty.style.display = 'none';
+          const stateBadgeClass = (s) => {
+            const su = (s || '').toUpperCase();
+            if (su === 'ESTABLISHED') return 'badge-success';
+            if (su === 'TIME_WAIT' || su === 'CLOSE_WAIT') return 'badge-warning';
+            if (su === 'SYN_SENT' || su === 'SYN_RECEIVED') return 'badge-info';
+            return 'badge-primary';
+          };
+          tbody.innerHTML = data.map(c => {
+            return '<tr>' +
+                   '<td class="mono">' + escapeHtml(c.proto) + '</td>' +
+                   '<td class="mono">' + escapeHtml(c.localAddr) + '</td>' +
+                   '<td class="mono">' + escapeHtml(c.foreignAddr) + '</td>' +
+                   '<td><span class="badge ' + stateBadgeClass(c.state) + '">' + escapeHtml(c.state) + '</span></td>' +
+                   '<td class="mono">' + escapeHtml(c.pid) + '</td>' +
+                   '<td class="proc-name">' + escapeHtml(c.procName) + '</td>' +
+                   '</tr>';
+          }).join('');
+          $('#count-connections').textContent = data.length + ' 个连接';
+          $('#badge-connections').textContent = data.length;
+        }
+      };
+
+      // ---------- 进程监控 ----------
+      const Processes = {
+        get() {
+          // 使用 PowerShell 获取进程详情：PID、名称、内存、路径
+          // Get-Process | Select-Object Id,Name,WorkingSet,Path | ConvertTo-Csv -NoTypeInformation
+          const ps = 'Get-Process | Sort-Object Name | ForEach-Object { $p = $_.Path; "{0}`t{1}`t{2}`t{3}" -f $_.Id,$_.Name,[math]::Round($_.WorkingSet/1MB,1),$p }';
+          const out = SysCmd.execPowerShell(ps);
+          const procs = [];
+          const lines = out.split(/\r?\n/);
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            const parts = trimmed.split('\t');
+            if (parts.length < 3) continue;
+            const pid = parts[0];
+            const name = parts[1];
+            const mem = parts[2];
+            const exePath = parts[3] || '';
+            if (!name) continue;
+            const lower = name.toLowerCase();
+            const isSuspicious = SUSPICIOUS_KEYWORDS.some(k => lower.indexOf(k) >= 0);
+            const isSafe = SAFE_PROCESSES.has(lower);
+            procs.push({
+              pid: pid,
+              name: name + '.exe',
+              mem: mem,
+              exePath: exePath,
+              suspicious: isSuspicious,
+              unknown: !isSafe && !isSuspicious
+            });
+          }
+          Logger.info('进程列表获取成功：' + procs.length + ' 个进程');
+          return procs;
+        },
+        render(data) {
+          const tbody = $('#processesTbody');
+          const empty = $('#processesEmpty');
+          if (!data || data.length === 0) {
+            tbody.innerHTML = '';
+            empty.style.display = 'flex';
+            $('#count-processes').textContent = '0 个进程';
+            $('#badge-processes').textContent = '0';
+            return;
+          }
+          empty.style.display = 'none';
+          const suspiciousCount = data.filter(p => p.suspicious).length;
+          tbody.innerHTML = data.map(p => {
+            const cls = p.suspicious ? 'row-danger suspicious' : '';
+            const statusBadge = p.suspicious
+              ? '<span class="badge badge-error">可疑</span>'
+              : (p.unknown ? '<span class="badge badge-warning">未知</span>' : '<span class="badge badge-success">可信</span>');
+            return '<tr class="' + cls + '">' +
+                   '<td class="mono">' + escapeHtml(p.pid) + '</td>' +
+                   '<td class="proc-name">' + escapeHtml(p.name) + '</td>' +
+                   '<td class="mono">' + escapeHtml(p.mem) + '</td>' +
+                   '<td>' + statusBadge + '</td>' +
+                   '<td class="truncate" title="' + escapeHtml(p.exePath) + '">' + escapeHtml(p.exePath || '-') + '</td>' +
+                   '</tr>';
+          }).join('');
+          $('#count-processes').textContent = data.length + ' 个进程' + (suspiciousCount > 0 ? '（' + suspiciousCount + ' 可疑）' : '');
+          $('#badge-processes').textContent = suspiciousCount > 0 ? suspiciousCount : data.length;
+          const badge = $('#badge-processes');
+          badge.classList.remove('danger', 'warning');
+          if (suspiciousCount > 0) badge.classList.add('danger');
+        }
+      };
+
+      // ---------- 启动项管理 ----------
+      const Startup = {
+        get() {
+          // Get-CimInstance Win32_StartupCommand | Select Name,Command,Location,User
+          const ps = 'Get-CimInstance Win32_StartupCommand | ForEach-Object { "{0}`t{1}`t{2}`t{3}" -f $_.Name,($_.Command -replace "`t"," "),($_.Location -replace "`t"," "),($_.User -replace "`t"," ") }';
+          const out = SysCmd.execPowerShell(ps);
+          const items = [];
+          const lines = out.split(/\r?\n/);
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            const parts = trimmed.split('\t');
+            if (parts.length < 4) continue;
+            const name = parts[0];
+            if (!name) continue;
+            items.push({
+              name: name,
+              command: parts[1],
+              location: parts[2],
+              user: parts[3],
+              disabled: State.disabledStartup.indexOf(name) >= 0
+            });
+          }
+          Logger.info('启动项获取成功：' + items.length + ' 项');
+          return items;
+        },
+        render(data) {
+          const tbody = $('#startupTbody');
+          const empty = $('#startupEmpty');
+          if (!data || data.length === 0) {
+            tbody.innerHTML = '';
+            empty.style.display = 'flex';
+            $('#count-startup').textContent = '0 项';
+            $('#badge-startup').textContent = '0';
+            return;
+          }
+          empty.style.display = 'none';
+          tbody.innerHTML = data.map((item, idx) => {
+            const statusHtml = item.disabled
+              ? '<span class="startup-status disabled">已禁用</span>'
+              : '<span class="startup-status enabled">已启用</span>';
+            const actionHtml = item.disabled
+              ? '<button class="btn btn-ghost" data-action="enable" data-idx="' + idx + '">启用</button>'
+              : '<button class="btn btn-secondary" data-action="disable" data-idx="' + idx + '">禁用</button>';
+            return '<tr>' +
+                   '<td class="proc-name">' + escapeHtml(item.name) + '</td>' +
+                   '<td class="truncate mono" title="' + escapeHtml(item.command) + '">' + escapeHtml(item.command) + '</td>' +
+                   '<td class="truncate" title="' + escapeHtml(item.location) + '">' + escapeHtml(item.location) + '</td>' +
+                   '<td class="truncate">' + escapeHtml(item.user) + '</td>' +
+                   '<td>' + statusHtml + '</td>' +
+                   '<td><div class="startup-actions">' + actionHtml + '</div></td>' +
+                   '</tr>';
+          }).join('');
+          $('#count-startup').textContent = data.length + ' 项';
+          $('#badge-startup').textContent = data.length;
+        },
+        toggle(idx, action) {
+          const item = State.startup[idx];
+          if (!item) return;
+          if (action === 'disable') {
+            if (State.disabledStartup.indexOf(item.name) < 0) {
+              State.disabledStartup.push(item.name);
+            }
+            Logger.warn('已禁用启动项（仅本工具记录）：' + item.name);
+            addAlarm('warning', '启动项已禁用：' + item.name);
+          } else if (action === 'enable') {
+            const i = State.disabledStartup.indexOf(item.name);
+            if (i >= 0) State.disabledStartup.splice(i, 1);
+            Logger.info('已启用启动项：' + item.name);
+            addAlarm('info', '启动项已启用：' + item.name);
+          }
+          Storage.saveDisabledStartup();
+          Startup.render(State.startup);
+        }
+      };
+
+      // ---------- 系统事件日志 ----------
+      const EventLog = {
+        get(source) {
+          source = source || 'System';
+          // wevtutil qe System /c:30 /rd:true /f:text
+          // 输出包含多个事件块，以空行分隔
+          const out = SysCmd.exec('wevtutil qe ' + source + ' /c:30 /rd:true /f:text');
+          const events = [];
+          const blocks = out.split(/\r?\n\r?\n/);
+          for (const block of blocks) {
+            if (!block.trim()) continue;
+            const lines = block.split(/\r?\n/);
+            const evt = {};
+            for (const line of lines) {
+              const idx = line.indexOf(':');
+              if (idx <= 0) continue;
+              const key = line.substring(0, idx).trim();
+              const val = line.substring(idx + 1).trim();
+              if (key) evt[key] = val;
+            }
+            if (evt.EventID || evt['Event ID']) {
+              events.push({
+                time: evt['Date'] || evt['Time'] || evt['Date and Time'] || '-',
+                level: evt['Level'] || evt['LevelDisplayName'] || '-',
+                source: evt['Source'] || '-',
+                eventId: evt['EventID'] || evt['Event ID'] || '-',
+                computer: evt['Computer'] || '-',
+                message: evt['Description'] || evt['Message'] || evt['描述'] || ''
+              });
+            }
+          }
+          Logger.info('系统日志获取成功：' + events.length + ' 条 ' + source + ' 日志');
+          return events;
+        },
+        render(data) {
+          const viewer = $('#logViewer');
+          if (!data || data.length === 0) {
+            viewer.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">暂无日志数据</div><div class="empty-hint">点击右上角"刷新日志"按钮获取</div></div>';
+            return;
+          }
+          viewer.innerHTML = data.map(e => {
+            return '<div class="log-entry">' +
+                   '<span class="log-time">' + escapeHtml(e.time) + '</span>' +
+                   '<span class="log-level ' + escapeHtml(e.level) + '">' + escapeHtml(e.level) + '</span>' +
+                   '<span class="log-source">' + escapeHtml(e.source) + '</span>' +
+                   '<span class="log-msg">' + escapeHtml(e.message || e.eventId) + '</span>' +
+                   '</div>';
+          }).join('');
+        }
+      };
+
+      // ---------- 文件完整性监控 ----------
+      const FileIntegrity = {
+        load() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEYS.files);
+            if (raw) State.fileBaselines = JSON.parse(raw) || {};
+          } catch (e) {
+            Logger.warn('文件基线加载失败：' + e.message);
+            State.fileBaselines = {};
+          }
+        },
+        save() {
+          try {
+            localStorage.setItem(STORAGE_KEYS.files, JSON.stringify(State.fileBaselines));
+          } catch (e) {
+            Logger.error('文件基线保存失败：' + e.message);
+          }
+        },
+        add(filepath) {
+          if (!filepath) return false;
+          if (!fs) {
+            Logger.error('fs 模块不可用，无法添加文件监控');
+            return false;
+          }
+          try {
+            const stat = fs.statSync(filepath);
+            const baseline = {
+              path: filepath,
+              mtime: stat.mtime.getTime(),
+              size: stat.size,
+              added: Date.now()
+            };
+            State.fileBaselines[filepath] = baseline;
+            this.save();
+            Logger.success('已添加文件监控：' + filepath + ' (size=' + stat.size + ', mtime=' + new Date(baseline.mtime).toISOString() + ')');
+            return true;
+          } catch (e) {
+            Logger.error('添加文件监控失败：' + e.message);
+            return false;
+          }
+        },
+        remove(filepath) {
+          if (State.fileBaselines[filepath]) {
+            delete State.fileBaselines[filepath];
+            this.save();
+            Logger.info('已移除文件监控：' + filepath);
+          }
+        },
+        clear() {
+          State.fileBaselines = {};
+          this.save();
+          Logger.info('已清空所有文件监控');
+        },
+        check() {
+          if (!fs) {
+            Logger.error('fs 模块不可用，无法检测文件');
+            return;
+          }
+          let modified = 0, missing = 0, ok = 0;
+          for (const p in State.fileBaselines) {
+            const b = State.fileBaselines[p];
+            try {
+              const stat = fs.statSync(p);
+              const curMtime = stat.mtime.getTime();
+              const curSize = stat.size;
+              if (curMtime !== b.mtime || curSize !== b.size) {
+                b.lastModified = Date.now();
+                b.lastSize = curSize;
+                b.lastMtime = curMtime;
+                b.status = 'modified';
+                modified++;
+                addAlarm('warning', '文件被修改：' + p + '（大小 ' + b.size + ' -> ' + curSize + '）');
+                Logger.warn('文件被修改：' + p);
+              } else {
+                b.status = 'ok';
+                ok++;
+              }
+            } catch (e) {
+              b.status = 'missing';
+              missing++;
+              addAlarm('critical', '文件缺失或无法访问：' + p);
+              Logger.error('文件缺失：' + p);
+            }
+          }
+          this.save();
+          Logger.info('文件完整性检测完成：正常 ' + ok + '，修改 ' + modified + '，缺失 ' + missing);
+          this.render();
+        },
+        render() {
+          const list = $('#fileMonitorList');
+          const keys = Object.keys(State.fileBaselines);
+          if (keys.length === 0) {
+            list.innerHTML = '<div class="empty-state"><div class="empty-icon">📁</div><div class="empty-text">尚未监控任何文件</div><div class="empty-hint">添加关键系统文件以监控其完整性</div></div>';
+            $('#badge-files').textContent = '0';
+            return;
+          }
+          list.innerHTML = keys.map(p => {
+            const b = State.fileBaselines[p];
+            const cls = b.status === 'modified' ? 'modified' : (b.status === 'missing' ? 'missing' : '');
+            const icon = b.status === 'modified' ? '⚠' : (b.status === 'missing' ? '✕' : '📄');
+            const mtimeStr = b.lastMtime ? new Date(b.lastMtime).toLocaleString() : new Date(b.mtime).toLocaleString();
+            const sizeStr = b.lastSize != null ? b.lastSize : b.size;
+            const statusText = b.status === 'modified' ? '已修改' : (b.status === 'missing' ? '缺失' : '正常');
+            return '<div class="file-item ' + cls + '">' +
+                   '<div class="file-item-icon">' + icon + '</div>' +
+                   '<div class="file-item-info">' +
+                     '<div class="file-item-path" title="' + escapeHtml(p) + '">' + escapeHtml(p) + '</div>' +
+                     '<div class="file-item-meta">大小: ' + sizeStr + ' B · 修改时间: ' + escapeHtml(mtimeStr) + ' · 状态: ' + statusText + '</div>' +
+                   '</div>' +
+                   '<div class="file-item-actions">' +
+                     '<button class="btn btn-ghost" data-action="rebaseline" data-path="' + escapeHtml(p) + '">重置基线</button>' +
+                     '<button class="btn btn-secondary" data-action="remove" data-path="' + escapeHtml(p) + '">移除</button>' +
+                   '</div>' +
+                   '</div>';
+          }).join('');
+          $('#badge-files').textContent = keys.length;
+        },
+        rebaseline(filepath) {
+          if (!fs || !State.fileBaselines[filepath]) return;
+          try {
+            const stat = fs.statSync(filepath);
+            State.fileBaselines[filepath].mtime = stat.mtime.getTime();
+            State.fileBaselines[filepath].size = stat.size;
+            State.fileBaselines[filepath].status = 'ok';
+            delete State.fileBaselines[filepath].lastModified;
+            delete State.fileBaselines[filepath].lastSize;
+            delete State.fileBaselines[filepath].lastMtime;
+            this.save();
+            Logger.info('已重置文件基线：' + filepath);
+            this.render();
+          } catch (e) {
+            Logger.error('重置基线失败：' + e.message);
+          }
+        }
+      };
+
+      // ---------- 报警记录 ----------
+      function addAlarm(level, message) {
+        const alarm = {
+          level: level,  // critical / warning / info
+          message: message,
+          time: Date.now()
+        };
+        State.alarms.unshift(alarm);
+        if (State.alarms.length > MAX_ALARM_RECORDS) {
+          State.alarms.length = MAX_ALARM_RECORDS;
+        }
+        Storage.saveAlarms();
+        AlarmLog.render();
+      }
+
+      const AlarmLog = {
+        load() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEYS.alarms);
+            if (raw) State.alarms = JSON.parse(raw) || [];
+          } catch (e) {
+            State.alarms = [];
+          }
+        },
+        render() {
+          const list = $('#alarmList');
+          if (State.alarms.length === 0) {
+            list.innerHTML = '<div class="empty-state"><div class="empty-icon">🔔</div><div class="empty-text">暂无报警记录</div><div class="empty-hint">系统检测到异常时会自动记录</div></div>';
+            $('#count-alarms').textContent = '0 条';
+            $('#badge-alarms').textContent = '0';
+            const badge = $('#badge-alarms');
+            badge.classList.remove('danger', 'warning');
+            return;
+          }
+          list.innerHTML = State.alarms.map(a => {
+            const cls = a.level || 'info';
+            const icon = a.level === 'critical' ? '🔴' : (a.level === 'warning' ? '🟡' : '🔵');
+            const t = new Date(a.time);
+            return '<div class="alarm-item ' + cls + '">' +
+                   '<div class="alarm-icon">' + icon + '</div>' +
+                   '<div class="alarm-body">' +
+                     '<div class="alarm-message">' + escapeHtml(a.message) + '</div>' +
+                     '<div class="alarm-meta"><span>' + escapeHtml(formatTime(t)) + '</span><span>等级: ' + escapeHtml(a.level) + '</span></div>' +
+                   '</div>' +
+                   '</div>';
+          }).join('');
+          $('#count-alarms').textContent = State.alarms.length + ' 条';
+          const criticalCount = State.alarms.filter(a => a.level === 'critical').length;
+          const warningCount = State.alarms.filter(a => a.level === 'warning').length;
+          $('#badge-alarms').textContent = criticalCount + warningCount;
+          const badge = $('#badge-alarms');
+          badge.classList.remove('danger', 'warning');
+          if (criticalCount > 0) badge.classList.add('danger');
+          else if (warningCount > 0) badge.classList.add('warning');
+        },
+        clear() {
+          State.alarms = [];
+          Storage.saveAlarms();
+          this.render();
+          Logger.info('报警记录已清空');
+        }
+      };
+
+      // ---------- 持久化存储 ----------
+      const Storage = {
+        saveAlarms() {
+          try {
+            localStorage.setItem(STORAGE_KEYS.alarms, JSON.stringify(State.alarms));
+          } catch (e) {
+            Logger.error('报警记录保存失败：' + e.message);
+          }
+        },
+        saveDisabledStartup() {
+          try {
+            localStorage.setItem(STORAGE_KEYS.disabledStartup, JSON.stringify(State.disabledStartup));
+          } catch (e) {
+            Logger.error('禁用启动项保存失败：' + e.message);
+          }
+        },
+        loadDisabledStartup() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEYS.disabledStartup);
+            if (raw) State.disabledStartup = JSON.parse(raw) || [];
+          } catch (e) {
+            State.disabledStartup = [];
+          }
+        }
+      };
+
+      // ---------- 用户偏好（localStorage） ----------
+      const Prefs = {
+        load() {
+          try {
+            const iv = parseInt(localStorage.getItem(STORAGE_KEYS.prefInterval), 10);
+            if (!isNaN(iv) && [5, 10, 30, 60].indexOf(iv) >= 0) {
+              State.refreshInterval = iv * 1000;
+            }
+          } catch (e) {}
+          try {
+            const ls = localStorage.getItem(STORAGE_KEYS.prefLogSource);
+            if (ls) State.logSource = ls;
+          } catch (e) {}
+        },
+        saveInterval(sec) {
+          try { localStorage.setItem(STORAGE_KEYS.prefInterval, String(sec)); } catch (e) {}
+        },
+        saveLogSource(src) {
+          try { localStorage.setItem(STORAGE_KEYS.prefLogSource, String(src)); } catch (e) {}
+        }
+      };
+
+      // ---------- 右键菜单 ----------
+      const ContextMenu = {
+        el: null,
+        init() {
+          this.el = document.createElement('div');
+          this.el.className = 'sc-ctx-menu';
+          document.body.appendChild(this.el);
+          // 点击空白处关闭菜单
+          document.addEventListener('click', (e) => {
+            if (!e.target.closest('.sc-ctx-menu')) this.hide();
+          });
+          // 在非列表区域右键时关闭自定义菜单
+          document.addEventListener('contextmenu', (e) => {
+            if (!e.target.closest('#portsTbody') && !e.target.closest('#processesTbody')) {
+              this.hide();
+            }
+          });
+          window.addEventListener('blur', () => this.hide());
+        },
+        hide() { if (this.el) this.el.classList.remove('open'); },
+        show(x, y, items) {
+          if (!this.el) return;
+          this.el.innerHTML = '';
+          items.forEach((it) => {
+            if (it.sep) {
+              const sep = document.createElement('div');
+              sep.className = 'sc-ctx-sep';
+              this.el.appendChild(sep);
+              return;
+            }
+            const di = document.createElement('div');
+            di.className = 'sc-ctx-item' + (it.danger ? ' danger' : '');
+            di.textContent = it.label;
+            di.addEventListener('click', () => {
+              this.hide();
+              if (it.act) it.act();
+            });
+            this.el.appendChild(di);
+          });
+          this.el.style.left = x + 'px';
+          this.el.style.top = y + 'px';
+          this.el.classList.add('open');
+          // 边界调整
+          const rect = this.el.getBoundingClientRect();
+          if (rect.right > window.innerWidth) this.el.style.left = (x - rect.width) + 'px';
+          if (rect.bottom > window.innerHeight) this.el.style.top = (y - rect.height) + 'px';
+        }
+      };
+
+      // ---------- 行操作工具：复制 / 终止进程 / 查看详情 ----------
+      function fallbackCopy(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          crowlToast('已复制到剪贴板', 'success', { duration: 1800 });
+        } catch (e) {
+          crowlToast('复制失败：' + e.message, 'error');
+        }
+      }
+      function copyText(text) {
+        if (!text) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            crowlToast('已复制到剪贴板', 'success', { duration: 1800 });
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+      function killProcess(pid, name) {
+        if (pid == null || pid === '0' || pid === '4') {
+          crowlToast('系统关键进程无法终止', 'warning');
+          return;
+        }
+        crowlConfirm({
+          title: '终止进程',
+          message: '确定要终止进程 ' + (name || '') + ' (PID ' + pid + ') 吗？',
+          detail: '终止进程可能导致数据丢失或系统不稳定，请谨慎操作。',
+          tone: 'danger',
+          confirmText: '终止'
+        }).then((ok) => {
+          if (!ok) return;
+          try {
+            SysCmd.exec('taskkill /PID ' + pid + ' /F');
+            crowlToast('已终止进程 PID ' + pid, 'success');
+            Logger.warn('已终止进程：' + (name || '') + ' (PID ' + pid + ')');
+            addAlarm('warning', '终止进程：' + (name || '') + ' (PID ' + pid + ')');
+            // 刷新进程与端口列表
+            try {
+              State.processes = Processes.get();
+              Processes.render(State.processes);
+            } catch (e) {}
+            try {
+              State.ports = Ports.get();
+              Ports.render(State.ports);
+            } catch (e) {}
+          } catch (e) {
+            crowlToast('终止失败：' + e.message, 'error');
+            Logger.error('终止进程失败：' + e.message);
+          }
+        });
+      }
+      function showRowDetails(title, detailLines) {
+        crowlAlert({
+          title: '详情 · ' + title,
+          detail: detailLines.join('\n')
+        });
+      }
+      function showRowContextMenu(x, y, info) {
+        const items = [
+          { label: '📋 复制信息', act: () => copyText(info.copyText) },
+          { label: '🔍 查看详情', act: () => showRowDetails(info.title, info.details) },
+          { sep: true },
+          { label: '✕ 终止进程 (PID ' + info.pid + ')', danger: true, act: () => killProcess(info.pid, info.name) }
+        ];
+        ContextMenu.show(x, y, items);
+      }
+
+      // ---------- 安全评分 ----------
+      const SecurityScore = {
+        calculate() {
+          let score = 100;
+          const reasons = [];
+
+          // 防火墙（30分）
+          if (State.firewall) {
+            const fwOff = ['domain', 'private', 'public'].filter(k => State.firewall[k] === false);
+            if (fwOff.length > 0) {
+              const deduct = fwOff.length * 10;
+              score -= deduct;
+              reasons.push('防火墙未启用（' + fwOff.join('/') + '） -' + deduct + '分');
+            }
+          }
+
+          // 可疑进程（30分）
+          if (State.processes && State.processes.length > 0) {
+            const suspicious = State.processes.filter(p => p.suspicious).length;
+            if (suspicious > 0) {
+              const deduct = Math.min(30, suspicious * 10);
+              score -= deduct;
+              reasons.push('发现 ' + suspicious + ' 个可疑进程 -' + deduct + '分');
+            }
+          }
+
+          // 文件完整性（20分）
+          const fileKeys = Object.keys(State.fileBaselines);
+          if (fileKeys.length > 0) {
+            const modified = fileKeys.filter(p => State.fileBaselines[p].status === 'modified').length;
+            const missing = fileKeys.filter(p => State.fileBaselines[p].status === 'missing').length;
+            if (modified > 0) {
+              const deduct = Math.min(15, modified * 5);
+              score -= deduct;
+              reasons.push(modified + ' 个监控文件被修改 -' + deduct + '分');
+            }
+            if (missing > 0) {
+              const deduct = Math.min(10, missing * 5);
+              score -= deduct;
+              reasons.push(missing + ' 个监控文件缺失 -' + deduct + '分');
+            }
+          }
+
+          // 开放端口数量（10分）
+          if (State.ports && State.ports.length > 50) {
+            score -= 5;
+            reasons.push('开放端口过多（' + State.ports.length + '） -5分');
+          }
+
+          // 报警记录（10分）
+          const recentAlarms = State.alarms.filter(a => (Date.now() - a.time) < 24 * 3600 * 1000);
+          const criticalRecent = recentAlarms.filter(a => a.level === 'critical').length;
+          if (criticalRecent > 0) {
+            const deduct = Math.min(10, criticalRecent * 2);
+            score -= deduct;
+            reasons.push('24小时内 ' + criticalRecent + ' 条严重报警 -' + deduct + '分');
+          }
+
+          score = Math.max(0, Math.min(100, score));
+          let grade;
+          if (score >= 90) grade = 'A';
+          else if (score >= 75) grade = 'B';
+          else if (score >= 60) grade = 'C';
+          else grade = 'D';
+
+          return { score: score, grade: grade, reasons: reasons };
+        },
+        render() {
+          const result = this.calculate();
+          const ring = $('#scoreRing');
+          const val = $('#scoreValue');
+          const detail = $('#scoreDetail');
+          ring.className = 'score-ring grade-' + result.grade;
+          ring.textContent = result.grade;
+          val.textContent = result.grade + ' 级 (' + result.score + ' 分)';
+          if (result.reasons.length === 0) {
+            detail.textContent = '所有检查项正常';
+          } else {
+            detail.textContent = result.reasons.slice(0, 2).join('；') + (result.reasons.length > 2 ? ' 等' : '');
+          }
+          // 严重评分触发报警
+          if (result.grade === 'D' && State.lastRefresh) {
+            const lastDAlarm = State.alarms.find(a => a.level === 'critical' && a.message.indexOf('安全评分过低') >= 0 && (Date.now() - a.time) < 60000);
+            if (!lastDAlarm) {
+              addAlarm('critical', '安全评分过低：' + result.score + ' 分（D级）');
+            }
+          }
+          Logger.info('安全评分计算完成：' + result.grade + ' 级 (' + result.score + ' 分)');
+        }
+      };
+
+      // ---------- 实时监控 ----------
+      const RealtimeMonitor = {
+        start() {
+          if (State.monitorRunning) return;
+          State.monitorRunning = true;
+          $('#monitorToggle').checked = true;
+          const dot = $('#monitorDot');
+          dot.className = 'status-dot status-online status-pulse';
+          const sec = Math.round(State.refreshInterval / 1000);
+          $('#monitorMeta').textContent = '运行中 · ' + sec + 's 间隔';
+          Logger.success('实时监控已启动（间隔 ' + sec + ' 秒）');
+          addAlarm('info', '实时监控已启动');
+          // 立即刷新一次
+          this.tick();
+          // 启动定时器
+          State.monitorTimer = setInterval(() => {
+            this.tick();
+          }, State.refreshInterval);
+        },
+        stop() {
+          if (!State.monitorRunning) return;
+          State.monitorRunning = false;
+          $('#monitorToggle').checked = false;
+          const dot = $('#monitorDot');
+          dot.className = 'status-dot status-offline';
+          const sec = Math.round(State.refreshInterval / 1000);
+          $('#monitorMeta').textContent = '已停止 · ' + sec + 's 间隔';
+          if (State.monitorTimer) {
+            clearInterval(State.monitorTimer);
+            State.monitorTimer = null;
+          }
+          Logger.warn('实时监控已停止');
+          addAlarm('info', '实时监控已停止');
+        },
+        tick() {
+          State.lastRefresh = new Date();
+          Logger.info('开始刷新监控数据...');
+          try {
+            // 防火墙
+            State.firewall = Firewall.get();
+            Firewall.render(State.firewall);
+          } catch (e) {
+            Logger.error('防火墙状态获取失败：' + e.message);
+          }
+          try {
+            // 端口
+            State.ports = Ports.get();
+            Ports.render(State.ports);
+          } catch (e) {
+            Logger.error('端口获取失败：' + e.message);
+          }
+          try {
+            // 连接
+            State.connections = Connections.get();
+            Connections.render(State.connections);
+          } catch (e) {
+            Logger.error('网络连接获取失败：' + e.message);
+          }
+          try {
+            // 进程
+            State.processes = Processes.get();
+            Processes.render(State.processes);
+            // 检测可疑进程并报警
+            const suspiciousProcs = State.processes.filter(p => p.suspicious);
+            if (suspiciousProcs.length > 0) {
+              // 一分钟内同类报警不重复
+              const now = Date.now();
+              const recent = State.alarms.find(a =>
+                a.level === 'critical' &&
+                a.message.indexOf('可疑进程') >= 0 &&
+                (now - a.time) < 60000
+              );
+              if (!recent) {
+                addAlarm('critical', '发现 ' + suspiciousProcs.length + ' 个可疑进程：' + suspiciousProcs.slice(0, 3).map(p => p.name).join(', '));
+              }
+            }
+          } catch (e) {
+            Logger.error('进程获取失败：' + e.message);
+          }
+          // 重新计算评分
+          SecurityScore.render();
+          Logger.success('监控数据刷新完成');
+        }
+      };
+
+      // ---------- 标签页切换 ----------
+      function switchTab(tabName) {
+        State.currentTab = tabName;
+        $$('.tab-nav-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tab === tabName);
+        });
+        $$('.tab-panel').forEach(panel => {
+          panel.classList.toggle('active', panel.dataset.panel === tabName);
+        });
+        Logger.info('切换到标签页：' + tabName);
+      }
+
+      // ---------- 全量刷新（手动） ----------
+      function refreshAll() {
+        Logger.info('手动刷新全部数据...');
+        const closeLoading = (typeof crowlLoading === 'function')
+          ? crowlLoading('正在刷新监控数据...', '请稍候')
+          : function () {};
+        // 延迟一帧让遮罩先渲染（数据获取为同步阻塞）
+        setTimeout(() => {
+          try {
+            try {
+              State.firewall = Firewall.get();
+              Firewall.render(State.firewall);
+            } catch (e) { Logger.error('防火墙获取失败：' + e.message); }
+            try {
+              State.ports = Ports.get();
+              Ports.render(State.ports);
+            } catch (e) { Logger.error('端口获取失败：' + e.message); }
+            try {
+              State.connections = Connections.get();
+              Connections.render(State.connections);
+            } catch (e) { Logger.error('连接获取失败：' + e.message); }
+            try {
+              State.processes = Processes.get();
+              Processes.render(State.processes);
+            } catch (e) { Logger.error('进程获取失败：' + e.message); }
+            try {
+              State.startup = Startup.get();
+              Startup.render(State.startup);
+            } catch (e) { Logger.error('启动项获取失败：' + e.message); }
+            try {
+              const source = $('#logSource').value;
+              State.eventLogs = EventLog.get(source);
+              EventLog.render(State.eventLogs);
+            } catch (e) { Logger.error('日志获取失败：' + e.message); }
+            FileIntegrity.render();
+            AlarmLog.render();
+            SecurityScore.render();
+            State.lastRefresh = new Date();
+            Logger.success('全部数据刷新完成');
+            if (typeof crowlToast === 'function') {
+              crowlToast('数据刷新完成', 'success', { duration: 2000 });
+            }
+          } catch (outerErr) {
+            Logger.error('刷新过程异常：' + (outerErr && outerErr.message));
+            if (typeof crowlToast === 'function') {
+              crowlToast('刷新失败：' + (outerErr && outerErr.message), 'error');
+            }
+          } finally {
+            closeLoading();
+          }
+        }, 30);
+      }
+
+      // ---------- 事件绑定 ----------
+      function bindEvents() {
+        // 标签页切换
+        $$('.tab-nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // 实时监控开关
+        $('#monitorToggle').addEventListener('change', (e) => {
+          if (e.target.checked) {
+            RealtimeMonitor.start();
+          } else {
+            RealtimeMonitor.stop();
+          }
+        });
+
+        // 刷新按钮
+        $('#refreshBtn').addEventListener('click', refreshAll);
+        $('#refreshPorts').addEventListener('click', () => {
+          try { State.ports = Ports.get(); Ports.render(State.ports); } catch (e) { Logger.error(e.message); }
+        });
+        $('#refreshConnections').addEventListener('click', () => {
+          try { State.connections = Connections.get(); Connections.render(State.connections); } catch (e) { Logger.error(e.message); }
+        });
+        $('#refreshProcesses').addEventListener('click', () => {
+          try { State.processes = Processes.get(); Processes.render(State.processes); } catch (e) { Logger.error(e.message); }
+        });
+        $('#refreshStartup').addEventListener('click', () => {
+          try { State.startup = Startup.get(); Startup.render(State.startup); } catch (e) { Logger.error(e.message); }
+        });
+        $('#refreshLogs').addEventListener('click', () => {
+          try {
+            const source = $('#logSource').value;
+            State.eventLogs = EventLog.get(source);
+            EventLog.render(State.eventLogs);
+          } catch (e) { Logger.error(e.message); }
+        });
+
+        // 文件监控
+        $('#addFileBtn').addEventListener('click', () => {
+          const input = $('#filePathInput');
+          const p = input.value.trim();
+          if (!p) {
+            Logger.warn('请输入文件路径');
+            return;
+          }
+          if (FileIntegrity.add(p)) {
+            input.value = '';
+            FileIntegrity.render();
+          }
+        });
+        $('#filePathInput').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') $('#addFileBtn').click();
+        });
+        $('#checkFilesBtn').addEventListener('click', () => FileIntegrity.check());
+        $('#clearFilesBtn').addEventListener('click', () => {
+          crowlConfirm({
+            title: '清空文件监控',
+            message: '确定要清空所有文件监控吗？',
+            tone: 'danger',
+            confirmText: '清空'
+          }).then((ok) => {
+            if (ok) FileIntegrity.clear();
+          });
+        });
+        // 文件监控列表事件委托
+        $('#fileMonitorList').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+          const p = btn.dataset.path;
+          if (action === 'remove') {
+            FileIntegrity.remove(p);
+            FileIntegrity.render();
+          } else if (action === 'rebaseline') {
+            FileIntegrity.rebaseline(p);
+          }
+        });
+
+        // 启动项操作事件委托
+        $('#startupTbody').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+          Startup.toggle(parseInt(btn.dataset.idx, 10), btn.dataset.action);
+        });
+
+        // 报警
+        $('#refreshAlarms').addEventListener('click', () => AlarmLog.render());
+        $('#clearAlarmsBtn').addEventListener('click', () => {
+          crowlConfirm({
+            title: '清空报警记录',
+            message: '确定要清空所有报警记录吗？此操作不可撤销。',
+            tone: 'danger',
+            confirmText: '清空'
+          }).then((ok) => {
+            if (ok) AlarmLog.clear();
+          });
+        });
+
+        // 底部日志清空
+        $('#clearBottomLog').addEventListener('click', () => Logger.clear());
+
+        // 日志源切换（持久化保存）
+        $('#logSource').addEventListener('change', (e) => {
+          const source = e.target.value;
+          Prefs.saveLogSource(source);
+          try {
+            State.eventLogs = EventLog.get(source);
+            EventLog.render(State.eventLogs);
+          } catch (err) { Logger.error(err.message); }
+        });
+
+        // 刷新间隔切换（持久化保存）
+        $('#intervalSelect').addEventListener('change', (e) => {
+          const sec = parseInt(e.target.value, 10);
+          if (isNaN(sec)) return;
+          State.refreshInterval = sec * 1000;
+          Prefs.saveInterval(sec);
+          const meta = $('#monitorMeta');
+          if (meta) {
+            meta.textContent = (State.monitorRunning ? '运行中' : '已停止') + ' · ' + sec + 's 间隔';
+          }
+          // 若监控运行中，重启定时器以应用新间隔
+          if (State.monitorRunning && State.monitorTimer) {
+            clearInterval(State.monitorTimer);
+            State.monitorTimer = setInterval(() => RealtimeMonitor.tick(), State.refreshInterval);
+            Logger.info('刷新间隔已更新为 ' + sec + ' 秒');
+          }
+          crowlToast('刷新间隔：' + sec + ' 秒', 'info', { duration: 1800 });
+        });
+
+        // 端口列表右键菜单（事件委托）
+        $('#portsTbody').addEventListener('contextmenu', (e) => {
+          const tr = e.target.closest('tr');
+          if (!tr) return;
+          const idx = Array.from(tr.parentNode.children).indexOf(tr);
+          const item = State.ports[idx];
+          if (!item) return;
+          e.preventDefault();
+          showRowContextMenu(e.clientX, e.clientY, {
+            title: item.proto + ' ' + item.localAddr + ':' + item.localPort,
+            name: item.procName,
+            pid: item.pid,
+            copyText: item.localAddr + ':' + item.localPort + '  (PID ' + item.pid + ', ' + item.procName + ')',
+            details: [
+              '协议：' + item.proto,
+              '本地地址：' + item.localAddr,
+              '本地端口：' + item.localPort,
+              '外部地址：' + (item.foreignAddr || '-'),
+              '状态：' + item.state,
+              'PID：' + item.pid,
+              '进程名：' + item.procName
+            ]
+          });
+        });
+
+        // 进程列表右键菜单（事件委托）
+        $('#processesTbody').addEventListener('contextmenu', (e) => {
+          const tr = e.target.closest('tr');
+          if (!tr) return;
+          const idx = Array.from(tr.parentNode.children).indexOf(tr);
+          const item = State.processes[idx];
+          if (!item) return;
+          e.preventDefault();
+          showRowContextMenu(e.clientX, e.clientY, {
+            title: item.name,
+            name: item.name,
+            pid: item.pid,
+            copyText: item.exePath || item.name,
+            details: [
+              'PID：' + item.pid,
+              '进程名：' + item.name,
+              '内存(MB)：' + item.mem,
+              '可执行路径：' + (item.exePath || '-'),
+              '状态：' + (item.suspicious ? '可疑' : (item.unknown ? '未知' : '可信'))
+            ]
+          });
+        });
+
+        // 键盘快捷键：Ctrl+R 刷新所有 / Esc 停止自动刷新
+        // （F1 由 crowlRegisterHelp 自动绑定打开帮助面板）
+        window.addEventListener('keydown', (e) => {
+          // 模态对话框打开时，不触发自定义快捷键（由 crowl-ui 处理）
+          if (document.querySelector('.crowl-modal-overlay')) return;
+          // Ctrl+R：刷新所有数据（覆盖浏览器刷新）
+          if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+              (e.key === 'r' || e.key === 'R')) {
+            e.preventDefault();
+            refreshAll();
+            return;
+          }
+          // Esc：停止自动刷新
+          if (e.key === 'Escape') {
+            if (State.monitorRunning) {
+              e.preventDefault();
+              RealtimeMonitor.stop();
+              crowlToast('已停止自动刷新', 'info', { duration: 1800 });
+            }
+          }
+        });
+      }
+
+      // ---------- 帮助内容注册（含 crowl-ui 加载重试） ----------
+      function setupHelp() {
+        if (typeof crowlRegisterHelp !== 'function') {
+          // crowl-ui.js 尚未加载完成，稍后重试
+          setTimeout(setupHelp, 100);
+          return;
+        }
+        crowlRegisterHelp({
+          title: '帮助 · 安全监控工具',
+          about: {
+            name: '安全监控工具',
+            version: '1.0',
+            description: '一站式 Windows 安全监控面板：防火墙状态、开放端口、网络连接、进程、启动项、系统日志、文件完整性监控与报警记录。支持实时自动刷新、安全评分与可疑进程检测。',
+            author: 'Crowl Studio'
+          },
+          sections: [
+            {
+              title: '快捷键',
+              shortcuts: [
+                { action: '打开帮助', keys: 'F1' },
+                { action: '刷新所有数据', keys: 'Ctrl + R' },
+                { action: '停止自动刷新', keys: 'Esc' }
+              ]
+            },
+            {
+              title: '使用说明',
+              body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                    '<li><b>实时监控</b>：打开右上角开关启动自动刷新，可在间隔下拉框切换 5/10/30/60 秒。</li>' +
+                    '<li><b>手动刷新</b>：点击「立即刷新」或按 Ctrl+R 一次性拉取全部数据。</li>' +
+                    '<li><b>停止刷新</b>：关闭开关或按 Esc 停止自动刷新。</li>' +
+                    '<li><b>右键菜单</b>：在「开放端口」「进程」列表项上右键，可复制信息、终止进程或查看详情。</li>' +
+                    '<li><b>文件监控</b>：添加关键系统文件路径，点击「检测变更」比对基线，修改/缺失将触发报警。</li>' +
+                    '<li><b>启动项</b>：可启用/禁用开机自启动项（仅本工具记录，不会修改系统注册表）。</li>' +
+                    '<li><b>报警记录</b>：所有异常自动持久化保存于本地，最多保留 500 条。</li>' +
+                    '<li><b>偏好</b>：刷新间隔与日志源选择会自动保存，下次打开时恢复。</li>' +
+                    '</ol>'
+            },
+            {
+              title: '提示',
+              body: '<ul style="padding-left:18px;line-height:1.7;">' +
+                    '<li>需要 Electron 环境以调用系统命令（netsh/netstat/tasklist/wevtutil/PowerShell）。</li>' +
+                    '<li>可疑进程基于关键字启发式检测，可能存在误报，请结合路径与来源判断。</li>' +
+                    '<li>终止进程需要管理员权限，系统关键进程（PID 0/4）无法终止。</li>' +
+                    '</ul>'
+            }
+          ]
+        });
+      }
+
+      // ---------- 初始化 ----------
+      function init() {
+        Logger.init();
+        Logger.info('========================================');
+        Logger.info('安全监控工具启动');
+        Logger.info('运行环境：' + (childProcess ? 'Electron (完整功能)' : '降级模式（无 Node 模块）'));
+        Logger.info('操作系统：' + (os ? os.type() + ' ' + os.release() : '未知'));
+
+        // 加载用户偏好（刷新间隔、日志源）
+        Prefs.load();
+        const intervalSec = Math.round(State.refreshInterval / 1000);
+        Logger.info('刷新间隔：' + intervalSec + ' 秒');
+        Logger.info('========================================');
+
+        // 加载持久化数据
+        AlarmLog.load();
+        Storage.loadDisabledStartup();
+        FileIntegrity.load();
+
+        // 渲染初始空状态
+        AlarmLog.render();
+        FileIntegrity.render();
+
+        // 还原偏好到 UI 控件
+        const intervalSel = $('#intervalSelect');
+        if (intervalSel) intervalSel.value = String(intervalSec);
+        const logSel = $('#logSource');
+        if (logSel && State.logSource) logSel.value = State.logSource;
+        const metaEl = $('#monitorMeta');
+        if (metaEl) metaEl.textContent = '已停止 · ' + intervalSec + 's 间隔';
+
+        bindEvents();
+
+        // 初始化右键菜单
+        ContextMenu.init();
+
+        // 注册帮助面板（含 crowl-ui 加载重试）
+        setupHelp();
+
+        // 自动执行一次刷新（不启动定时器）
+        setTimeout(() => {
+          try {
+            refreshAll();
+          } catch (e) {
+            Logger.error('初始化刷新失败：' + e.message);
+          }
+        }, 300);
+
+        // 记录启动事件
+        addAlarm('info', '安全监控工具已启动');
+      }
+
+      // 启动
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>

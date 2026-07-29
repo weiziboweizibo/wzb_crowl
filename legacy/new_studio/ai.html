@@ -1,0 +1,2210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>AI 对话助手 - Crowl</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <!-- KaTeX 数学公式渲染样式（本地化，保证项目迁移可用） -->
+  <link rel="stylesheet" href="../frontend/vendor/katex/katex.min.css">
+  <!-- 共享点击音效与标题栏脚本 -->
+  <script src="../frontend/click-sound.js"></script>
+  <script src="../frontend/titlebar.js"></script>
+  <!-- Markdown + KaTeX 渲染库（本地化） -->
+  <script src="../frontend/vendor/marked.min.js"></script>
+  <script src="../frontend/vendor/katex/katex.min.js"></script>
+  <script src="../frontend/vendor/katex/auto-render.min.js"></script>
+  <style>
+    /* ---------- 本窗口特有样式 ---------- */
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+    body {
+      padding-top: 36px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+    }
+
+    /* ---------- 主布局：左侧栏 + 主区 ---------- */
+    .app {
+      display: grid;
+      grid-template-columns: 264px 1fr;
+      height: calc(100vh - 36px);
+      width: 100vw;
+    }
+
+    /* ---------- 左侧栏 ---------- */
+    .sidebar {
+      background: rgba(255, 255, 255, 0.7);
+      border-right: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+    }
+    .sidebar-header {
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .sidebar-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sidebar-title::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 50%;
+      box-shadow: 0 0 6px var(--primary-glow);
+    }
+    .new-chat-btn {
+      width: 100%;
+      padding: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .new-chat-btn:hover {
+      box-shadow: var(--shadow-glow);
+      transform: translateY(-1px);
+    }
+    .new-chat-btn:active { transform: translateY(0); }
+
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .history-item {
+      padding: 10px 12px;
+      margin-bottom: 4px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      transition: all var(--transition-fast);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      border: 1px solid transparent;
+      position: relative;
+    }
+    .history-item:hover {
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+      border-color: rgba(59, 130, 246, 0.15);
+    }
+    .history-item.active {
+      background: linear-gradient(135deg, var(--primary-bg) 0%, var(--accent-bg) 100%);
+      color: var(--primary-dark);
+      border-color: rgba(59, 130, 246, 0.3);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+    .history-item .title {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .history-item .del-btn {
+      width: 20px;
+      height: 20px;
+      border: none;
+      background: transparent;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      border-radius: 4px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .history-item:hover .del-btn { display: flex; }
+    .history-item .del-btn:hover {
+      background: var(--error-light);
+      color: var(--error);
+    }
+    .history-empty {
+      padding: 24px 12px;
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12px;
+    }
+
+    /* ---------- 主区 ---------- */
+    .main {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg-main);
+    }
+
+    /* ---------- 顶部工具栏 ---------- */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      background: rgba(255, 255, 255, 0.85);
+      border-bottom: 1px solid var(--border-light);
+      backdrop-filter: blur(8px);
+      flex-wrap: wrap;
+    }
+    .toolbar select {
+      width: auto;
+      min-width: 140px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+    }
+    .toolbar .toolbar-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+    .toolbar .btn {
+      padding: 6px 12px;
+      font-size: 12.5px;
+    }
+    .toolbar .spacer { flex: 1; }
+    .backend-switch {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--bg-secondary);
+    }
+    .backend-switch button {
+      padding: 6px 14px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: inherit;
+      transition: all var(--transition-fast);
+    }
+    .backend-switch button.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.2);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+    }
+    .status-pill.online { background: var(--success-light); color: var(--success); }
+    .status-pill.offline { background: var(--error-light); color: var(--error); }
+
+    /* ---------- 消息区 ---------- */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px;
+      scroll-behavior: smooth;
+    }
+    .messages-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .msg {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      animation: msg-in 0.25s ease;
+    }
+    @keyframes msg-in {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .msg-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+    .msg-user .msg-avatar {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+    }
+    .msg-ai .msg-avatar {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--primary) 100%);
+      color: var(--text-inverse);
+    }
+    .msg-body {
+      flex: 1;
+      min-width: 0;
+    }
+    .msg-bubble {
+      padding: 9px 13px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      line-height: 1.45;
+      word-break: break-word;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--border-light);
+    }
+    .msg-user .msg-bubble {
+      background: var(--primary-bg);
+      color: var(--text-primary);
+      border-color: rgba(59, 130, 246, 0.15);
+    }
+    .msg-ai .msg-bubble {
+      background: var(--bg-main);
+      color: var(--text-primary);
+    }
+    .msg-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--text-tertiary);
+    }
+    .msg-action {
+      padding: 3px 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-main);
+      color: var(--text-secondary);
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      font-family: inherit;
+      transition: all var(--transition-fast);
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .msg-action:hover {
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+      border-color: var(--primary-light);
+    }
+    .msg-role {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 3px;
+    }
+
+    /* ---------- Markdown 渲染样式 ---------- */
+    .md p { margin: 0 0 5px; line-height: 1.5; }
+    .md p:last-child { margin-bottom: 0; }
+    .md h1, .md h2, .md h3, .md h4 {
+      margin: 8px 0 4px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+    .md h1 { font-size: 17px; }
+    .md h2 { font-size: 15px; }
+    .md h3 { font-size: 14px; }
+    .md h4 { font-size: 13px; }
+    .md ul, .md ol {
+      margin: 4px 0;
+      padding-left: 22px;
+    }
+    .md li { margin: 2px 0; line-height: 1.45; }
+    .md code.inline {
+      background: var(--bg-tertiary);
+      color: var(--primary-dark);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      border: 1px solid var(--border-light);
+    }
+    .md pre {
+      background: #0F172A;
+      color: #E2E8F0;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      overflow-x: auto;
+      margin: 6px 0;
+      font-size: 12px;
+      line-height: 1.45;
+      font-family: var(--font-mono);
+      border: 1px solid rgba(59, 130, 246, 0.2);
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .md pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      border: none;
+      font-family: var(--font-mono);
+      white-space: pre;
+    }
+    .md pre .code-lang {
+      display: block;
+      color: #94A3B8;
+      font-size: 10.5px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      padding-bottom: 4px;
+    }
+    .md a {
+      color: var(--primary);
+      text-decoration: underline;
+    }
+    .md blockquote {
+      border-left: 3px solid var(--primary-light);
+      padding: 3px 10px;
+      margin: 5px 0;
+      background: var(--primary-bg);
+      color: var(--text-secondary);
+      border-radius: 0 6px 6px 0;
+    }
+    .md table {
+      border-collapse: collapse;
+      margin: 5px 0;
+      font-size: 12px;
+      width: 100%;
+      box-shadow: var(--shadow-sm);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+    .md th, .md td {
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      text-align: left;
+    }
+    .md th {
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+      font-weight: 700;
+    }
+    .md tr:nth-child(even) td {
+      background: var(--bg-secondary);
+    }
+    .md hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 6px 0;
+    }
+    .md img { max-width: 100%; border-radius: var(--radius-sm); margin: 4px 0; }
+    .md del { color: var(--text-muted); }
+
+    /* ---- KaTeX 数学公式样式 ---- */
+    .md .katex { font-size: 1.02em; }
+    .md .katex-display {
+      margin: 6px 0;
+      padding: 6px 10px;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+    .md .katex-display > .katex { white-space: nowrap; }
+    .md code.katex-error {
+      background: var(--error-light);
+      color: var(--error);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      border: 1px solid var(--error);
+    }
+
+    /* 简单代码高亮 */
+    .tok-key { color: #C084FC; font-weight: 600; }
+    .tok-str { color: #86EFAC; }
+    .tok-com { color: #64748B; font-style: italic; }
+    .tok-num { color: #FCD34D; }
+    .tok-fn  { color: #93C5FD; }
+
+    /* ---------- 输入区 ---------- */
+    .input-area {
+      padding: 12px 16px 14px;
+      background: rgba(255, 255, 255, 0.9);
+      border-top: 1px solid var(--border-light);
+      backdrop-filter: blur(8px);
+    }
+    .input-wrap {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .input-box {
+      flex: 1;
+      position: relative;
+    }
+    .input-box textarea {
+      width: 100%;
+      min-height: 44px;
+      max-height: 180px;
+      padding: 11px 14px;
+      font-size: 13.5px;
+      font-family: inherit;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-main);
+      color: var(--text-primary);
+      resize: none;
+      outline: none;
+      line-height: 1.5;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+      box-shadow: var(--shadow-sm);
+    }
+    .input-box textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12), var(--shadow-sm);
+    }
+    .input-hint {
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      margin-top: 4px;
+      text-align: right;
+    }
+    .send-btn {
+      padding: 11px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      box-shadow: var(--shadow-sm);
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 44px;
+    }
+    .send-btn:hover:not(:disabled) {
+      box-shadow: var(--shadow-glow);
+      transform: translateY(-1px);
+    }
+    .send-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .stop-btn {
+      background: linear-gradient(135deg, var(--error) 0%, #DC2626 100%);
+    }
+    .stop-btn:hover:not(:disabled) {
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.3);
+    }
+
+    /* ---------- 空状态 ---------- */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-tertiary);
+    }
+    .empty-state .icon {
+      font-size: 48px;
+      margin-bottom: 14px;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .empty-state h2 {
+      font-size: 18px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .empty-state p {
+      font-size: 13px;
+      color: var(--text-tertiary);
+    }
+
+    /* 流式光标 */
+    .stream-cursor::after {
+      content: '▊';
+      display: inline-block;
+      color: var(--primary);
+      animation: blink 1s infinite;
+      margin-left: 2px;
+    }
+    @keyframes blink {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    /* ---------- 设置弹窗 ---------- */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.4);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      animation: fade-in 0.2s ease;
+    }
+    .modal-mask.show { display: flex; }
+    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+    .modal {
+      background: var(--bg-main);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      width: 480px;
+      max-width: 92vw;
+      max-height: 86vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      animation: modal-in 0.25s ease;
+    }
+    @keyframes modal-in {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-title::before {
+      content: '';
+      width: 4px;
+      height: 16px;
+      background: linear-gradient(180deg, var(--primary-light), var(--accent));
+      border-radius: 2px;
+    }
+    .modal-close {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      border-radius: 6px;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all var(--transition-fast);
+    }
+    .modal-close:hover {
+      background: var(--error-light);
+      color: var(--error);
+    }
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+    }
+    .modal-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .modal .form-group { margin-bottom: 14px; }
+    .modal textarea {
+      width: 100%;
+      min-height: 70px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-family: inherit;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-main);
+      color: var(--text-primary);
+      resize: vertical;
+      outline: none;
+      line-height: 1.5;
+    }
+    .modal textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+    .range-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .range-row input[type="range"] { flex: 1; }
+    .range-row .range-val {
+      min-width: 56px;
+      text-align: right;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--primary-dark);
+      font-family: var(--font-mono);
+    }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--text-primary);
+      color: var(--text-inverse);
+      padding: 10px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      box-shadow: var(--shadow-lg);
+      z-index: 10001;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast.success { background: var(--success); }
+    .toast.error { background: var(--error); }
+
+    /* ---------- 右键菜单 ---------- */
+    .ai-context-menu {
+      position: fixed;
+      min-width: 168px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      padding: 4px 0;
+      z-index: 9999;
+      display: none;
+      font-size: 12px;
+    }
+    .ai-context-menu.open { display: block; animation: ai-ctx-in 0.12s ease; }
+    .ai-context-item {
+      padding: 7px 14px;
+      cursor: pointer;
+      color: var(--text-primary);
+      transition: all var(--transition-fast);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ai-context-item:hover { background: var(--primary-bg); color: var(--primary-dark); }
+    .ai-context-item.danger:hover { background: var(--error-light); color: var(--error); }
+    .ai-context-item.disabled { color: var(--text-muted); cursor: not-allowed; }
+    .ai-context-item.disabled:hover { background: transparent; color: var(--text-muted); }
+    .ai-context-sep { height: 1px; background: var(--border-light); margin: 4px 0; }
+    @keyframes ai-ctx-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ---------- 状态栏（页面级微调，主体样式来自 crowl-ui.css） ---------- */
+    .crowl-statusbar .sb-label { color: var(--text-tertiary); margin-right: 2px; }
+    .crowl-statusbar .sb-divider { width: 1px; height: 12px; background: var(--border-light); }
+    .crowl-statusbar .sb-model,
+    .crowl-statusbar .sb-mono {
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+    }
+    .crowl-statusbar .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .crowl-statusbar .status-dot.online { background: var(--success); }
+    .crowl-statusbar .status-dot.offline { background: var(--error); }
+    .crowl-statusbar .status-dot.idle { background: #94A3B8; }
+
+    /* 让帮助 FAB 浮于状态栏之上 */
+    .crowl-fab-help { bottom: 32px; }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <div class="app">
+    <!-- ============ 左侧栏：历史对话 ============ -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-title">对话历史</div>
+        <button class="new-chat-btn" id="new-chat-btn">+ 新建对话</button>
+      </div>
+      <div class="history-list" id="history-list"></div>
+    </aside>
+
+    <!-- ============ 主区 ============ -->
+    <main class="main">
+      <!-- 顶部工具栏 -->
+      <div class="toolbar">
+        <div class="backend-switch" id="backend-switch">
+          <button data-backend="ollama" class="active">Ollama</button>
+          <button data-backend="lmstudio">LM Studio</button>
+        </div>
+        <span class="status-pill offline" id="status-pill">
+          <span class="status-dot status-offline" id="status-dot"></span>
+          <span id="status-text">未连接</span>
+        </span>
+        <span class="toolbar-label">模型:</span>
+        <select id="model-select" title="选择模型">
+          <option value="">请先连接...</option>
+        </select>
+        <button class="btn btn-secondary" id="refresh-models-btn" title="刷新模型列表">刷新</button>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" id="settings-btn" title="打开设置">设置</button>
+        <button class="btn btn-secondary" id="export-json-btn" title="导出为 JSON">导出 JSON</button>
+        <button class="btn btn-secondary" id="export-txt-btn" title="导出为 TXT">导出 TXT</button>
+        <button class="btn btn-danger" id="clear-chat-btn" title="清空当前对话">清空</button>
+      </div>
+
+      <!-- 消息区 -->
+      <div class="messages" id="messages">
+        <div class="messages-inner" id="messages-inner"></div>
+      </div>
+
+      <!-- 输入区 -->
+      <div class="input-area">
+        <div class="input-wrap">
+          <div class="input-box">
+            <textarea id="input" placeholder="输入消息，Enter 发送，Shift+Enter 换行..." rows="1"></textarea>
+            <div class="input-hint">Enter 发送 · Shift+Enter 换行</div>
+          </div>
+          <button class="send-btn" id="send-btn">发送</button>
+        </div>
+      </div>
+
+      <!-- 状态栏 -->
+      <div class="crowl-statusbar" id="statusbar">
+        <div class="crowl-statusbar-item">
+          <span class="status-dot offline" id="sb-dot"></span>
+          <span class="sb-label">连接：</span><span id="sb-conn">未连接</span>
+        </div>
+        <div class="sb-divider"></div>
+        <div class="crowl-statusbar-item">
+          <span class="sb-label">模型：</span><span class="sb-model" id="sb-model">—</span>
+        </div>
+        <div class="sb-divider"></div>
+        <div class="crowl-statusbar-item">
+          <span class="sb-label">消息：</span><span id="sb-msgs">0</span>
+        </div>
+        <div class="sb-divider"></div>
+        <div class="crowl-statusbar-item">
+          <span class="sb-label">Tokens：</span><span class="sb-mono" id="sb-tokens">—</span>
+        </div>
+        <div class="sb-divider"></div>
+        <div class="crowl-statusbar-item">
+          <span class="sb-label">耗时：</span><span class="sb-mono" id="sb-duration">—</span>
+        </div>
+        <div class="crowl-statusbar-spacer"></div>
+        <div class="crowl-statusbar-item">
+          <span style="color:var(--text-tertiary)">F1 帮助 · Ctrl+S 保存 · Ctrl+K 清空 · Esc 停止</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ============ 设置弹窗 ============ -->
+  <div class="modal-mask" id="settings-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">对话设置</div>
+        <button class="modal-close" id="settings-close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Ollama 服务地址</label>
+          <input type="text" class="input" id="ollama-url" placeholder="http://localhost:11434">
+          <div class="form-hint">默认 http://localhost:11434</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">LM Studio 服务地址</label>
+          <input type="text" class="input" id="lmstudio-url" placeholder="http://localhost:12345/v1">
+          <div class="form-hint">默认 http://localhost:12345/v1（OpenAI 兼容）</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">系统提示词</label>
+          <textarea id="system-prompt" placeholder="你是一个有用的AI助手..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">温度 (Temperature)</label>
+          <div class="range-row">
+            <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.7">
+            <span class="range-val" id="temperature-val">0.7</span>
+          </div>
+          <div class="form-hint">值越高回复越发散，越低越确定</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">最大 Token 数</label>
+          <div class="range-row">
+            <input type="range" id="max-tokens" min="256" max="32768" step="256" value="2048">
+            <span class="range-val" id="max-tokens-val">2048</span>
+          </div>
+          <div class="form-hint">单次回复最大长度</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="settings-cancel">取消</button>
+        <button class="btn btn-primary" id="settings-save">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    'use strict';
+
+    // ============================================================
+    // 状态管理
+    // ============================================================
+    const STORAGE_KEY = "password";
+
+    const state = {
+      conversations: [],     // [{id, title, messages:[{role,content}], createdAt}]
+      currentId: null,
+      settings: {
+        backend: 'ollama',
+        ollamaUrl: 'http://localhost:11434',
+        lmstudioUrl: 'http://localhost:12345/v1',
+        model: '',
+        systemPrompt: '你是一个有用的AI助手，请用中文简洁地回答问题。',
+        temperature: 0.7,
+        maxTokens: 2048
+      },
+      isGenerating: false,
+      abortController: null,
+      lastUsage: null,        // {prompt, completion, total} 最近一次请求的 token 用量
+      lastDurationMs: 0       // 最近一次请求耗时（毫秒）
+    };
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.conversations) state.conversations = parsed.conversations;
+          if (parsed.settings) state.settings = Object.assign(state.settings, parsed.settings);
+        }
+      } catch (e) {
+        console.error('[AI] 加载状态失败:', e);
+      }
+      if (state.conversations.length === 0) {
+        createConversation();
+      } else {
+        state.currentId = state.conversations[0].id;
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          conversations: state.conversations,
+          settings: state.settings
+        }));
+      } catch (e) {
+        console.error('[AI] 保存状态失败:', e);
+      }
+    }
+
+    function createConversation() {
+      const conv = {
+        id: 'conv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        title: '新对话',
+        messages: [],
+        createdAt: new Date().toISOString()
+      };
+      state.conversations.unshift(conv);
+      state.currentId = conv.id;
+      saveState();
+      return conv;
+    }
+
+    function getCurrentConversation() {
+      return state.conversations.find(c => c.id === state.currentId);
+    }
+
+    function deleteConversation(id) {
+      const idx = state.conversations.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      state.conversations.splice(idx, 1);
+      if (state.currentId === id) {
+        state.currentId = state.conversations.length > 0 ? state.conversations[0].id : null;
+        if (!state.currentId) createConversation();
+      }
+      saveState();
+      renderHistory();
+      renderMessages();
+    }
+
+    // ============================================================
+    // 工具函数
+    // ============================================================
+    function $(id) { return document.getElementById(id); }
+
+    function toast(msg, type) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.className = 'toast show' + (type ? ' ' + type : '');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.className = 'toast'; }, 2400);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function formatTime(iso) {
+      try {
+        const d = new Date(iso);
+        const now = new Date();
+        const sameDay = d.toDateString() === now.toDateString();
+        if (sameDay) {
+          return '今天 ' + d.toTimeString().slice(0, 5);
+        }
+        return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.toTimeString().slice(0, 5);
+      } catch (e) { return ''; }
+    }
+
+    function genTitle(text) {
+      const t = (text || '').trim().replace(/\s+/g, ' ');
+      return t.length > 24 ? t.slice(0, 24) + '...' : (t || '新对话');
+    }
+
+    // ============================================================
+    // Markdown 渲染（简易版）
+    // ============================================================
+    const CODE_KEYWORDS = [
+      'function','def','class','return','if','else','elif','for','while','do','break','continue',
+      'import','from','as','export','default','const','let','var','async','await','yield',
+      'try','catch','except','finally','throw','raise','with','in','not','and','or','is',
+      'None','True','False','null','undefined','true','false','new','this','self','super',
+      'extends','implements','interface','enum','struct','public','private','protected',
+      'static','void','int','float','string','bool','boolean','number','print','console','log'
+    ];
+
+    function highlightCode(code, lang) {
+      let html = escapeHtml(code);
+      // 注释（多行、单行 // 和 #）
+      html = html.replace(/(\/\*[\s\S]*?\*\/)/g, '<span class="tok-com">$1</span>');
+      html = html.replace(/(^|[^:])(\/\/[^\n]*)/g, '$1<span class="tok-com">$2</span>');
+      html = html.replace(/(^|\s)(#[^\n]*)/g, '$1<span class="tok-com">$2</span>');
+      // 字符串
+      html = html.replace(/(`[^`]*`|'[^'\n]*'|"[^"\n]*")/g, '<span class="tok-str">$1</span>');
+      // 数字
+      html = html.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
+      // 关键字
+      const kwRe = new RegExp('\\b(' + CODE_KEYWORDS.join('|') + ')\\b', 'g');
+      html = html.replace(kwRe, '<span class="tok-key">$1</span>');
+      // 函数名（标识符后跟括号）
+      html = html.replace(/\b([a-zA-Z_]\w*)(\s*\()/g, '<span class="tok-fn">$1</span>$2');
+      return html;
+    }
+
+    function renderMarkdown(text) {
+      if (!text) return '';
+
+      // 兜底：如果 marked 或 katex 未加载，降级到轻量正则实现
+      if (typeof marked === 'undefined' || typeof katex === 'undefined') {
+        console.warn('[renderMarkdown] marked 或 katex 未加载，降级到轻量渲染');
+        return _renderMarkdownLite(text);
+      }
+
+      try {
+        // 第 1 步：抽取数学公式，用占位符替换
+        const mathStore = [];
+        const sessionIdx = ++_aiMathPlaceholderCounter;
+
+        function stashMath(match, expr, displayMode) {
+          const idx = mathStore.length;
+          mathStore.push({ expr: expr.trim(), displayMode: displayMode, raw: match });
+          return '\uE000MATH' + sessionIdx + '_' + idx + '_' + (displayMode ? 'D' : 'I') + '\uE001';
+        }
+
+        let processed = text;
+
+        // 块级公式：$$...$$（允许跨行）
+        processed = processed.replace(/\$\$([\s\S]+?)\$\$/g, (m, expr) => stashMath(m, expr, true));
+        // 块级公式：\[...\]（LaTeX 风格）
+        processed = processed.replace(/\\\[([\s\S]+?)\\\]/g, (m, expr) => stashMath(m, expr, true));
+        // 行内公式：$...$（不跨行，排除货币场景）
+        processed = processed.replace(/(^|[^\\$])\$([^\n$][^\n$]*?[^\n$\\])\$(?!\d)/g, (m, pre, expr) => {
+          if (expr.length < 1) return m;
+          return pre + stashMath(m, expr, false);
+        });
+        // 行内公式：\(...\)（LaTeX 风格）
+        processed = processed.replace(/\\\(([^\\\n]+?)\\\)/g, (m, expr) => stashMath(m, expr, false));
+
+        // 第 2 步：配置 marked（仅配置一次）
+        if (!marked._petAiConfigured) {
+          marked.setOptions({
+            gfm: true,
+            breaks: true,
+            headerIds: false,
+            mangle: false,
+            smartLists: true,
+            smartypants: false,
+          });
+          marked._petAiConfigured = true;
+        }
+
+        // 第 3 步：用 marked 解析 Markdown
+        let html = marked.parse(processed);
+
+        // 第 4 步：还原代码块高亮（保留原有 highlightCode 逻辑）
+        // marked 输出的代码块格式：<pre><code class="language-xxx">...</code></pre>
+        // 我们将其转换为原有的高亮格式
+        html = html.replace(/<pre><code class="language-(\w*)">([\s\S]*?)<\/code><\/pre>/g, (m, lang, code) => {
+          const decoded = code
+            .replace(/&amp;/g, '&')
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"');
+          const langLabel = lang ? '<span class="code-lang">' + escapeHtml(lang) + '</span>' : '';
+          return '<pre>' + langLabel + '<code>' + highlightCode(decoded, lang) + '</code></pre>';
+        });
+
+        // 第 5 步：把数学公式占位符替换为 KaTeX 渲染结果
+        mathStore.forEach((item, i) => {
+          const placeholderD = '\uE000MATH' + sessionIdx + '_' + i + '_D\uE001';
+          const placeholderI = '\uE000MATH' + sessionIdx + '_' + i + '_I\uE001';
+          let rendered = '';
+          try {
+            rendered = katex.renderToString(item.expr, {
+              displayMode: item.displayMode,
+              throwOnError: false,
+              output: 'html',
+              strict: 'ignore',
+              trust: false,
+              macros: {
+                '\\R': '\\mathbb{R}',
+                '\\N': '\\mathbb{N}',
+                '\\Z': '\\mathbb{Z}',
+                '\\Q': '\\mathbb{Q}',
+                '\\C': '\\mathbb{C}',
+              },
+            });
+          } catch (e) {
+            console.warn('[renderMarkdown] KaTeX 渲染失败:', e.message, '公式:', item.expr);
+            const escaped = item.expr
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;');
+            rendered = '<code class="katex-error" title="' + e.message + '">' + escaped + '</code>';
+          }
+          html = html.split(placeholderD).join(rendered);
+          html = html.split(placeholderI).join(rendered);
+        });
+
+        return html;
+      } catch (e) {
+        console.error('[renderMarkdown] 渲染失败，降级到轻量实现:', e);
+        return _renderMarkdownLite(text);
+      }
+    }
+
+    // 轻量 Markdown 渲染（降级方案）
+    let _aiMathPlaceholderCounter = 0;
+    function _renderMarkdownLite(text) {
+      if (!text) return '';
+      const blocks = [];
+      let idx = 0;
+      text = text.replace(/```(\w*)\n?([\s\S]*?)```/g, (m, lang, code) => {
+        const placeholder = '\u0000CODE' + idx + '\u0000';
+        blocks.push({ type: 'code', lang: lang || '', code: code.replace(/\n$/, '') });
+        idx++;
+        return placeholder;
+      });
+      text = escapeHtml(text);
+      text = text.replace(/^\|(.+)\|\n\|([\s\-:|]+)\|\n((?:\|.+\|\n?)+)/gm, (m, header, sep, body) => {
+        const hCells = header.split('|').slice(1, -1).map(s => s.trim());
+        const rows = body.trim().split('\n').map(r => r.split('|').slice(1, -1).map(s => s.trim()));
+        let table = '<table><thead><tr>';
+        hCells.forEach(h => { table += '<th>' + h + '</th>'; });
+        table += '</tr></thead><tbody>';
+        rows.forEach(r => { table += '<tr>'; r.forEach(c => { table += '<td>' + c + '</td>'; }); table += '</tr>'; });
+        table += '</tbody></table>';
+        return table + '\n';
+      });
+      text = text.replace(/^#### (.+)$/gm, '<h4>$1</h4>');
+      text = text.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+      text = text.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+      text = text.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+      text = text.replace(/^---+$/gm, '<hr>');
+      text = text.replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>');
+      text = text.replace(/^(\s*)[-*+] (.+)$/gm, '$1<li>$2</li>');
+      text = text.replace(/((?:<li>[\s\S]+?<\/li>\n?)+)/g, m => '<ul>' + m.replace(/\n/g, '') + '</ul>');
+      text = text.replace(/^(\s*)\d+\. (.+)$/gm, '$1<li>$2</li>');
+      text = text.replace(/`([^`\n]+)`/g, '<code class="inline">$1</code>');
+      text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      text = text.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+      text = text.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+      text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+      text = text.split(/\n\n+/).map(chunk => {
+        chunk = chunk.trim();
+        if (!chunk) return '';
+        if (/^<(h\d|ul|ol|li|pre|blockquote|table|hr|div|p)/.test(chunk)) return chunk;
+        return '<p>' + chunk.replace(/\n/g, '<br>') + '</p>';
+      }).join('\n');
+      text = text.replace(/\u0000CODE(\d+)\u0000/g, (m, i) => {
+        const b = blocks[parseInt(i, 10)];
+        if (!b) return '';
+        const langLabel = b.lang ? '<span class="code-lang">' + escapeHtml(b.lang) + '</span>' : '';
+        return '<pre>' + langLabel + '<code>' + highlightCode(b.code, b.lang) + '</code></pre>';
+      });
+      return text;
+    }
+
+    // ============================================================
+    // 渲染：历史列表
+    // ============================================================
+    function renderHistory() {
+      const list = $('history-list');
+      if (state.conversations.length === 0) {
+        list.innerHTML = '<div class="history-empty">暂无对话<br>点击上方按钮新建</div>';
+        return;
+      }
+      list.innerHTML = state.conversations.map(c => `
+        <div class="history-item ${c.id === state.currentId ? 'active' : ''}" data-id="${c.id}">
+          <span class="title">${escapeHtml(c.title)}</span>
+          <button class="del-btn" data-del="${c.id}" title="删除">×</button>
+        </div>
+      `).join('');
+    }
+
+    // ============================================================
+    // 渲染：消息列表
+    // ============================================================
+    function renderMessages() {
+      const inner = $('messages-inner');
+      const conv = getCurrentConversation();
+      if (!conv || conv.messages.length === 0) {
+        inner.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">AI</div>
+            <h2>开始一段新对话</h2>
+            <p>选择模型后输入消息，按 Enter 发送</p>
+          </div>
+        `;
+        return;
+      }
+      inner.innerHTML = conv.messages.map((m, i) => renderMessageHTML(m, i, conv)).join('');
+      scrollToBottom();
+      updateStatusBar();
+    }
+
+    function renderMessageHTML(m, idx, conv) {
+      const isUser = m.role === 'user';
+      const role = isUser ? 'user' : 'ai';
+      const roleLabel = isUser ? '我' : 'AI';
+      const avatar = isUser ? '我' : 'AI';
+      const content = isUser ? escapeHtml(m.content).replace(/\n/g, '<br>') : renderMarkdown(m.content);
+      const isLast = idx === conv.messages.length - 1;
+      const showActions = !isUser;
+      let actions = '';
+      if (showActions) {
+        actions = `
+          <div class="msg-meta">
+            <button class="msg-action" data-copy="${idx}">复制</button>
+            ${isLast && !state.isGenerating ? `<button class="msg-action" data-regen="1">重新生成</button>` : ''}
+          </div>
+        `;
+      }
+      return `
+        <div class="msg msg-${role}">
+          <div class="msg-avatar">${avatar}</div>
+          <div class="msg-body">
+            <div class="msg-role">${roleLabel}</div>
+            <div class="msg-bubble md" data-msg-idx="${idx}">${content}</div>
+            ${actions}
+          </div>
+        </div>
+      `;
+    }
+
+    // ---- 智能滚动：用户主动向上滚动时不强制滚到底部 ----
+    let _userPinnedToBottom = true;
+    const _messagesEl = $('messages');
+    _messagesEl.addEventListener('scroll', () => {
+      const threshold = 60;
+      const distanceFromBottom = _messagesEl.scrollHeight - _messagesEl.scrollTop - _messagesEl.clientHeight;
+      _userPinnedToBottom = distanceFromBottom <= threshold;
+    });
+
+    function scrollToBottom() {
+      if (!_userPinnedToBottom) return;
+      const el = $('messages');
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function forceScrollToBottom() {
+      _userPinnedToBottom = true;
+      const el = $('messages');
+      el.scrollTop = el.scrollHeight;
+    }
+
+    // ============================================================
+    // 后端连接 & 模型获取
+    // ============================================================
+    async function updateStatus(connected, msg) {
+      const pill = $('status-pill');
+      const dot = $('status-dot');
+      const text = $('status-text');
+      if (connected) {
+        pill.className = 'status-pill online';
+        dot.className = 'status-dot status-online';
+        text.textContent = msg || '已连接';
+      } else {
+        pill.className = 'status-pill offline';
+        dot.className = 'status-dot status-offline';
+        text.textContent = msg || '未连接';
+      }
+      // 同步状态栏连接指示
+      const sbDot = $('sb-dot');
+      const sbConn = $('sb-conn');
+      if (sbDot && sbConn) {
+        if (connected) {
+          sbDot.className = 'status-dot online';
+          sbConn.textContent = msg || '已连接';
+        } else {
+          sbDot.className = 'status-dot offline';
+          sbConn.textContent = msg || '未连接';
+        }
+      }
+      updateStatusBar();
+    }
+
+    // 更新底部状态栏：模型 / 消息数 / token 用量 / 请求耗时
+    function updateStatusBar() {
+      const conv = getCurrentConversation();
+      const msgsEl = $('sb-msgs');
+      const modelEl = $('sb-model');
+      const tokensEl = $('sb-tokens');
+      const durationEl = $('sb-duration');
+      if (msgsEl) msgsEl.textContent = conv ? conv.messages.length : 0;
+      if (modelEl) modelEl.textContent = state.settings.model || '—';
+      if (tokensEl) {
+        if (state.lastUsage) {
+          const u = state.lastUsage;
+          const parts = [];
+          if (u.prompt != null) parts.push('↑' + u.prompt);
+          if (u.completion != null) parts.push('↓' + u.completion);
+          if (u.total != null) parts.push('=' + u.total);
+          tokensEl.textContent = parts.join(' ') || '—';
+        } else {
+          tokensEl.textContent = '—';
+        }
+      }
+      if (durationEl) {
+        if (state.lastDurationMs > 0) {
+          const ms = state.lastDurationMs;
+          durationEl.textContent = ms < 1000 ? (ms + 'ms') : ((ms / 1000).toFixed(2) + 's');
+        } else {
+          durationEl.textContent = '—';
+        }
+      }
+    }
+
+    async function fetchModels() {
+      const s = state.settings;
+      let url, data;
+      try {
+        if (s.backend === 'ollama') {
+          url = s.ollamaUrl.replace(/\/$/, '') + '/api/tags';
+          const resp = await fetch(url, { method: 'GET' });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          data = await resp.json();
+          const models = (data.models || []).map(m => m.name || m.model).filter(Boolean);
+          return models;
+        } else {
+          url = s.lmstudioUrl.replace(/\/$/, '') + '/models';
+          const resp = await fetch(url, { method: 'GET' });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          data = await resp.json();
+          const models = (data.data || []).map(m => m.id).filter(Boolean);
+          return models;
+        }
+      } catch (e) {
+        throw e;
+      }
+    }
+
+    async function refreshModels() {
+      const sel = $('model-select');
+      sel.innerHTML = '<option value="">加载中...</option>';
+      const closeLoading = (typeof crowlLoading === 'function')
+        ? crowlLoading('正在连接模型服务...', state.settings.backend)
+        : null;
+      try {
+        const models = await fetchModels();
+        if (models.length === 0) {
+          sel.innerHTML = '<option value="">未发现模型</option>';
+          updateStatus(false, '无可用模型');
+          toast('未发现可用模型', 'error');
+          return;
+        }
+        sel.innerHTML = models.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+        // 保留之前选择
+        if (state.settings.model && models.includes(state.settings.model)) {
+          sel.value = state.settings.model;
+        } else {
+          state.settings.model = models[0];
+          sel.value = models[0];
+          saveState();
+        }
+        updateStatus(true, '已连接 · ' + models.length + ' 个模型');
+        toast('已加载 ' + models.length + ' 个模型', 'success');
+      } catch (e) {
+        sel.innerHTML = '<option value="">连接失败</option>';
+        updateStatus(false, '连接失败');
+        toast('连接失败：' + e.message, 'error');
+      } finally {
+        if (closeLoading) closeLoading();
+        updateStatusBar();
+      }
+    }
+
+    // ============================================================
+    // 发送消息 & 流式接收
+    // ============================================================
+    function buildApiMessages() {
+      const conv = getCurrentConversation();
+      const arr = [];
+      if (state.settings.systemPrompt && state.settings.systemPrompt.trim()) {
+        arr.push({ role: 'system', content: state.settings.systemPrompt });
+      }
+      conv.messages.forEach(m => arr.push({ role: m.role, content: m.content }));
+      return arr;
+    }
+
+    async function sendMessage(text) {
+      text = (text || '').trim();
+      if (!text) return;
+      if (state.isGenerating) {
+        toast('正在生成中，请先停止', 'error');
+        return;
+      }
+      if (!state.settings.model) {
+        toast('请先选择模型', 'error');
+        return;
+      }
+
+      let conv = getCurrentConversation();
+      if (!conv) conv = createConversation();
+
+      // 添加用户消息
+      conv.messages.push({ role: 'user', content: text });
+      if (conv.messages.length === 1) {
+        conv.title = genTitle(text);
+      }
+      saveState();
+      renderHistory();
+      renderMessages();
+      // 用户发送新消息时强制滚动到底部
+      forceScrollToBottom();
+
+      // 准备 AI 回复占位
+      const aiMsg = { role: 'assistant', content: '' };
+      conv.messages.push(aiMsg);
+      renderMessages();
+      setGenerating(true);
+
+      await streamChat(conv, aiMsg);
+    }
+
+    async function streamChat(conv, aiMsg) {
+      const s = state.settings;
+      state.abortController = new AbortController();
+
+      let url, body, headers = { 'Content-Type': 'application/json' };
+      if (s.backend === 'ollama') {
+        url = s.ollamaUrl.replace(/\/$/, '') + '/api/chat';
+        body = JSON.stringify({
+          model: s.model,
+          messages: buildApiMessages(),
+          stream: true,
+          options: {
+            temperature: parseFloat(s.temperature),
+            num_predict: parseInt(s.maxTokens, 10)
+          }
+        });
+      } else {
+        url = s.lmstudioUrl.replace(/\/$/, '') + '/chat/completions';
+        body = JSON.stringify({
+          model: s.model,
+          messages: buildApiMessages(),
+          stream: true,
+          temperature: parseFloat(s.temperature),
+          max_tokens: parseInt(s.maxTokens, 10)
+        });
+      }
+
+      let closeLoading = null;
+      const startTime = performance.now();
+      try {
+        // 模型加载 / 首字延迟期间显示加载遮罩
+        if (typeof crowlLoading === 'function') {
+          closeLoading = crowlLoading('正在等待回复...', s.model || s.backend);
+        }
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: headers,
+          body: body,
+          signal: state.abortController.signal
+        });
+        if (!resp.ok) {
+          const errText = await resp.text().catch(() => '');
+          throw new Error('HTTP ' + resp.status + (errText ? ' - ' + errText.slice(0, 200) : ''));
+        }
+        // 响应头已到，关闭加载遮罩，准备流式输出
+        if (closeLoading) { closeLoading(); closeLoading = null; }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+        let firstChunk = true;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          if (s.backend === 'ollama') {
+            // NDJSON：每行一个 JSON
+            let nlIdx;
+            while ((nlIdx = buffer.indexOf('\n')) !== -1) {
+              const line = buffer.slice(0, nlIdx).trim();
+              buffer = buffer.slice(nlIdx + 1);
+              if (!line) continue;
+              try {
+                const obj = JSON.parse(line);
+                if (obj.message && obj.message.content) {
+                  aiMsg.content += obj.message.content;
+                  updateStreamingMessage(aiMsg, firstChunk);
+                  firstChunk = false;
+                }
+                if (obj.done) {
+                  // 流结束，记录 token 用量
+                  if (obj.prompt_eval_count != null || obj.eval_count != null) {
+                    state.lastUsage = {
+                      prompt: obj.prompt_eval_count || 0,
+                      completion: obj.eval_count || 0,
+                      total: (obj.prompt_eval_count || 0) + (obj.eval_count || 0)
+                    };
+                  }
+                }
+              } catch (e) {
+                console.warn('[AI] 解析 Ollama 行失败:', e, line);
+              }
+            }
+          } else {
+            // SSE：data: {...}\n\n
+            let sepIdx;
+            while ((sepIdx = buffer.indexOf('\n\n')) !== -1) {
+              const block = buffer.slice(0, sepIdx);
+              buffer = buffer.slice(sepIdx + 2);
+              const lines = block.split('\n');
+              for (const line of lines) {
+                if (!line.startsWith('data:')) continue;
+                const data = line.slice(5).trim();
+                if (data === '[DONE]') continue;
+                try {
+                  const obj = JSON.parse(data);
+                  const delta = obj.choices && obj.choices[0] && obj.choices[0].delta;
+                  if (delta && delta.content) {
+                    aiMsg.content += delta.content;
+                    updateStreamingMessage(aiMsg, firstChunk);
+                    firstChunk = false;
+                  }
+                  if (obj.usage) {
+                    state.lastUsage = {
+                      prompt: obj.usage.prompt_tokens || 0,
+                      completion: obj.usage.completion_tokens || 0,
+                      total: obj.usage.total_tokens || 0
+                    };
+                  }
+                } catch (e) {
+                  console.warn('[AI] 解析 SSE 行失败:', e, data);
+                }
+              }
+            }
+          }
+        }
+
+        if (!aiMsg.content.trim()) {
+          aiMsg.content = '（无响应内容）';
+        }
+        state.lastDurationMs = Math.round(performance.now() - startTime);
+        saveState();
+        renderMessages();
+      } catch (e) {
+        state.lastDurationMs = Math.round(performance.now() - startTime);
+        if (e.name === 'AbortError') {
+          aiMsg.content += '\n\n_[已停止生成]_';
+          saveState();
+          renderMessages();
+          toast('已停止生成', 'success');
+        } else {
+          aiMsg.content += '\n\n**[错误]** ' + escapeHtml(e.message);
+          saveState();
+          renderMessages();
+          toast('生成失败：' + e.message, 'error');
+        }
+      } finally {
+        if (closeLoading) { closeLoading(); closeLoading = null; }
+        setGenerating(false);
+        state.abortController = null;
+        updateStatusBar();
+      }
+    }
+
+    function updateStreamingMessage(aiMsg, firstChunk) {
+      const inner = $('messages-inner');
+      const conv = getCurrentConversation();
+      const idx = conv.messages.indexOf(aiMsg);
+      if (idx === -1) return;
+      // 找到对应 DOM
+      const bubble = inner.querySelector('.msg-ai .msg-bubble[data-msg-idx="' + idx + '"]');
+      if (bubble) {
+        bubble.innerHTML = renderMarkdown(aiMsg.content) + '<span class="stream-cursor"></span>';
+        scrollToBottom();
+      }
+    }
+
+    function setGenerating(on) {
+      state.isGenerating = on;
+      const sendBtn = $('send-btn');
+      if (on) {
+        sendBtn.textContent = '停止';
+        sendBtn.classList.add('stop-btn');
+      } else {
+        sendBtn.textContent = '发送';
+        sendBtn.classList.remove('stop-btn');
+      }
+    }
+
+    function stopGeneration() {
+      if (state.abortController) {
+        try { state.abortController.abort(); } catch (e) {}
+      }
+    }
+
+    async function regenerateLast() {
+      if (state.isGenerating) {
+        toast('正在生成中', 'error');
+        return;
+      }
+      const conv = getCurrentConversation();
+      if (!conv || conv.messages.length < 2) {
+        toast('没有可重新生成的回复', 'error');
+        return;
+      }
+      // 移除最后一条 AI 回复
+      const last = conv.messages[conv.messages.length - 1];
+      if (last.role !== 'assistant') {
+        toast('最后一条不是 AI 回复', 'error');
+        return;
+      }
+      conv.messages.pop();
+      saveState();
+      // 重新生成
+      const aiMsg = { role: 'assistant', content: '' };
+      conv.messages.push(aiMsg);
+      renderMessages();
+      setGenerating(true);
+      await streamChat(conv, aiMsg);
+    }
+
+    // ============================================================
+    // 导出
+    // ============================================================
+    function exportConversation(format) {
+      const conv = getCurrentConversation();
+      if (!conv || conv.messages.length === 0) {
+        toast('当前对话为空', 'error');
+        return;
+      }
+      let content, filename, mime;
+      if (format === 'json') {
+        content = JSON.stringify({
+          id: conv.id,
+          title: conv.title,
+          createdAt: conv.createdAt,
+          model: state.settings.model,
+          backend: state.settings.backend,
+          messages: conv.messages
+        }, null, 2);
+        filename = '对话_' + conv.title.replace(/[\\/:*?"<>|]/g, '_') + '.json';
+        mime = 'application/json';
+      } else {
+        const lines = [];
+        lines.push('# ' + conv.title);
+        lines.push('时间: ' + conv.createdAt);
+        lines.push('模型: ' + state.settings.model + ' (' + state.settings.backend + ')');
+        lines.push('');
+        lines.push('---');
+        lines.push('');
+        conv.messages.forEach(m => {
+          lines.push((m.role === 'user' ? '【我】' : '【AI】'));
+          lines.push(m.content);
+          lines.push('');
+          lines.push('---');
+          lines.push('');
+        });
+        content = lines.join('\n');
+        filename = '对话_' + conv.title.replace(/[\\/:*?"<>|]/g, '_') + '.txt';
+        mime = 'text/plain';
+      }
+      const blob = new Blob([content], { type: mime + ';charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('已导出 ' + filename, 'success');
+    }
+
+    // ============================================================
+    // 设置弹窗
+    // ============================================================
+    function openSettings() {
+      $('ollama-url').value = state.settings.ollamaUrl;
+      $('lmstudio-url').value = state.settings.lmstudioUrl;
+      $('system-prompt').value = state.settings.systemPrompt;
+      $('temperature').value = state.settings.temperature;
+      $('temperature-val').textContent = state.settings.temperature;
+      $('max-tokens').value = state.settings.maxTokens;
+      $('max-tokens-val').textContent = state.settings.maxTokens;
+      $('settings-modal').classList.add('show');
+    }
+
+    function closeSettings() {
+      $('settings-modal').classList.remove('show');
+    }
+
+    function saveSettings() {
+      state.settings.ollamaUrl = $('ollama-url').value.trim() || 'http://localhost:11434';
+      state.settings.lmstudioUrl = $('lmstudio-url').value.trim() || 'http://localhost:12345/v1';
+      state.settings.systemPrompt = $('system-prompt').value;
+      state.settings.temperature = parseFloat($('temperature').value);
+      state.settings.maxTokens = parseInt($('max-tokens').value, 10);
+      saveState();
+      closeSettings();
+      toast('设置已保存', 'success');
+      // 自动刷新模型
+      refreshModels();
+    }
+
+    // ============================================================
+    // 事件绑定
+    // ============================================================
+    function bindEvents() {
+      // 新建对话
+      $('new-chat-btn').addEventListener('click', () => {
+        if (state.isGenerating) { toast('请先停止生成', 'error'); return; }
+        createConversation();
+        renderHistory();
+        renderMessages();
+        $('input').focus();
+      });
+
+      // 历史列表点击
+      $('history-list').addEventListener('click', async (e) => {
+        const delBtn = e.target.closest('[data-del]');
+        if (delBtn) {
+          e.stopPropagation();
+          if (typeof crowlConfirm !== 'function') {
+            toast('UI 组件尚未就绪，请稍后重试', 'error');
+            return;
+          }
+          const ok = await crowlConfirm({
+            title: '删除对话',
+            message: '确定删除该对话？',
+            tone: 'danger',
+            confirmText: '删除',
+            cancelText: '取消'
+          });
+          if (ok) {
+            deleteConversation(delBtn.getAttribute('data-del'));
+          }
+          return;
+        }
+        const item = e.target.closest('[data-id]');
+        if (item) {
+          if (state.isGenerating) { toast('请先停止生成', 'error'); return; }
+          state.currentId = item.getAttribute('data-id');
+          saveState();
+          renderHistory();
+          renderMessages();
+          // 切换对话时强制滚动到底部
+          forceScrollToBottom();
+        }
+      });
+
+      // 后端切换
+      $('backend-switch').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-backend]');
+        if (!btn) return;
+        const backend = btn.getAttribute('data-backend');
+        if (backend === state.settings.backend) return;
+        state.settings.backend = backend;
+        // 切换后端清空模型选择
+        state.settings.model = '';
+        saveState();
+        // 更新按钮 UI
+        $('backend-switch').querySelectorAll('button').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-backend') === backend);
+        });
+        renderHistory();
+        refreshModels();
+      });
+
+      // 模型选择
+      $('model-select').addEventListener('change', (e) => {
+        state.settings.model = e.target.value;
+        saveState();
+        updateStatusBar();
+      });
+
+      // 刷新模型
+      $('refresh-models-btn').addEventListener('click', () => refreshModels());
+
+      // 设置
+      $('settings-btn').addEventListener('click', openSettings);
+      $('settings-close').addEventListener('click', closeSettings);
+      $('settings-cancel').addEventListener('click', closeSettings);
+      $('settings-save').addEventListener('click', saveSettings);
+      $('settings-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'settings-modal') closeSettings();
+      });
+      $('temperature').addEventListener('input', (e) => {
+        $('temperature-val').textContent = e.target.value;
+      });
+      $('max-tokens').addEventListener('input', (e) => {
+        $('max-tokens-val').textContent = e.target.value;
+      });
+
+      // 导出
+      $('export-json-btn').addEventListener('click', () => exportConversation('json'));
+      $('export-txt-btn').addEventListener('click', () => exportConversation('txt'));
+
+      // 清空当前对话
+      $('clear-chat-btn').addEventListener('click', () => clearCurrentChat());
+
+      // 输入框
+      const input = $('input');
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          if (state.isGenerating) {
+            stopGeneration();
+            return;
+          }
+          const text = input.value;
+          if (text.trim()) {
+            input.value = '';
+            autoResize(input);
+            sendMessage(text);
+          }
+        }
+      });
+      input.addEventListener('input', () => autoResize(input));
+
+      // 发送/停止按钮
+      $('send-btn').addEventListener('click', () => {
+        if (state.isGenerating) {
+          stopGeneration();
+          return;
+        }
+        const text = input.value;
+        if (text.trim()) {
+          input.value = '';
+          autoResize(input);
+          sendMessage(text);
+        } else {
+          toast('请输入消息', 'error');
+          input.focus();
+        }
+      });
+
+      // 消息操作（复制 / 重新生成）- 事件委托
+      $('messages-inner').addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('[data-copy]');
+        if (copyBtn) {
+          const idx = parseInt(copyBtn.getAttribute('data-copy'), 10);
+          const conv = getCurrentConversation();
+          if (conv && conv.messages[idx]) {
+            const text = conv.messages[idx].content;
+            navigator.clipboard.writeText(text).then(() => {
+              toast('已复制到剪贴板', 'success');
+            }).catch(() => {
+              // 降级
+              const ta = document.createElement('textarea');
+              ta.value = text;
+              document.body.appendChild(ta);
+              ta.select();
+              try { document.execCommand('copy'); toast('已复制', 'success'); }
+              catch (err) { toast('复制失败', 'error'); }
+              document.body.removeChild(ta);
+            });
+          }
+          return;
+        }
+        const regenBtn = e.target.closest('[data-regen]');
+        if (regenBtn) {
+          regenerateLast();
+        }
+      });
+
+      // 消息右键菜单（事件委托）
+      $('messages-inner').addEventListener('contextmenu', (e) => {
+        const bubble = e.target.closest('.msg-bubble');
+        if (!bubble) return;
+        const idx = parseInt(bubble.getAttribute('data-msg-idx'), 10);
+        if (isNaN(idx)) return;
+        e.preventDefault();
+        showAiContextMenu(e.clientX, e.clientY, idx);
+      });
+
+      // 点击空白处 / 其他位置右键关闭菜单
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.ai-context-menu')) hideAiContextMenu();
+      });
+      document.addEventListener('contextmenu', (e) => {
+        if (!e.target.closest('.msg-bubble')) hideAiContextMenu();
+      });
+    }
+
+    function autoResize(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 180) + 'px';
+    }
+
+    // ============================================================
+    // 导出 Markdown（Ctrl+S）
+    // ============================================================
+    function exportMarkdown() {
+      const conv = getCurrentConversation();
+      if (!conv || conv.messages.length === 0) {
+        toast('当前对话为空', 'error');
+        return;
+      }
+      const lines = [];
+      lines.push('# ' + conv.title);
+      lines.push('');
+      lines.push('> 时间：' + conv.createdAt + '  ');
+      lines.push('> 模型：' + state.settings.model + ' (' + state.settings.backend + ')');
+      lines.push('');
+      lines.push('---');
+      lines.push('');
+      conv.messages.forEach(m => {
+        lines.push('## ' + (m.role === 'user' ? '我' : 'AI'));
+        lines.push('');
+        lines.push(m.content);
+        lines.push('');
+      });
+      const content = lines.join('\n');
+      const filename = '对话_' + conv.title.replace(/[\\/:*?"<>|]/g, '_') + '.md';
+      const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('已保存 ' + filename, 'success');
+    }
+
+    // ============================================================
+    // 清空当前对话（Ctrl+K / 清空按钮）
+    // ============================================================
+    async function clearCurrentChat() {
+      if (state.isGenerating) { toast('请先停止生成', 'error'); return; }
+      const conv = getCurrentConversation();
+      if (!conv || conv.messages.length === 0) {
+        toast('当前对话为空', 'error');
+        return;
+      }
+      if (typeof crowlConfirm !== 'function') {
+        toast('UI 组件尚未就绪，请稍后重试', 'error');
+        return;
+      }
+      const ok = await crowlConfirm({
+        title: '清空对话',
+        message: '确定清空当前对话的所有消息？',
+        tone: 'danger',
+        confirmText: '清空',
+        cancelText: '取消'
+      });
+      if (ok) {
+        conv.messages = [];
+        conv.title = '新对话';
+        state.lastUsage = null;
+        state.lastDurationMs = 0;
+        saveState();
+        renderHistory();
+        renderMessages();
+        toast('已清空', 'success');
+      }
+    }
+
+    // ============================================================
+    // 消息复制 / 删除（右键菜单复用）
+    // ============================================================
+    function copyMessage(idx) {
+      const conv = getCurrentConversation();
+      if (!conv || !conv.messages[idx]) return;
+      const text = conv.messages[idx].content;
+      navigator.clipboard.writeText(text).then(() => {
+        toast('已复制到剪贴板', 'success');
+      }).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); toast('已复制', 'success'); }
+        catch (err) { toast('复制失败', 'error'); }
+        document.body.removeChild(ta);
+      });
+    }
+
+    function deleteMessage(idx) {
+      if (state.isGenerating) { toast('请先停止生成', 'error'); return; }
+      const conv = getCurrentConversation();
+      if (!conv || isNaN(idx) || !conv.messages[idx]) return;
+      conv.messages.splice(idx, 1);
+      if (conv.messages.length === 0) conv.title = '新对话';
+      saveState();
+      renderMessages();
+      toast('已删除消息', 'success');
+    }
+
+    // ============================================================
+    // 右键菜单（消息项：复制 / 重新生成 / 删除）
+    // ============================================================
+    const aiContextMenu = document.createElement('div');
+    aiContextMenu.className = 'ai-context-menu';
+    document.body.appendChild(aiContextMenu);
+
+    function hideAiContextMenu() {
+      aiContextMenu.classList.remove('open');
+    }
+
+    function showAiContextMenu(x, y, idx) {
+      const conv = getCurrentConversation();
+      if (!conv) return;
+      const msg = conv.messages[idx];
+      if (!msg) return;
+      const isUser = msg.role === 'user';
+      const isLast = idx === conv.messages.length - 1;
+      const canRegen = !isUser && isLast && !state.isGenerating && conv.messages.length >= 2;
+
+      const items = [];
+      items.push({ label: '📋 复制', act: () => copyMessage(idx) });
+      if (!isUser) {
+        items.push({ sep: true });
+        items.push({ label: '↻ 重新生成', disabled: !canRegen, act: () => regenerateLast() });
+      }
+      items.push({ sep: true });
+      items.push({ label: '✕ 删除', danger: true, act: () => deleteMessage(idx) });
+
+      aiContextMenu.innerHTML = '';
+      items.forEach((it) => {
+        if (it.sep) {
+          const sep = document.createElement('div');
+          sep.className = 'ai-context-sep';
+          aiContextMenu.appendChild(sep);
+          return;
+        }
+        const di = document.createElement('div');
+        di.className = 'ai-context-item' + (it.danger ? ' danger' : '') + (it.disabled ? ' disabled' : '');
+        di.textContent = it.label;
+        if (!it.disabled) {
+          di.addEventListener('click', () => {
+            hideAiContextMenu();
+            if (it.act) it.act();
+          });
+        }
+        aiContextMenu.appendChild(di);
+      });
+
+      aiContextMenu.style.left = x + 'px';
+      aiContextMenu.style.top = y + 'px';
+      aiContextMenu.classList.add('open');
+      // 边界调整
+      const rect = aiContextMenu.getBoundingClientRect();
+      if (rect.right > window.innerWidth) aiContextMenu.style.left = (x - rect.width) + 'px';
+      if (rect.bottom > window.innerHeight) aiContextMenu.style.top = (y - rect.height) + 'px';
+    }
+
+    // ============================================================
+    // 帮助注册（typeof 重试；F1 由 crowlRegisterHelp 自动绑定）
+    // ============================================================
+    function setupHelp() {
+      if (typeof crowlRegisterHelp !== 'function') {
+        // crowl-ui.js 尚未加载完成，稍后重试
+        setTimeout(setupHelp, 100);
+        return;
+      }
+      crowlRegisterHelp({
+        title: '帮助 · AI 对话助手',
+        about: {
+          name: 'AI 对话助手',
+          version: '1.0',
+          description: '基于 Ollama / LM Studio 本地大模型的对话助手，支持多会话管理、流式回复、Markdown 与 KaTeX 公式渲染、消息右键菜单、导出等。',
+          author: 'Crowl Studio'
+        },
+        sections: [
+          {
+            title: '快捷键',
+            shortcuts: [
+              { action: '打开帮助', keys: 'F1' },
+              { action: '保存对话为 Markdown', keys: 'Ctrl + S' },
+              { action: '清空当前对话', keys: 'Ctrl + K' },
+              { action: '停止生成', keys: 'Esc' },
+              { action: '发送消息', keys: 'Enter' },
+              { action: '换行', keys: 'Shift + Enter' }
+            ]
+          },
+          {
+            title: '支持的后端与模型',
+            body: '<div style="line-height:1.8;font-size:12px;">' +
+                  '<p><b>Ollama</b>（默认 <code>http://localhost:11434</code>）</p>' +
+                  '<ul style="padding-left:18px;"><li>通过 <code>/api/tags</code> 自动发现已安装模型。</li>' +
+                  '<li>通过 <code>/api/chat</code> 流式对话（NDJSON）。</li>' +
+                  '<li>常见模型：<code>llama3</code>、<code>qwen2.5</code>、<code>glm4</code>、<code>mistral</code>、<code>phi3</code>、<code>gemma</code> 等所有 <code>ollama run</code> 拉取的模型。</li></ul>' +
+                  '<p><b>LM Studio</b>（默认 <code>http://localhost:12345/v1</code>，OpenAI 兼容）</p>' +
+                  '<ul style="padding-left:18px;"><li>通过 <code>/v1/models</code> 列出已加载模型。</li>' +
+                  '<li>通过 <code>/v1/chat/completions</code> 流式对话（SSE）。</li>' +
+                  '<li>支持任何 GGUF 模型在 LM Studio 中加载后使用。</li></ul>' +
+                  '<p style="color:var(--text-tertiary);">在「设置」中可修改服务地址、系统提示词、温度、最大 Token 数。</p>' +
+                  '</div>'
+          },
+          {
+            title: '使用说明',
+            body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                  '<li><b>选择后端</b>：点击顶部 Ollama / LM Studio 切换。</li>' +
+                  '<li><b>刷新模型</b>：点击「刷新」加载可用模型列表。</li>' +
+                  '<li><b>选择模型</b>：在下拉框中选择要对话的模型。</li>' +
+                  '<li><b>发送消息</b>：在底部输入框输入后按 Enter 发送，Shift+Enter 换行。</li>' +
+                  '<li><b>停止生成</b>：生成中点击「停止」或按 Esc。</li>' +
+                  '<li><b>消息右键</b>：在消息上右键可复制、重新生成或删除。</li>' +
+                  '<li><b>多会话</b>：左侧新建/切换/删除对话，自动保存到本地。</li>' +
+                  '<li><b>导出</b>：支持 JSON、TXT，或按 Ctrl+S 导出为 Markdown。</li>' +
+                  '</ol>'
+          }
+        ]
+      });
+      console.log('[AI] 帮助已注册');
+    }
+
+    // ============================================================
+    // 键盘快捷键：Ctrl+S 保存 Markdown / Ctrl+K 清空对话 / Esc 停止生成
+    // （F1 由 crowlRegisterHelp 自动绑定）
+    // ============================================================
+    function bindKeyboardShortcuts() {
+      document.addEventListener('keydown', function (e) {
+        // 模态对话框打开时不处理快捷键（让 crowl-ui / 设置弹窗自行处理）
+        if (document.querySelector('.crowl-modal-overlay')) return;
+        if (document.querySelector('.modal-mask.show')) return;
+
+        // Ctrl+S：保存对话为 Markdown
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+            (e.key === 's' || e.key === 'S')) {
+          e.preventDefault();
+          exportMarkdown();
+          return;
+        }
+        // Ctrl+K：清空当前对话
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+            (e.key === 'k' || e.key === 'K')) {
+          e.preventDefault();
+          clearCurrentChat();
+          return;
+        }
+        // Esc：停止生成
+        if (e.key === 'Escape') {
+          if (state.isGenerating) {
+            e.preventDefault();
+            stopGeneration();
+          }
+          return;
+        }
+      });
+    }
+
+    // ============================================================
+    // 初始化
+    // ============================================================
+    function init() {
+      loadState();
+      // 后端按钮 UI 同步
+      $('backend-switch').querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-backend') === state.settings.backend);
+      });
+      renderHistory();
+      renderMessages();
+      bindEvents();
+      // 注册帮助 + 键盘快捷键
+      setupHelp();
+      bindKeyboardShortcuts();
+      // 自动尝试连接
+      refreshModels();
+      $('input').focus();
+      console.log('[AI] 对话助手已启动');
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>

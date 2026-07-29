@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>屏幕录制 - Crowl</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <!-- 共享点击音效与标题栏脚本 -->
+  <script src="../frontend/click-sound.js"></script>
+  <script src="../frontend/titlebar.js"></script>
+  <style>
+    /* ============================================================
+     * 屏幕录制工具本地样式
+     * 设计：浅蓝白极简风 · 红色圆形录制键 · 科技感
+     * ============================================================ */
+    body {
+      padding-top: 36px; /* 标题栏占位 */
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 24px 40px;
+    }
+    .page-title {
+      font-size: 22px;
+      margin-bottom: 18px;
+    }
+
+    /* ---------- 配置区 ---------- */
+    .config-card {
+      padding: 16px 18px;
+      margin-bottom: 14px;
+    }
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .config-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .config-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .config-item select,
+    .config-item input[type="number"] {
+      padding: 7px 10px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-main);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+    .config-item select:focus,
+    .config-item input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-primary);
+      cursor: pointer;
+      user-select: none;
+    }
+    .checkbox-row input { accent-color: var(--primary); cursor: pointer; }
+    .audio-options {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* ---------- 录制控制区 ---------- */
+    .control-card {
+      padding: 18px 20px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .control-row {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    /* 红色圆形录制按钮 */
+    .record-btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 4px solid #FFFFFF;
+      background: radial-gradient(circle at 35% 35%, #F87171 0%, #EF4444 50%, #DC2626 100%);
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease;
+      box-shadow:
+        0 0 0 4px rgba(239, 68, 68, 0.15),
+        0 4px 14px rgba(239, 68, 68, 0.4),
+        inset 0 -3px 8px rgba(0, 0, 0, 0.15);
+      outline: none;
+      padding: 0;
+    }
+    .record-btn:hover {
+      transform: scale(1.06);
+      box-shadow:
+        0 0 0 6px rgba(239, 68, 68, 0.2),
+        0 6px 20px rgba(239, 68, 68, 0.55),
+        inset 0 -3px 8px rgba(0, 0, 0, 0.15);
+    }
+    .record-btn:active { transform: scale(0.96); }
+    .record-btn.recording {
+      background: radial-gradient(circle at 35% 35%, #FCA5A5 0%, #F87171 50%, #EF4444 100%);
+      animation: record-pulse 1.6s ease-in-out infinite;
+    }
+    .record-btn.recording::after {
+      content: '';
+      position: absolute;
+      inset: 22px;
+      background: #FFFFFF;
+      border-radius: 4px;
+      transition: all 0.2s ease;
+    }
+    .record-btn:not(.recording)::after {
+      content: '';
+      position: absolute;
+      inset: 12px;
+      background: #FFFFFF;
+      border-radius: 50%;
+      opacity: 0;
+    }
+    @keyframes record-pulse {
+      0%, 100% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.15), 0 4px 14px rgba(239, 68, 68, 0.4), inset 0 -3px 8px rgba(0,0,0,0.15); }
+      50%      { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0.05), 0 4px 14px rgba(239, 68, 68, 0.4), inset 0 -3px 8px rgba(0,0,0,0.15); }
+    }
+    .control-btn-secondary {
+      padding: 9px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-main);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+    .control-btn-secondary:hover:not(:disabled) {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+    }
+    .control-btn-secondary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .control-btn-secondary.pause-active {
+      background: var(--warning-light);
+      border-color: var(--warning);
+      color: var(--warning);
+    }
+
+    /* ---------- 计时器 ---------- */
+    .timer-display {
+      font-family: var(--font-mono);
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: 2px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 18px;
+      border-radius: var(--radius-md);
+      background: var(--bg-tertiary);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .timer-display .status-dot {
+      width: 10px;
+      height: 10px;
+    }
+    .timer-display.paused .status-dot { background: var(--warning); box-shadow: 0 0 8px rgba(245, 158, 11, 0.6); }
+    .timer-display.recording .status-dot {
+      background: var(--error);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
+      animation: crowl-status-pulse 1.2s infinite ease-in-out;
+    }
+    .timer-display.idle .status-dot { background: var(--text-tertiary); }
+
+    /* ---------- 预览区 ---------- */
+    .preview-card {
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .preview-wrap {
+      width: 100%;
+      background: #0F172A;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      position: relative;
+      min-height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .preview-wrap video {
+      width: 100%;
+      max-height: 480px;
+      display: block;
+    }
+    .preview-empty {
+      color: var(--text-tertiary);
+      font-size: 13px;
+      padding: 48px 0;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .preview-empty-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: 2px dashed var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-tertiary);
+      opacity: 0.7;
+      transition: all var(--transition-fast);
+    }
+    .preview-empty-icon svg { width: 26px; height: 26px; }
+    .preview-empty.recording .preview-empty-icon {
+      border-color: var(--error);
+      color: var(--error);
+      opacity: 1;
+      animation: crowl-status-pulse 1.6s infinite ease-in-out;
+    }
+    .preview-empty-text {
+      font-size: 14px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    .preview-empty-sub {
+      font-size: 11px;
+      color: var(--text-tertiary);
+    }
+    .preview-toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .preview-info {
+      flex: 1;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    /* ---------- 日志面板 ---------- */
+    .log-card { padding: 14px 16px; margin-bottom: 14px; }
+    .log-panel {
+      max-height: 200px;
+      overflow-y: auto;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.6;
+    }
+    .log-line { display: flex; gap: 8px; padding: 1px 0; }
+    .log-time { color: var(--text-tertiary); flex-shrink: 0; }
+    .log-level { flex-shrink: 0; font-weight: 600; width: 52px; }
+    .log-level.info { color: var(--primary); }
+    .log-level.success { color: var(--success); }
+    .log-level.warning { color: var(--warning); }
+    .log-level.error { color: var(--error); }
+    .log-msg { color: var(--text-primary); word-break: break-all; }
+
+    /* ---------- 倒计时遮罩 ---------- */
+    .countdown-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .countdown-overlay.active { display: flex; }
+    .countdown-number {
+      font-size: 180px;
+      font-weight: 900;
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      text-shadow: 0 0 40px rgba(239, 68, 68, 0.8);
+      animation: countdown-pop 1s ease-out;
+    }
+    @keyframes countdown-pop {
+      0% { transform: scale(0.4); opacity: 0; }
+      40% { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .countdown-hint {
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 16px;
+      letter-spacing: 1px;
+    }
+    .countdown-cancel {
+      margin-top: 16px;
+      padding: 8px 20px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #FFFFFF;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.15s;
+    }
+    .countdown-cancel:hover { background: rgba(255, 255, 255, 0.2); }
+
+    /* ---------- 区域选择遮罩 ---------- */
+    .region-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      cursor: crosshair;
+      display: none;
+      z-index: 9999;
+    }
+    .region-overlay.active { display: block; }
+    .region-overlay-hint {
+      position: fixed;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 20px;
+      background: rgba(59, 130, 246, 0.95);
+      color: #FFFFFF;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      z-index: 10000;
+      pointer-events: none;
+    }
+    .region-overlay-cancel {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      padding: 8px 16px;
+      background: var(--error);
+      color: #FFFFFF;
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 10000;
+      box-shadow: var(--shadow-md);
+    }
+    .region-rect {
+      position: absolute;
+      border: 2px dashed var(--primary-light);
+      background: rgba(59, 130, 246, 0.15);
+      pointer-events: none;
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.5);
+    }
+
+    /* ---------- 窗口选择模态框 ---------- */
+    .window-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+    }
+    .window-modal.active { display: flex; }
+    .window-modal-content {
+      background: var(--bg-main);
+      border-radius: var(--radius-md);
+      padding: 20px 24px;
+      max-width: 760px;
+      width: 92%;
+      max-height: 80vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+    }
+    .window-modal-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      color: var(--text-primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .window-modal-close {
+      background: transparent;
+      border: none;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      font-size: 18px;
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+    .window-modal-close:hover { background: var(--bg-tertiary); color: var(--error); }
+    .window-list {
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+      padding: 4px;
+    }
+    .window-item {
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      cursor: pointer;
+      background: var(--bg-main);
+      transition: all var(--transition-fast);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .window-item:hover {
+      border-color: var(--primary);
+      background: var(--primary-bg);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+    .window-item img {
+      width: 100%;
+      height: 100px;
+      object-fit: cover;
+      border-radius: 4px;
+      background: var(--bg-tertiary);
+    }
+    .window-item-name {
+      font-size: 12px;
+      color: var(--text-primary);
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .window-empty {
+      grid-column: 1 / -1;
+      padding: 40px;
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 13px;
+    }
+
+    /* ---------- 鼠标点击效果画布 ---------- */
+    .click-effect-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9998;
+      display: none;
+    }
+    .click-effect-canvas.active { display: block; }
+
+    .hidden { display: none !important; }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1 class="page-title">屏幕录制工具</h1>
+
+    <!-- 配置区 -->
+    <div class="card config-card">
+      <div class="section-title">录制配置</div>
+      <div class="config-grid">
+        <div class="config-item">
+          <label class="config-label">录制模式</label>
+          <select id="modeSelect">
+            <option value="fullscreen">全屏录制</option>
+            <option value="window">指定窗口</option>
+            <option value="region">选定区域</option>
+          </select>
+        </div>
+        <div class="config-item">
+          <label class="config-label">视频格式</label>
+          <select id="formatSelect">
+            <option value="webm">WebM (VP9)</option>
+            <option value="mp4">MP4 (若支持)</option>
+          </select>
+        </div>
+        <div class="config-item">
+          <label class="config-label">帧率 (FPS)</label>
+          <select id="fpsSelect">
+            <option value="15">15 FPS</option>
+            <option value="24">24 FPS</option>
+            <option value="30" selected>30 FPS</option>
+            <option value="60">60 FPS</option>
+          </select>
+        </div>
+        <div class="config-item">
+          <label class="config-label">录制倒计时</label>
+          <select id="countdownSelect">
+            <option value="0">无倒计时</option>
+            <option value="3" selected>3 秒倒计时</option>
+            <option value="5">5 秒倒计时</option>
+          </select>
+        </div>
+        <div class="config-item">
+          <label class="config-label">音频选项</label>
+          <div class="audio-options">
+            <label class="checkbox-row">
+              <input type="checkbox" id="audioSystem" checked>
+              <span>系统音频</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="audioMic">
+              <span>麦克风</span>
+            </label>
+          </div>
+        </div>
+        <div class="config-item">
+          <label class="config-label">附加效果</label>
+          <div class="audio-options">
+            <label class="checkbox-row">
+              <input type="checkbox" id="clickEffect">
+              <span>鼠标点击效果</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 录制控制区 -->
+    <div class="card control-card">
+      <div class="control-row">
+        <button class="record-btn" id="recordBtn" title="开始录制"></button>
+        <button class="control-btn-secondary" id="pauseBtn" disabled>暂停</button>
+        <button class="control-btn-secondary" id="stopBtn" disabled>停止</button>
+      </div>
+      <div class="timer-display idle" id="timerDisplay">
+        <span class="status-dot"></span>
+        <span id="timerText">00:00:00</span>
+      </div>
+    </div>
+
+    <!-- 预览区 -->
+    <div class="card preview-card">
+      <div class="section-title">录制预览</div>
+      <div class="preview-wrap" id="previewWrap">
+        <div class="preview-empty" id="previewEmpty">
+          <div class="preview-empty-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/>
+              <circle cx="12" cy="12" r="3.5" fill="currentColor"/>
+            </svg>
+          </div>
+          <div class="preview-empty-text" id="previewEmptyText">点击开始录制按钮开始</div>
+          <div class="preview-empty-sub">录制停止后将在此预览</div>
+        </div>
+        <video id="previewVideo" controls class="hidden"></video>
+      </div>
+      <div class="preview-toolbar">
+        <div class="preview-info" id="previewInfo">未录制</div>
+        <button class="btn btn-secondary" id="saveBtn" disabled>保存到文件</button>
+        <button class="btn btn-secondary" id="discardBtn" disabled>丢弃</button>
+      </div>
+    </div>
+
+    <!-- 日志面板 -->
+    <div class="card log-card">
+      <div class="section-title">运行日志</div>
+      <div class="log-panel" id="logPanel"></div>
+    </div>
+  </div>
+
+  <!-- ============ 状态栏 ============ -->
+  <div class="crowl-statusbar" id="statusbar">
+    <div class="crowl-statusbar-item">
+      <span class="status-dot status-offline" id="sbDot"></span>
+      <span id="sbStatus">就绪</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">时长：</span><span id="sbDuration">00:00:00</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">帧率：</span><span id="sbFps">-</span>
+    </div>
+    <div class="crowl-statusbar-spacer"></div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">文件大小：</span><span id="sbSize">-</span>
+    </div>
+  </div>
+
+  <!-- 倒计时遮罩 -->
+  <div class="countdown-overlay" id="countdownOverlay">
+    <div class="countdown-number" id="countdownNumber">3</div>
+    <div class="countdown-hint">即将开始录制...</div>
+    <button class="countdown-cancel" id="countdownCancel">取消录制</button>
+  </div>
+
+  <!-- 区域选择遮罩 -->
+  <div class="region-overlay" id="regionOverlay">
+    <div class="region-overlay-hint">按住鼠标左键拖拽选择录制区域，松开确认</div>
+    <button class="region-overlay-cancel" id="regionCancel">取消</button>
+    <div class="region-rect" id="regionRect" style="display:none"></div>
+  </div>
+
+  <!-- 窗口选择模态框 -->
+  <div class="window-modal" id="windowModal">
+    <div class="window-modal-content">
+      <div class="window-modal-title">
+        <span>选择要录制的窗口</span>
+        <button class="window-modal-close" id="windowModalClose">✕</button>
+      </div>
+      <div class="window-list" id="windowList">
+        <div class="window-empty">正在加载窗口列表...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 鼠标点击效果画布 -->
+  <canvas class="click-effect-canvas" id="clickEffectCanvas"></canvas>
+
+  <script>
+    'use strict';
+
+    // ============================================================
+    // 状态与依赖
+    // ============================================================
+    let fs = null;
+    let path = null;
+    let ipcRenderer = null;
+    let electron = null;
+    try {
+      fs = require('fs');
+      path = require('path');
+      electron = require('electron');
+      ipcRenderer = electron.ipcRenderer;
+    } catch (e) {
+      // 非 Electron 环境
+    }
+
+    // 录制状态
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recordedBlob = null;
+    let activeStreams = [];         // 所有需要关闭的流
+    let regionStream = null;        // 区域录制的 canvas 流
+    let regionCanvas = null;
+    let regionCtx = null;
+    let regionVideo = null;         // 用于绘制到 canvas 的隐藏 video
+    let regionRAF = null;
+    let regionBounds = null;        // { x, y, w, h }
+    let isRecording = false;
+    let isPaused = false;
+    let recordingStartTime = 0;
+    let pausedDuration = 0;
+    let pauseStartTime = 0;
+    let timerInterval = null;
+    let countdownActive = false;
+    let clickEffectActive = false;
+    let clickEffects = [];          // 点击效果列表
+    let clickEffectRAF = null;
+    let pendingMode = null;         // 倒计时后要使用的模式
+
+    // ============================================================
+    // 工具函数
+    // ============================================================
+    function nowTimeStr() {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function formatTime(seconds) {
+      const h = Math.floor(seconds / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      const s = Math.floor(seconds % 60);
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${pad(h)}:${pad(m)}:${pad(s)}`;
+    }
+
+    function formatSize(bytes) {
+      if (bytes < 0) bytes = 0;
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let val = bytes;
+      let i = 0;
+      while (val >= 1024 && i < units.length - 1) { val /= 1024; i++; }
+      const digits = i === 0 ? 0 : 2;
+      return val.toFixed(digits) + ' ' + units[i];
+    }
+
+    function log(message, level = 'info') {
+      const panel = document.getElementById('logPanel');
+      const line = document.createElement('div');
+      line.className = 'log-line';
+      line.innerHTML = `<span class="log-time">${nowTimeStr()}</span>` +
+                       `<span class="log-level ${level}">${level.toUpperCase()}</span>` +
+                       `<span class="log-msg"></span>`;
+      line.querySelector('.log-msg').textContent = message;
+      panel.appendChild(line);
+      panel.scrollTop = panel.scrollHeight;
+      while (panel.childElementCount > 500) {
+        panel.removeChild(panel.firstChild);
+      }
+    }
+
+    // 根据所选格式挑选 MediaRecorder 支持的 mimeType
+    function pickMimeType(format) {
+      const candidates = format === 'mp4'
+        ? ['video/mp4;codecs=h264,aac', 'video/mp4;codecs=avc1', 'video/mp4']
+        : ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+      for (const t of candidates) {
+        if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) {
+          return t;
+        }
+      }
+      return format === 'mp4' ? 'video/mp4' : 'video/webm';
+    }
+
+    // ============================================================
+    // UI 状态切换
+    // ============================================================
+    function setRecordingUI(recording) {
+      const recordBtn = document.getElementById('recordBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const stopBtn = document.getElementById('stopBtn');
+      const timerDisplay = document.getElementById('timerDisplay');
+
+      if (recording) {
+        recordBtn.classList.add('recording');
+        recordBtn.title = '正在录制';
+        pauseBtn.disabled = false;
+        stopBtn.disabled = false;
+        timerDisplay.classList.remove('idle');
+        timerDisplay.classList.add('recording');
+        const fps = parseInt(document.getElementById('fpsSelect').value, 10);
+        updateStatusbar('recording', { fps: fps });
+        setPreviewEmptyState('recording');
+      } else {
+        recordBtn.classList.remove('recording');
+        recordBtn.title = '开始录制';
+        pauseBtn.disabled = true;
+        stopBtn.disabled = true;
+        pauseBtn.textContent = '暂停';
+        pauseBtn.classList.remove('pause-active');
+        timerDisplay.classList.remove('recording', 'paused');
+        timerDisplay.classList.add('idle');
+        if (!recordedBlob) {
+          updateStatusbar('idle', { fps: parseInt(document.getElementById('fpsSelect').value, 10) });
+        }
+      }
+    }
+
+    function setPausedUI(paused) {
+      const pauseBtn = document.getElementById('pauseBtn');
+      const timerDisplay = document.getElementById('timerDisplay');
+      if (paused) {
+        pauseBtn.textContent = '继续';
+        pauseBtn.classList.add('pause-active');
+        timerDisplay.classList.remove('recording');
+        timerDisplay.classList.add('paused');
+        updateStatusbar('paused');
+      } else {
+        pauseBtn.textContent = '暂停';
+        pauseBtn.classList.remove('pause-active');
+        timerDisplay.classList.remove('paused');
+        timerDisplay.classList.add('recording');
+        updateStatusbar('recording');
+      }
+    }
+
+    function setConfigLocked(locked) {
+      ['modeSelect', 'formatSelect', 'fpsSelect', 'countdownSelect',
+       'audioSystem', 'audioMic', 'clickEffect'].forEach(id => {
+        document.getElementById(id).disabled = locked;
+      });
+    }
+
+    // ============================================================
+    // 用户偏好持久化（localStorage）
+    // ============================================================
+    const PREFS_KEY = "password";
+
+    function loadPrefs() {
+      try {
+        const raw = localStorage.getItem(PREFS_KEY);
+        if (!raw) return null;
+        const cfg = JSON.parse(raw);
+        return cfg && typeof cfg === 'object' ? cfg : null;
+      } catch (e) {
+        console.warn('[lp] 读取用户偏好失败:', e);
+        return null;
+      }
+    }
+
+    function savePrefs() {
+      try {
+        const cfg = {
+          mode: document.getElementById('modeSelect').value,
+          format: document.getElementById('formatSelect').value,
+          fps: document.getElementById('fpsSelect').value,
+          countdown: document.getElementById('countdownSelect').value,
+          audioSystem: document.getElementById('audioSystem').checked,
+          audioMic: document.getElementById('audioMic').checked,
+          clickEffect: document.getElementById('clickEffect').checked
+        };
+        localStorage.setItem(PREFS_KEY, JSON.stringify(cfg));
+        log('用户偏好已保存', 'info');
+      } catch (e) {
+        console.warn('[lp] 保存用户偏好失败:', e);
+      }
+    }
+
+    function applyPrefs() {
+      const cfg = loadPrefs();
+      if (!cfg) {
+        log('未检测到已保存的偏好，使用默认配置', 'info');
+        return;
+      }
+      if (cfg.mode) document.getElementById('modeSelect').value = cfg.mode;
+      if (cfg.format) document.getElementById('formatSelect').value = cfg.format;
+      if (cfg.fps) document.getElementById('fpsSelect').value = cfg.fps;
+      if (cfg.countdown) document.getElementById('countdownSelect').value = cfg.countdown;
+      if (typeof cfg.audioSystem === 'boolean') document.getElementById('audioSystem').checked = cfg.audioSystem;
+      if (typeof cfg.audioMic === 'boolean') document.getElementById('audioMic').checked = cfg.audioMic;
+      if (typeof cfg.clickEffect === 'boolean') document.getElementById('clickEffect').checked = cfg.clickEffect;
+      log('已恢复用户偏好（分辨率模式/帧率/音频/点击效果）', 'success');
+    }
+
+    function bindPrefChanges() {
+      ['modeSelect', 'formatSelect', 'fpsSelect', 'countdownSelect',
+       'audioSystem', 'audioMic', 'clickEffect'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('change', savePrefs);
+      });
+    }
+
+    // ============================================================
+    // 状态栏更新
+    // ============================================================
+    // state: 'idle' | 'recording' | 'paused' | 'processing' | 'saved'
+    function updateStatusbar(state, opts) {
+      opts = opts || {};
+      const dot = document.getElementById('sbDot');
+      const statusText = document.getElementById('sbStatus');
+      const durationEl = document.getElementById('sbDuration');
+      const fpsEl = document.getElementById('sbFps');
+      const sizeEl = document.getElementById('sbSize');
+
+      dot.className = 'status-dot';
+      let label = '就绪';
+      if (state === 'recording') {
+        dot.classList.add('status-online', 'status-pulse');
+        label = '录制中';
+      } else if (state === 'paused') {
+        dot.classList.add('status-warning');
+        label = '已暂停';
+      } else if (state === 'processing') {
+        dot.classList.add('status-online', 'status-pulse');
+        label = '处理中';
+      } else if (state === 'saved') {
+        dot.classList.add('status-online');
+        label = '已保存';
+      } else if (state === 'ready') {
+        dot.classList.add('status-online');
+        label = '就绪';
+      } else {
+        dot.classList.add('status-offline');
+      }
+      statusText.textContent = label;
+      if (opts.duration != null) durationEl.textContent = formatTime(opts.duration);
+      if (opts.fps != null) fpsEl.textContent = opts.fps === '-' ? '-' : (opts.fps + ' FPS');
+      if (opts.size != null) sizeEl.textContent = opts.size === '-' ? '-' : formatSize(opts.size);
+    }
+
+    // ============================================================
+    // 预览区空状态控制
+    // ============================================================
+    // state: 'idle' | 'recording' | 'recorded'
+    function setPreviewEmptyState(state) {
+      const empty = document.getElementById('previewEmpty');
+      const textEl = document.getElementById('previewEmptyText');
+      const subEl = empty.querySelector('.preview-empty-sub');
+      if (!empty || !textEl) return;
+      empty.classList.remove('recording');
+      if (state === 'recording') {
+        empty.classList.add('recording');
+        textEl.textContent = '正在录制中...';
+        if (subEl) subEl.textContent = '停止后将在此预览';
+      } else if (state === 'recorded') {
+        // 由 video 元素接管显示，empty 隐藏
+        empty.classList.add('hidden');
+      } else {
+        textEl.textContent = '点击开始录制按钮开始';
+        if (subEl) subEl.textContent = '录制停止后将在此预览';
+      }
+    }
+
+    // ============================================================
+    // 帮助内容注册（含重试机制）
+    // ============================================================
+    function setupHelp() {
+      if (typeof crowlRegisterHelp !== 'function') {
+        // crowl-ui.js 尚未加载完成，稍后重试
+        setTimeout(setupHelp, 100);
+        return;
+      }
+      crowlRegisterHelp({
+        title: '帮助 · 屏幕录制工具',
+        about: {
+          name: '屏幕录制工具',
+          version: '1.0',
+          description: '支持全屏/窗口/区域三种录制模式，可选系统音频与麦克风，提供鼠标点击效果、倒计时、暂停恢复、预览与保存。基于 MediaRecorder API，在 Electron 环境下可调用原生保存对话框。',
+          author: 'Crowl Studio'
+        },
+        sections: [
+          {
+            title: '快捷键',
+            shortcuts: [
+              { action: '打开帮助', keys: 'F1' },
+              { action: '开始 / 停止录制', keys: 'Ctrl + Shift + R' },
+              { action: '暂停 / 恢复录制', keys: 'Ctrl + Shift + P' },
+              { action: '取消倒计时 / 区域选择 / 窗口选择', keys: 'Esc' }
+            ]
+          },
+          {
+            title: '使用说明',
+            body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                  '<li><b>选择模式</b>：全屏录制 / 指定窗口 / 选定区域，按需配置帧率、倒计时与音频源。</li>' +
+                  '<li><b>开始录制</b>：点击中央红色按钮或按 Ctrl+Shift+R，倒计时结束后开始捕获。</li>' +
+                  '<li><b>暂停/恢复</b>：录制中可随时暂停（按钮或 Ctrl+Shift+P），计时器同步暂停。</li>' +
+                  '<li><b>停止</b>：点击停止按钮或再次按下 Ctrl+Shift+R，自动生成预览。</li>' +
+                  '<li><b>预览/保存</b>：在预览区播放效果，点击「保存到文件」导出为 WebM/MP4；不需要可「丢弃」。</li>' +
+                  '</ol>'
+          },
+          {
+            title: '提示',
+            body: '<ul style="padding-left:18px;line-height:1.7;">' +
+                  '<li>录制配置会自动保存到 localStorage，下次启动时恢复。</li>' +
+                  '<li>MP4 支持依赖浏览器/Chromium 版本，若不支持会自动回退到 WebM。</li>' +
+                  '<li>区域录制通过 canvas 实时裁剪屏幕流，分辨率取决于所选区域大小。</li>' +
+                  '<li>非 Electron 环境下保存将走浏览器下载方式。</li>' +
+                  '</ul>'
+          }
+        ]
+      });
+    }
+
+    // ============================================================
+    // 窗口列表加载（desktopCapturer）
+    // ============================================================
+    async function loadWindowList() {
+      const listEl = document.getElementById('windowList');
+      listEl.innerHTML = '<div class="window-empty">正在加载窗口列表...</div>';
+      if (!electron || !electron.desktopCapturer) {
+        listEl.innerHTML = '<div class="window-empty">当前环境不支持 desktopCapturer，请在 Electron 中运行</div>';
+        log('desktopCapturer 不可用，无法列举窗口', 'error');
+        return;
+      }
+      try {
+        log('开始获取窗口列表', 'info');
+        const sources = await electron.desktopCapturer.getSources({
+          types: ['window', 'screen'],
+          thumbnailSize: { width: 320, height: 180 },
+          fetchWindowIcons: true
+        });
+        log(`共获取到 ${sources.length} 个可录制源`, 'success');
+        if (sources.length === 0) {
+          listEl.innerHTML = '<div class="window-empty">未发现任何可录制窗口</div>';
+          return;
+        }
+        listEl.innerHTML = '';
+        sources.forEach((src) => {
+          const item = document.createElement('div');
+          item.className = 'window-item';
+          item.innerHTML =
+            `<img alt="缩略图">` +
+            `<div class="window-item-name"></div>`;
+          item.querySelector('img').src = src.thumbnail.toDataURL();
+          item.querySelector('.window-item-name').textContent = src.name;
+          item.title = src.name;
+          item.addEventListener('click', () => {
+            closeWindowModal();
+            startRecordingWithSource(src.id, src.name);
+          });
+          listEl.appendChild(item);
+        });
+      } catch (e) {
+        listEl.innerHTML = `<div class="window-empty">加载窗口列表失败: ${e.message}</div>`;
+        log(`获取窗口列表失败: ${e.message}`, 'error');
+      }
+    }
+
+    function openWindowModal() {
+      document.getElementById('windowModal').classList.add('active');
+      loadWindowList();
+    }
+    function closeWindowModal() {
+      document.getElementById('windowModal').classList.remove('active');
+    }
+
+    // ============================================================
+    // 区域选择
+    // ============================================================
+    function showRegionOverlay() {
+      const overlay = document.getElementById('regionOverlay');
+      const rect = document.getElementById('regionRect');
+      rect.style.display = 'none';
+      rect.style.width = '0';
+      rect.style.height = '0';
+      overlay.classList.add('active');
+      log('请拖拽选择录制区域', 'info');
+    }
+    function hideRegionOverlay() {
+      document.getElementById('regionOverlay').classList.remove('active');
+    }
+
+    let regionDragStart = null;
+    function initRegionSelection() {
+      const overlay = document.getElementById('regionOverlay');
+      const rect = document.getElementById('regionRect');
+
+      overlay.addEventListener('mousedown', (e) => {
+        if (e.target.id === 'regionCancel') return;
+        regionDragStart = { x: e.clientX, y: e.clientY };
+        rect.style.left = e.clientX + 'px';
+        rect.style.top = e.clientY + 'px';
+        rect.style.width = '0';
+        rect.style.height = '0';
+        rect.style.display = 'block';
+      });
+
+      overlay.addEventListener('mousemove', (e) => {
+        if (!regionDragStart) return;
+        const x = Math.min(regionDragStart.x, e.clientX);
+        const y = Math.min(regionDragStart.y, e.clientY);
+        const w = Math.abs(e.clientX - regionDragStart.x);
+        const h = Math.abs(e.clientY - regionDragStart.y);
+        rect.style.left = x + 'px';
+        rect.style.top = y + 'px';
+        rect.style.width = w + 'px';
+        rect.style.height = h + 'px';
+      });
+
+      overlay.addEventListener('mouseup', (e) => {
+        if (!regionDragStart) return;
+        const x = Math.min(regionDragStart.x, e.clientX);
+        const y = Math.min(regionDragStart.y, e.clientY);
+        const w = Math.abs(e.clientX - regionDragStart.x);
+        const h = Math.abs(e.clientY - regionDragStart.y);
+        regionDragStart = null;
+        if (w < 20 || h < 20) {
+          log('选择区域过小，请重新选择', 'warning');
+          rect.style.display = 'none';
+          return;
+        }
+        regionBounds = { x, y, w, h };
+        hideRegionOverlay();
+        log(`已选择区域: (${x}, ${y}) ${w}×${h}`, 'success');
+        // 继续倒计时流程
+        proceedToCountdown();
+      });
+
+      document.getElementById('regionCancel').addEventListener('click', () => {
+        regionDragStart = null;
+        regionBounds = null;
+        hideRegionOverlay();
+        log('已取消区域选择', 'info');
+      });
+    }
+
+    // ============================================================
+    // 流获取
+    // ============================================================
+
+    // 获取屏幕流（用于全屏或区域录制）
+    async function getDisplayStreamForFullscreen() {
+      const audioConstraints = document.getElementById('audioSystem').checked
+        ? { audio: { echoCancellation: true, noiseSuppression: true } }
+        : { audio: false };
+      log('请求屏幕共享权限...', 'info');
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: parseInt(document.getElementById('fpsSelect').value, 10) } },
+        audio: audioConstraints.audio
+      });
+      log('已获取屏幕流: ' +
+          `${stream.getVideoTracks()[0].getSettings().width}×${stream.getVideoTracks()[0].getSettings().height}`,
+          'success');
+      // 监听用户从浏览器 UI 结束共享
+      stream.getVideoTracks()[0].addEventListener('ended', () => {
+        if (isRecording) {
+          log('用户在浏览器共享控件中停止了共享', 'warning');
+          stopRecording();
+        }
+      });
+      return stream;
+    }
+
+    // 通过 chromeMediaSource 获取指定窗口/屏幕的流
+    async function getStreamBySourceId(sourceId, sourceName) {
+      log(`请求源流: ${sourceName} (${sourceId})`, 'info');
+      const audioSystem = document.getElementById('audioSystem').checked;
+      const fps = parseInt(document.getElementById('fpsSelect').value, 10);
+      // chromeMediaSource 模式下音频需要单独处理
+      const videoConstraints = {
+        mandatory: {
+          chromeMediaSource: 'desktop',
+          chromeMediaSourceId: sourceId,
+          minFrameRate: fps,
+          maxFrameRate: fps
+        }
+      };
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: videoConstraints
+      });
+      log(`已获取视频流: ${stream.getVideoTracks()[0].getSettings().width}×${stream.getVideoTracks()[0].getSettings().height}`,
+          'success');
+      // 系统音频通过 getDisplayMedia 单独获取（chromeMediaSource: 'desktop' 也支持音频）
+      if (audioSystem) {
+        try {
+          const audioStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              mandatory: {
+                chromeMediaSource: 'desktop',
+                chromeMediaSourceId: sourceId
+              }
+            },
+            video: false
+          });
+          const audioTracks = audioStream.getAudioTracks();
+          if (audioTracks.length > 0) {
+            audioTracks.forEach(t => stream.addTrack(t));
+            log('已附加系统音频轨道', 'success');
+          }
+        } catch (e) {
+          log(`获取系统音频失败（可忽略）: ${e.message}`, 'warning');
+        }
+      }
+      return stream;
+    }
+
+    // 获取麦克风音频
+    async function getMicStream() {
+      try {
+        log('请求麦克风权限...', 'info');
+        const micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true },
+          video: false
+        });
+        log('已获取麦克风音频', 'success');
+        return micStream;
+      } catch (e) {
+        log(`获取麦克风失败: ${e.message}`, 'warning');
+        return null;
+      }
+    }
+
+    // 将多个音频流混合为一个
+    function mixAudioStreams(streams) {
+      const validStreams = streams.filter(s => s && s.getAudioTracks().length > 0);
+      if (validStreams.length === 0) return null;
+      if (validStreams.length === 1) return validStreams[0];
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const dest = ctx.createMediaStreamDestination();
+        validStreams.forEach(s => {
+          const src = ctx.createMediaStreamSource(s);
+          src.connect(dest);
+        });
+        log(`已混合 ${validStreams.length} 路音频流`, 'success');
+        return dest.stream;
+      } catch (e) {
+        log(`音频混合失败，使用第一路音频: ${e.message}`, 'warning');
+        return validStreams[0];
+      }
+    }
+
+    // ============================================================
+    // 区域录制：将屏幕流绘制到裁剪后的 canvas，再 captureStream
+    // ============================================================
+    async function buildRegionStream(displayStream) {
+      const videoTrack = displayStream.getVideoTracks()[0];
+      const settings = videoTrack.getSettings();
+      const srcW = settings.width || window.screen.width;
+      const srcH = settings.height || window.screen.height;
+
+      // regionBounds 是 CSS 像素，需要换算为视频像素
+      const scaleX = srcW / window.innerWidth;
+      const scaleY = srcH / window.innerHeight;
+      const cropX = Math.round(regionBounds.x * scaleX);
+      const cropY = Math.round(regionBounds.y * scaleY);
+      const cropW = Math.round(regionBounds.w * scaleX);
+      const cropH = Math.round(regionBounds.h * scaleY);
+
+      log(`区域映射: CSS ${regionBounds.w}×${regionBounds.h} → 视频 ${cropW}×${cropH}`, 'info');
+
+      regionCanvas = document.createElement('canvas');
+      regionCanvas.width = cropW;
+      regionCanvas.height = cropH;
+      regionCtx = regionCanvas.getContext('2d');
+
+      regionVideo = document.createElement('video');
+      regionVideo.srcObject = displayStream;
+      regionVideo.muted = true;
+      regionVideo.playsInline = true;
+      await regionVideo.play();
+
+      const fps = parseInt(document.getElementById('fpsSelect').value, 10);
+      regionStream = regionCanvas.captureStream(fps);
+
+      const drawFrame = () => {
+        if (!regionVideo || !regionCtx) return;
+        try {
+          regionCtx.drawImage(regionVideo, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+        } catch (e) {
+          // 偶发绘制错误忽略
+        }
+        regionRAF = requestAnimationFrame(drawFrame);
+      };
+      drawFrame();
+      log('区域裁剪流已就绪', 'success');
+      return regionStream;
+    }
+
+    // ============================================================
+    // 录制主流程
+    // ============================================================
+    async function startRecording() {
+      if (isRecording) {
+        log('已在录制中', 'warning');
+        return;
+      }
+      const mode = document.getElementById('modeSelect').value;
+      log(`启动录制流程，模式: ${mode}`, 'info');
+      pendingMode = mode;
+
+      if (mode === 'window') {
+        openWindowModal();
+        return;
+      }
+      if (mode === 'region') {
+        showRegionOverlay();
+        return;
+      }
+      // fullscreen
+      proceedToCountdown();
+    }
+
+    // 区域选择完成或直接全屏录制后调用
+    async function proceedToCountdown() {
+      const countdown = parseInt(document.getElementById('countdownSelect').value, 10);
+      if (countdown > 0) {
+        await runCountdown(countdown);
+      }
+      await beginRecording();
+    }
+
+    // 倒计时
+    function runCountdown(seconds) {
+      return new Promise((resolve, reject) => {
+        countdownActive = true;
+        const overlay = document.getElementById('countdownOverlay');
+        const numEl = document.getElementById('countdownNumber');
+        const cancelBtn = document.getElementById('countdownCancel');
+        overlay.classList.add('active');
+        let remaining = seconds;
+        numEl.textContent = remaining;
+        log(`倒计时开始: ${remaining}`, 'info');
+
+        const tick = () => {
+          if (!countdownActive) {
+            overlay.classList.remove('active');
+            reject(new Error('倒计时被取消'));
+            return;
+          }
+          remaining--;
+          if (remaining <= 0) {
+            overlay.classList.remove('active');
+            countdownActive = false;
+            log('倒计时结束，开始录制', 'success');
+            resolve();
+          } else {
+            numEl.textContent = remaining;
+            // 触发动画重播
+            numEl.style.animation = 'none';
+            void numEl.offsetWidth;
+            numEl.style.animation = '';
+            log(`倒计时: ${remaining}`, 'info');
+            setTimeout(tick, 1000);
+          }
+        };
+        setTimeout(tick, 1000);
+
+        cancelBtn.onclick = () => {
+          countdownActive = false;
+          overlay.classList.remove('active');
+          log('用户取消倒计时', 'warning');
+          reject(new Error('用户取消倒计时'));
+        };
+      });
+    }
+
+    // 真正开始录制
+    async function beginRecording(sourceId, sourceName) {
+      let closeLoading = null;
+      try {
+        setConfigLocked(true);
+        const mode = pendingMode || document.getElementById('modeSelect').value;
+        log(`准备获取媒体流 (模式: ${mode})`, 'info');
+
+        // 加载遮罩：在获取媒体流期间提示用户
+        if (typeof crowlLoading === 'function') {
+          closeLoading = crowlLoading('准备录制...', '正在获取媒体流与权限');
+          updateStatusbar('processing', { fps: parseInt(document.getElementById('fpsSelect').value, 10) });
+        }
+
+        let displayStream = null;
+        let videoStream = null;
+
+        if (mode === 'window' && sourceId) {
+          displayStream = await getStreamBySourceId(sourceId, sourceName);
+          videoStream = displayStream;
+        } else if (mode === 'region') {
+          if (!regionBounds) {
+            throw new Error('未选择录制区域');
+          }
+          displayStream = await getDisplayStreamForFullscreen();
+          videoStream = await buildRegionStream(displayStream);
+        } else {
+          // fullscreen
+          displayStream = await getDisplayStreamForFullscreen();
+          videoStream = displayStream;
+        }
+
+        activeStreams.push(displayStream);
+        if (regionStream && videoStream !== regionStream) {
+          activeStreams.push(regionStream);
+        }
+
+        // 处理音频
+        const audioStreams = [];
+        const wantSystem = document.getElementById('audioSystem').checked;
+        const wantMic = document.getElementById('audioMic').checked;
+
+        if (wantSystem && mode === 'region') {
+          // 区域模式下系统音频已经在 displayStream 里
+          if (displayStream.getAudioTracks().length > 0) {
+            audioStreams.push(displayStream);
+            log('已使用屏幕流的系统音频轨道', 'info');
+          }
+        }
+        if (wantMic) {
+          const micStream = await getMicStream();
+          if (micStream) {
+            audioStreams.push(micStream);
+            activeStreams.push(micStream);
+          }
+        }
+        const mixedAudio = mixAudioStreams(audioStreams);
+
+        // 合成最终流
+        const finalStream = new MediaStream();
+        videoStream.getVideoTracks().forEach(t => finalStream.addTrack(t));
+        if (mixedAudio) {
+          mixedAudio.getAudioTracks().forEach(t => finalStream.addTrack(t));
+        }
+
+        // 配置 MediaRecorder
+        const format = document.getElementById('formatSelect').value;
+        const mimeType = pickMimeType(format);
+        const fps = parseInt(document.getElementById('fpsSelect').value, 10);
+        log(`使用编码: ${mimeType} @ ${fps}fps`, 'info');
+
+        if (!MediaRecorder.isTypeSupported(mimeType)) {
+          throw new Error(`当前浏览器不支持 ${mimeType}`);
+        }
+
+        recordedChunks = [];
+        mediaRecorder = new MediaRecorder(finalStream, {
+          mimeType: mimeType,
+          videoBitsPerSecond: estimateBitrate(fps, videoStream.getVideoTracks()[0])
+        });
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            recordedChunks.push(e.data);
+          }
+        };
+        mediaRecorder.onstop = handleRecordingStop;
+        mediaRecorder.onerror = (e) => {
+          log(`MediaRecorder 错误: ${e.error ? e.error.message : '未知'}`, 'error');
+        };
+
+        mediaRecorder.start(1000); // 每秒一个数据块
+        isRecording = true;
+        isPaused = false;
+        pausedDuration = 0;
+        recordingStartTime = Date.now();
+        setRecordingUI(true);
+        startTimer();
+
+        // 鼠标点击效果
+        if (document.getElementById('clickEffect').checked) {
+          enableClickEffect();
+        }
+
+        log('录制已开始', 'success');
+      } catch (e) {
+        log(`开始录制失败: ${e.message}`, 'error');
+        cleanupStreams();
+        setConfigLocked(false);
+        setRecordingUI(false);
+        // 重置 region 状态
+        regionBounds = null;
+        if (typeof crowlToast === 'function') {
+          crowlToast('开始录制失败：' + e.message, 'error', { duration: 5000 });
+        }
+        updateStatusbar('idle', { fps: parseInt(document.getElementById('fpsSelect').value, 10) });
+      } finally {
+        if (closeLoading) closeLoading();
+      }
+    }
+
+    // 由窗口选择触发
+    async function startRecordingWithSource(sourceId, sourceName) {
+      if (isRecording) {
+        log('已在录制中', 'warning');
+        return;
+      }
+      pendingMode = 'window';
+      const countdown = parseInt(document.getElementById('countdownSelect').value, 10);
+      try {
+        if (countdown > 0) {
+          await runCountdown(countdown);
+        }
+      } catch (e) {
+        log(`倒计时取消: ${e.message}`, 'info');
+        return;
+      }
+      await beginRecording(sourceId, sourceName);
+    }
+
+    // 估算视频比特率（基于帧率与分辨率）
+    function estimateBitrate(fps, videoTrack) {
+      const settings = videoTrack.getSettings();
+      const w = settings.width || 1280;
+      const h = settings.height || 720;
+      const pixels = w * h;
+      // 每像素每帧约 0.07 比特，可以根据需要调整
+      const bitrate = Math.round(pixels * fps * 0.07);
+      // 限制在合理范围 1Mbps - 16Mbps
+      return Math.max(1_000_000, Math.min(16_000_000, bitrate));
+    }
+
+    // ============================================================
+    // 暂停 / 继续 / 停止
+    // ============================================================
+    function pauseRecording() {
+      if (!isRecording || !mediaRecorder) return;
+      if (mediaRecorder.state === 'recording') {
+        mediaRecorder.pause();
+        isPaused = true;
+        pauseStartTime = Date.now();
+        setPausedUI(true);
+        stopRegionDrawing(true);
+        log('录制已暂停', 'info');
+      } else if (mediaRecorder.state === 'paused') {
+        mediaRecorder.resume();
+        isPaused = false;
+        pausedDuration += Date.now() - pauseStartTime;
+        setPausedUI(false);
+        startRegionDrawing();
+        log('录制已恢复', 'info');
+      }
+    }
+
+    function stopRecording() {
+      if (!isRecording || !mediaRecorder) return;
+      log('正在停止录制...', 'info');
+      try {
+        if (mediaRecorder.state !== 'inactive') {
+          mediaRecorder.stop();
+        }
+      } catch (e) {
+        log(`停止录制异常: ${e.message}`, 'error');
+      }
+      stopTimer();
+      stopRegionDrawing(false);
+      disableClickEffect();
+      isRecording = false;
+      isPaused = false;
+      setRecordingUI(false);
+      setConfigLocked(false);
+    }
+
+    function handleRecordingStop() {
+      const format = document.getElementById('formatSelect').value;
+      const mime = pickMimeType(format);
+      recordedBlob = new Blob(recordedChunks, { type: mime });
+      log(`录制完成，大小: ${formatSize(recordedBlob.size)}`, 'success');
+
+      // 预览
+      const video = document.getElementById('previewVideo');
+      const empty = document.getElementById('previewEmpty');
+      const url = URL.createObjectURL(recordedBlob);
+      video.src = url;
+      video.classList.remove('hidden');
+      empty.classList.add('hidden');
+
+      const duration = (Date.now() - recordingStartTime - pausedDuration) / 1000;
+      document.getElementById('previewInfo').textContent =
+        `格式: ${format.toUpperCase()} · 大小: ${formatSize(recordedBlob.size)} · 时长: ${formatTime(duration)}`;
+      document.getElementById('saveBtn').disabled = false;
+      document.getElementById('discardBtn').disabled = false;
+
+      // 更新状态栏：保留最终时长/帧率/文件大小
+      updateStatusbar('ready', {
+        duration: duration,
+        fps: parseInt(document.getElementById('fpsSelect').value, 10),
+        size: recordedBlob.size
+      });
+      setPreviewEmptyState('recorded');
+
+      cleanupStreams();
+      log('流已清理，可在预览区查看或保存', 'info');
+    }
+
+    function discardRecording() {
+      const video = document.getElementById('previewVideo');
+      const empty = document.getElementById('previewEmpty');
+      if (video.src) {
+        URL.revokeObjectURL(video.src);
+        video.src = '';
+      }
+      video.classList.add('hidden');
+      empty.classList.remove('hidden');
+      document.getElementById('previewInfo').textContent = '未录制';
+      document.getElementById('saveBtn').disabled = true;
+      document.getElementById('discardBtn').disabled = true;
+      recordedBlob = null;
+      recordedChunks = [];
+      log('已丢弃录制内容', 'info');
+      // 重置状态栏
+      setPreviewEmptyState('idle');
+      updateStatusbar('idle', {
+        duration: 0,
+        fps: parseInt(document.getElementById('fpsSelect').value, 10),
+        size: '-'
+      });
+    }
+
+    // ============================================================
+    // 计时器
+    // ============================================================
+    function startTimer() {
+      const timerText = document.getElementById('timerText');
+      timerInterval = setInterval(() => {
+        if (isPaused) return;
+        const elapsed = (Date.now() - recordingStartTime - pausedDuration) / 1000;
+        timerText.textContent = formatTime(elapsed);
+        // 同步状态栏时长（不传 fps/size，保留原值）
+        const sbDuration = document.getElementById('sbDuration');
+        if (sbDuration) sbDuration.textContent = formatTime(elapsed);
+      }, 200);
+    }
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    // ============================================================
+    // 区域绘制控制
+    // ============================================================
+    function stopRegionDrawing(pauseOnly) {
+      if (regionRAF) {
+        cancelAnimationFrame(regionRAF);
+        regionRAF = null;
+      }
+      if (!pauseOnly) {
+        if (regionVideo) {
+          try { regionVideo.pause(); } catch (e) {}
+        }
+      }
+    }
+    function startRegionDrawing() {
+      if (regionVideo && regionCtx && !regionRAF) {
+        const drawFrame = () => {
+          if (!regionVideo || !regionCtx) return;
+          try {
+            const settings = regionVideo.srcObject.getVideoTracks()[0].getSettings();
+            const scaleX = settings.width / window.innerWidth;
+            const scaleY = settings.height / window.innerHeight;
+            const cropX = Math.round(regionBounds.x * scaleX);
+            const cropY = Math.round(regionBounds.y * scaleY);
+            const cropW = Math.round(regionBounds.w * scaleX);
+            const cropH = Math.round(regionBounds.h * scaleY);
+            regionCtx.drawImage(regionVideo, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+          } catch (e) {}
+          regionRAF = requestAnimationFrame(drawFrame);
+        };
+        drawFrame();
+      }
+    }
+
+    // ============================================================
+    // 资源清理
+    // ============================================================
+    function cleanupStreams() {
+      activeStreams.forEach(s => {
+        try {
+          s.getTracks().forEach(t => t.stop());
+        } catch (e) {}
+      });
+      activeStreams = [];
+      if (regionStream) {
+        try { regionStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        regionStream = null;
+      }
+      if (regionVideo) {
+        try { regionVideo.pause(); regionVideo.srcObject = null; } catch (e) {}
+        regionVideo = null;
+      }
+      regionCtx = null;
+      regionCanvas = null;
+      regionBounds = null;
+      regionRAF = null;
+    }
+
+    // ============================================================
+    // 保存到文件
+    // ============================================================
+    async function saveToFile() {
+      if (!recordedBlob) {
+        log('没有可保存的录制内容', 'warning');
+        if (typeof crowlToast === 'function') {
+          crowlToast('没有可保存的录制内容', 'warning');
+        }
+        return;
+      }
+      const format = document.getElementById('formatSelect').value;
+      const ext = format === 'mp4' ? 'mp4' : 'webm';
+      const ts = formatTimestampForFile();
+      const defaultName = `recording_${ts}.${ext}`;
+
+      // 优先使用 Electron 原生保存对话框
+      if (ipcRenderer) {
+        try {
+          log('打开保存对话框...', 'info');
+          const result = await ipcRenderer.invoke('lp-show-save-dialog', {
+            title: '保存录制文件',
+            defaultPath: defaultName,
+            filters: [
+              { name: format === 'mp4' ? 'MP4 视频' : 'WebM 视频', extensions: [ext] },
+              { name: '所有文件', extensions: ['*'] }
+            ]
+          });
+          if (result && !result.canceled && result.filePath) {
+            await writeBlobToFile(result.filePath);
+          } else {
+            log('用户取消了保存', 'info');
+          }
+          return;
+        } catch (e) {
+          log(`原生保存对话框不可用: ${e.message}，将使用下载方式`, 'warning');
+        }
+      }
+
+      // 降级：浏览器下载方式
+      const url = URL.createObjectURL(recordedBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = defaultName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      log(`已通过下载方式保存: ${defaultName}`, 'success');
+      if (typeof crowlToast === 'function') {
+        crowlToast('已通过下载方式保存：' + defaultName, 'success');
+      }
+    }
+
+    async function writeBlobToFile(filePath) {
+      if (!fs) {
+        log('fs 模块不可用，无法直接写入文件', 'error');
+        if (typeof crowlToast === 'function') {
+          crowlToast('fs 模块不可用，无法直接写入文件', 'error');
+        }
+        return;
+      }
+      // 加载遮罩：保存大文件可能耗时
+      const closeLoading = (typeof crowlLoading === 'function')
+        ? crowlLoading('正在保存文件...', filePath)
+        : null;
+      try {
+        const arrayBuffer = await recordedBlob.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+        await new Promise((resolve, reject) => {
+          fs.writeFile(filePath, buffer, (err) => err ? reject(err) : resolve());
+        });
+        const sizeStat = fs.statSync(filePath);
+        log(`已保存到: ${filePath} (${formatSize(sizeStat.size)})`, 'success');
+        updateStatusbar('saved', {
+          duration: (Date.now() - recordingStartTime - pausedDuration) / 1000,
+          fps: parseInt(document.getElementById('fpsSelect').value, 10),
+          size: sizeStat.size
+        });
+        if (typeof crowlToast === 'function') {
+          crowlToast('已保存：' + filePath, 'success');
+        }
+      } catch (e) {
+        log(`写入文件异常: ${e.message}`, 'error');
+        if (typeof crowlToast === 'function') {
+          crowlToast('保存失败：' + e.message, 'error', { duration: 5000 });
+        }
+      } finally {
+        if (closeLoading) closeLoading();
+      }
+    }
+
+    function formatTimestampForFile() {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    }
+
+    // ============================================================
+    // 鼠标点击效果
+    // ============================================================
+    function enableClickEffect() {
+      clickEffectActive = true;
+      const canvas = document.getElementById('clickEffectCanvas');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      canvas.classList.add('active');
+      clickEffects = [];
+      log('鼠标点击效果已启用', 'info');
+      if (!clickEffectRAF) {
+        animateClickEffects();
+      }
+    }
+
+    function disableClickEffect() {
+      clickEffectActive = false;
+      const canvas = document.getElementById('clickEffectCanvas');
+      canvas.classList.remove('active');
+      clickEffects = [];
+      if (clickEffectRAF) {
+        cancelAnimationFrame(clickEffectRAF);
+        clickEffectRAF = null;
+      }
+    }
+
+    function addClickEffect(x, y, button) {
+      if (!clickEffectActive) return;
+      clickEffects.push({
+        x, y,
+        radius: 0,
+        maxRadius: button === 2 ? 50 : 40,
+        alpha: 1,
+        color: button === 2 ? '245, 158, 11' : '239, 68, 68',
+        startTime: Date.now()
+      });
+    }
+
+    function animateClickEffects() {
+      const canvas = document.getElementById('clickEffectCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const now = Date.now();
+      clickEffects = clickEffects.filter(eff => {
+        const elapsed = (now - eff.startTime) / 1000;
+        if (elapsed > 0.8) return false;
+        eff.radius = eff.maxRadius * (elapsed / 0.4);
+        eff.alpha = Math.max(0, 1 - elapsed / 0.8);
+        ctx.beginPath();
+        ctx.arc(eff.x, eff.y, eff.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${eff.color}, ${eff.alpha})`;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(eff.x, eff.y, 8, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${eff.color}, ${eff.alpha * 0.6})`;
+        ctx.fill();
+        return true;
+      });
+      clickEffectRAF = requestAnimationFrame(animateClickEffects);
+    }
+
+    // ============================================================
+    // 事件绑定
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      log('屏幕录制工具已就绪', 'info');
+      if (!fs || !electron) {
+        log('警告：未检测到 Electron 环境，部分功能（保存到文件、窗口列表）将不可用', 'warning');
+      }
+      if (typeof MediaRecorder === 'undefined') {
+        log('当前浏览器不支持 MediaRecorder API', 'error');
+      } else {
+        // 启动时打印所支持的 mimeType
+        const tests = [
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+          'video/mp4;codecs=h264,aac',
+          'video/mp4'
+        ];
+        const supported = tests.filter(t => MediaRecorder.isTypeSupported(t));
+        log(`MediaRecorder 支持的格式: ${supported.join(' | ') || '无'}`, 'info');
+      }
+
+      // 恢复用户偏好（localStorage）并绑定变更自动保存
+      applyPrefs();
+      bindPrefChanges();
+
+      // 注册帮助内容（F1 + FAB）—— crowl-ui.js 加载完成会自动注入
+      setupHelp();
+
+      // 初始化状态栏与空状态
+      updateStatusbar('idle', {
+        duration: 0,
+        fps: parseInt(document.getElementById('fpsSelect').value, 10),
+        size: '-'
+      });
+      setPreviewEmptyState('idle');
+
+      initRegionSelection();
+
+      // 录制按钮
+      document.getElementById('recordBtn').addEventListener('click', () => {
+        if (isRecording) {
+          stopRecording();
+        } else {
+          startRecording();
+        }
+      });
+
+      document.getElementById('pauseBtn').addEventListener('click', pauseRecording);
+      document.getElementById('stopBtn').addEventListener('click', stopRecording);
+
+      // 窗口选择模态框
+      document.getElementById('windowModalClose').addEventListener('click', closeWindowModal);
+      document.getElementById('windowModal').addEventListener('click', (e) => {
+        if (e.target.id === 'windowModal') closeWindowModal();
+      });
+
+      // 预览区按钮
+      document.getElementById('saveBtn').addEventListener('click', saveToFile);
+      document.getElementById('discardBtn').addEventListener('click', discardRecording);
+
+      // 鼠标点击效果（全局监听）
+      window.addEventListener('mousedown', (e) => {
+        if (!clickEffectActive) return;
+        addClickEffect(e.clientX, e.clientY, e.button);
+      });
+      window.addEventListener('contextmenu', (e) => {
+        if (!clickEffectActive) return;
+        addClickEffect(e.clientX, e.clientY, 2);
+      });
+
+      // 窗口大小变化时同步画布
+      window.addEventListener('resize', () => {
+        const canvas = document.getElementById('clickEffectCanvas');
+        if (canvas) {
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        }
+      });
+
+      // 键盘快捷键
+      window.addEventListener('keydown', (e) => {
+        // F1 由 crowlRegisterHelp 自动绑定打开帮助面板
+        if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'r') {
+          e.preventDefault();
+          if (isRecording) stopRecording();
+          else startRecording();
+        }
+        if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'p') {
+          e.preventDefault();
+          if (isRecording) pauseRecording();
+        }
+        if (e.key === 'Escape') {
+          if (countdownActive) {
+            document.getElementById('countdownCancel').click();
+          } else if (document.getElementById('windowModal').classList.contains('active')) {
+            closeWindowModal();
+          } else if (document.getElementById('regionOverlay').classList.contains('active')) {
+            document.getElementById('regionCancel').click();
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>

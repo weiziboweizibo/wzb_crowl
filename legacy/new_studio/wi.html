@@ -1,0 +1,2490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>网络浏览器</title>
+<link rel="stylesheet" href="../frontend/styles.css">
+<link rel="stylesheet" href="../frontend/titlebar.css">
+<style>
+/* ============ 网络浏览器专属样式 ============ */
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-main);
+}
+body { padding-top: 36px; }
+
+.wi-app {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 36px);
+  background: var(--bg-main);
+}
+
+/* ---------- 标签栏 ---------- */
+.wi-tabbar {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+  border-bottom: 1px solid var(--border-light);
+  padding: 0 6px;
+  flex-shrink: 0;
+  user-select: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.wi-tabbar::-webkit-scrollbar { height: 4px; }
+.wi-tabbar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.wi-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  height: 100%;
+}
+.wi-tabs::-webkit-scrollbar { display: none; }
+
+.wi-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  min-width: 90px;
+  max-width: 220px;
+  padding: 0 8px 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 12.5px;
+  font-family: inherit;
+  flex-shrink: 0;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  position: relative;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wi-tab:hover {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+}
+.wi-tab.active {
+  background: var(--bg-main);
+  color: var(--primary-dark);
+  border-color: var(--border-light);
+  border-bottom-color: var(--bg-main);
+  font-weight: 600;
+  box-shadow: 0 -2px 6px rgba(59,130,246,0.06);
+}
+.wi-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--primary-light), var(--accent));
+  border-radius: 2px;
+  box-shadow: 0 0 6px var(--primary-glow);
+}
+.wi-tab-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wi-tab-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+.wi-tab-close {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  border-radius: 4px;
+  font-size: 13px;
+  font-family: inherit;
+  flex-shrink: 0;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+.wi-tab-close:hover {
+  background: rgba(239,68,68,0.15);
+  color: var(--error);
+}
+.wi-tab.loading .wi-tab-icon {
+  animation: wi-spin 0.8s linear infinite;
+}
+@keyframes wi-spin { to { transform: rotate(360deg); } }
+
+.wi-newtab-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: 6px;
+  font-size: 18px;
+  font-family: inherit;
+  flex-shrink: 0;
+  margin-left: 4px;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+.wi-newtab-btn:hover {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+}
+
+/* ---------- 工具栏 ---------- */
+.wi-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-light);
+  flex-shrink: 0;
+}
+.wi-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 14px;
+  font-family: inherit;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  user-select: none;
+}
+.wi-tool-btn:hover {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  border-color: rgba(59,130,246,0.2);
+}
+.wi-tool-btn:active { transform: scale(0.95); }
+.wi-tool-btn.active {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  border-color: rgba(59,130,246,0.3);
+}
+.wi-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.wi-tool-btn svg { width: 16px; height: 16px; pointer-events: none; }
+.wi-tool-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+  margin: 0 4px;
+  flex-shrink: 0;
+}
+
+/* 地址栏容器 */
+.wi-url-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 0 4px 0 12px;
+  height: 32px;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  min-width: 200px;
+}
+.wi-url-wrap:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+}
+.wi-url-icon {
+  color: var(--text-tertiary);
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.wi-url-icon svg { width: 14px; height: 14px; }
+.wi-url-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-primary);
+  padding: 0 8px;
+  height: 100%;
+  min-width: 0;
+}
+.wi-url-input::placeholder { color: var(--text-tertiary); }
+
+.wi-search-engine {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-main);
+  color: var(--text-primary);
+  cursor: pointer;
+  outline: none;
+  flex-shrink: 0;
+  font-family: inherit;
+}
+.wi-search-engine:hover { border-color: var(--primary-light); }
+.wi-search-engine:focus { border-color: var(--primary); }
+
+.wi-go-btn {
+  height: 26px;
+  padding: 0 12px;
+  font-size: 12px;
+  border: 1px solid var(--primary);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: var(--text-inverse);
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 600;
+  flex-shrink: 0;
+  transition: all var(--transition-fast);
+}
+.wi-go-btn:hover { box-shadow: var(--shadow-glow); }
+.wi-go-btn:active { transform: scale(0.96); }
+
+/* ---------- 书签栏 ---------- */
+.wi-bookmark-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 10px;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-light);
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  min-height: 30px;
+}
+.wi-bookmark-bar::-webkit-scrollbar { height: 4px; }
+.wi-bookmark-bar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+.wi-bookmark-bar.hidden { display: none; }
+
+.wi-bookmark-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 12px;
+  font-family: inherit;
+  flex-shrink: 0;
+  max-width: 180px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background var(--transition-fast);
+  position: relative;
+}
+.wi-bookmark-item:hover {
+  background: var(--primary-bg);
+}
+.wi-bookmark-item .bm-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wi-bookmark-del {
+  width: 16px;
+  height: 16px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  font-size: 12px;
+  font-family: inherit;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.wi-bookmark-item:hover .wi-bookmark-del { display: inline-flex; }
+.wi-bookmark-del:hover {
+  background: rgba(239,68,68,0.15);
+  color: var(--error);
+}
+.wi-bookmark-empty {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  padding: 0 8px;
+  font-style: italic;
+}
+
+/* ---------- webview 内容区 ---------- */
+.wi-content {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-main);
+}
+.wi-webview-container {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+.wi-webview-container.active {
+  display: block;
+}
+webview {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: inline-flex;
+}
+
+/* ---------- 状态栏 ---------- */
+.wi-statusbar {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 12px;
+  background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
+  border-top: 1px solid var(--border-light);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  gap: 14px;
+  flex-shrink: 0;
+  user-select: none;
+}
+.wi-status-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.wi-status-item .status-label { color: var(--text-tertiary); }
+.wi-status-item .status-value { color: var(--text-primary); font-weight: 500; }
+.wi-status-spacer { flex: 1; }
+
+/* 进度条 */
+.wi-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--primary-light), var(--accent));
+  width: 0%;
+  transition: width 0.2s ease, opacity 0.3s ease;
+  z-index: 500;
+  box-shadow: 0 0 6px var(--primary-glow);
+  opacity: 0;
+  pointer-events: none;
+}
+.wi-progress.active { opacity: 1; }
+
+/* 隐私模式徽章 */
+.wi-private-badge {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: var(--warning-light);
+  color: var(--warning);
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.wi-private-badge.active { display: inline-flex; }
+.wi-private-badge::before {
+  content: '🛡';
+  font-size: 11px;
+}
+
+/* ---------- 查找面板 ---------- */
+.wi-find-panel {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  width: 340px;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: 10px;
+  z-index: 600;
+  display: none;
+}
+.wi-find-panel.open {
+  display: block;
+  animation: wi-slide-in 0.15s ease;
+}
+@keyframes wi-slide-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.wi-find-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wi-find-input {
+  flex: 1;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-main);
+  color: var(--text-primary);
+  outline: none;
+  font-family: inherit;
+}
+.wi-find-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(59,130,246,0.12); }
+.wi-find-count {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  min-width: 60px;
+  text-align: right;
+}
+.wi-find-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-main);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 12px;
+  font-family: inherit;
+  transition: all var(--transition-fast);
+}
+.wi-find-btn:hover {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  border-color: var(--primary-light);
+}
+.wi-find-btn:active { transform: scale(0.95); }
+.wi-find-btn svg { width: 14px; height: 14px; }
+.wi-find-close { margin-left: auto; }
+
+/* ---------- 菜单下拉 ---------- */
+.wi-menu {
+  position: relative;
+}
+.wi-menu-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  min-width: 220px;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  padding: 4px 0;
+  z-index: 1000;
+  display: none;
+  animation: wi-dropdown-in 0.12s ease;
+}
+.wi-menu-dropdown.open { display: block; }
+@keyframes wi-dropdown-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.wi-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+  font-family: inherit;
+}
+.wi-menu-item:hover { background: var(--primary-bg); color: var(--primary-dark); }
+.wi-menu-item.disabled { opacity: 0.4; cursor: not-allowed; }
+.wi-menu-item.disabled:hover { background: transparent; color: var(--text-primary); }
+.wi-menu-item .shortcut { color: var(--text-tertiary); font-size: 11px; margin-left: 24px; }
+.wi-menu-item .check { color: var(--primary); font-size: 12px; margin-left: 12px; }
+.wi-menu-separator { height: 1px; background: var(--border-light); margin: 4px 8px; }
+
+/* ---------- 侧边面板（历史/下载/书签管理） ---------- */
+.wi-side-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 340px;
+  background: var(--bg-main);
+  border-left: 1px solid var(--border);
+  box-shadow: -8px 0 24px rgba(59,130,246,0.08);
+  z-index: 700;
+  display: none;
+  flex-direction: column;
+  animation: wi-panel-slide 0.2s ease;
+}
+@keyframes wi-panel-slide {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.wi-side-panel.open { display: flex; }
+.wi-side-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg-secondary);
+  flex-shrink: 0;
+}
+.wi-side-panel-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wi-side-panel-title::before {
+  content: '';
+  width: 4px;
+  height: 16px;
+  background: linear-gradient(180deg, var(--primary-light), var(--accent));
+  border-radius: 2px;
+  box-shadow: 0 0 6px var(--primary-glow);
+}
+.wi-side-panel-close {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: 6px;
+  font-size: 16px;
+  font-family: inherit;
+}
+.wi-side-panel-close:hover { background: var(--primary-bg); color: var(--primary-dark); }
+.wi-side-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+.wi-side-panel-actions {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-light);
+  flex-shrink: 0;
+}
+
+/* 历史记录项 */
+.wi-history-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--border-light);
+}
+.wi-history-item:hover { background: var(--primary-bg); }
+.wi-history-time {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+  width: 56px;
+}
+.wi-history-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+.wi-history-url {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wi-history-empty, .wi-download-empty, .wi-bm-empty {
+  padding: 30px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-tertiary);
+  font-style: italic;
+}
+
+/* 下载项 */
+.wi-download-item {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 12px;
+}
+.wi-download-row1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.wi-download-name {
+  color: var(--text-primary);
+  font-weight: 500;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wi-download-status {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+.wi-download-status.completed { color: var(--success); }
+.wi-download-status.cancelled { color: var(--error); }
+.wi-download-bar {
+  height: 4px;
+  background: var(--bg-tertiary);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.wi-download-progress {
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary-light), var(--accent));
+  width: 0%;
+  transition: width 0.2s ease;
+  border-radius: 2px;
+}
+.wi-download-info {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-tertiary);
+  margin-top: 4px;
+}
+.wi-download-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.wi-download-actions button {
+  padding: 3px 8px;
+  font-size: 11px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-main);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: inherit;
+}
+.wi-download-actions button:hover {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  border-color: var(--primary-light);
+}
+
+/* ---------- Toast ---------- */
+.wi-toast-container {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  pointer-events: none;
+}
+.wi-toast {
+  padding: 9px 18px;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  font-size: 13px;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: wi-toast-in 0.25s ease;
+  pointer-events: auto;
+  max-width: 420px;
+}
+.wi-toast.success { border-left: 3px solid var(--success); }
+.wi-toast.warning { border-left: 3px solid var(--warning); }
+.wi-toast.error { border-left: 3px solid var(--error); }
+.wi-toast.info { border-left: 3px solid var(--info); }
+.wi-toast.out { animation: wi-toast-out 0.25s ease forwards; }
+@keyframes wi-toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes wi-toast-out { to { opacity: 0; transform: translateY(12px); } }
+
+/* ---------- 设置对话框 ---------- */
+.wi-modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.4);
+  backdrop-filter: blur(4px);
+  z-index: 9000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.wi-modal-mask.open { display: flex; }
+.wi-modal {
+  width: 460px;
+  max-width: 90vw;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 20px 24px;
+  animation: wi-modal-in 0.2s ease;
+}
+@keyframes wi-modal-in {
+  from { opacity: 0; transform: translateY(-12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.wi-modal-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wi-modal-title::before {
+  content: '';
+  width: 4px;
+  height: 18px;
+  background: linear-gradient(180deg, var(--primary-light), var(--accent));
+  border-radius: 2px;
+}
+.wi-modal-body { margin-bottom: 16px; }
+.wi-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.wi-modal .form-group { margin-bottom: 14px; }
+.wi-modal .form-label { display: block; font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
+
+/* ---------- 上下文菜单 ---------- */
+.wi-context-menu {
+  position: fixed;
+  min-width: 180px;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  padding: 4px 0;
+  z-index: 9999;
+  display: none;
+}
+.wi-context-menu.open { display: block; animation: wi-dropdown-in 0.12s ease; }
+
+/* webview 加载错误页 */
+.wi-error-page {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-main);
+  color: var(--text-secondary);
+  font-size: 14px;
+  gap: 12px;
+  padding: 30px;
+  text-align: center;
+}
+.wi-error-page.show { display: flex; }
+.wi-error-page .err-icon {
+  font-size: 48px;
+  color: var(--text-tertiary);
+}
+.wi-error-page .err-title { font-size: 18px; font-weight: 600; color: var(--text-primary); }
+.wi-error-page .err-detail { font-size: 12px; color: var(--text-tertiary); max-width: 400px; }
+</style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+
+<div class="wi-app">
+  <!-- 标签栏 -->
+  <div class="wi-tabbar">
+    <div class="wi-tabs" id="tabsContainer"></div>
+    <button class="wi-newtab-btn" id="newTabBtn" title="新建标签页 (Ctrl+T)">+</button>
+  </div>
+
+  <!-- 工具栏 -->
+  <div class="wi-toolbar">
+    <button class="wi-tool-btn" id="backBtn" title="后退 (Alt+←)" disabled>
+      <svg viewBox="0 0 16 16" fill="none"><path d="M10 3L4 8l6 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="wi-tool-btn" id="forwardBtn" title="前进 (Alt+→)" disabled>
+      <svg viewBox="0 0 16 16" fill="none"><path d="M6 3l6 5-6 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="wi-tool-btn" id="reloadBtn" title="刷新 (F5)">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M13 8a5 5 0 1 1-1.46-3.54M13 3v3h-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="wi-tool-btn" id="homeBtn" title="主页">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M2 7l6-5 6 5v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M6 14V9h4v5" stroke="currentColor" stroke-width="1.2"/></svg>
+    </button>
+
+    <div class="wi-url-wrap">
+      <span class="wi-url-icon" id="urlIcon">
+        <svg viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/><path d="M1.5 7h11M7 1.5c1.5 1.5 2.5 3.5 2.5 5.5S8.5 10.5 7 12M7 1.5C5.5 3 4.5 5 4.5 7S5.5 10.5 7 12" stroke="currentColor" stroke-width="1.2"/></svg>
+      </span>
+      <input type="text" class="wi-url-input" id="urlInput" placeholder="输入网址或搜索内容..." autocomplete="off" spellcheck="false">
+      <select class="wi-search-engine" id="searchEngineSelect" title="切换搜索引擎">
+        <option value="baidu">百度</option>
+        <option value="google">Google</option>
+        <option value="bing">Bing</option>
+      </select>
+      <button class="wi-go-btn" id="goBtn">前往</button>
+    </div>
+
+    <div class="wi-tool-sep"></div>
+
+    <button class="wi-tool-btn" id="bookmarkAddBtn" title="添加到书签 (Ctrl+D)">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 2.5h9v11l-4.5-3-4.5 3v-11z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="wi-tool-btn" id="findBtn" title="查找 (Ctrl+F)">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+    </button>
+    <button class="wi-tool-btn" id="zoomInBtn" title="放大 (Ctrl+=)">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M5 7h4M7 5v4M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+    </button>
+    <button class="wi-tool-btn" id="zoomOutBtn" title="缩小 (Ctrl+-)">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M5 7h4M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+    </button>
+    <button class="wi-tool-btn" id="devToolsBtn" title="开发者工具 (F12)">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M2 3l3 5-3 5h2l3-5-3-5H2zM9 3l3 5-3 5h2l3-5-3-5H9z" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg>
+    </button>
+
+    <div class="wi-menu">
+      <button class="wi-tool-btn" id="menuBtn" title="菜单">
+        <svg viewBox="0 0 16 16" fill="none"><circle cx="3" cy="8" r="1.2" fill="currentColor"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="13" cy="8" r="1.2" fill="currentColor"/></svg>
+      </button>
+      <div class="wi-menu-dropdown" id="menuDropdown"></div>
+    </div>
+  </div>
+
+  <!-- 书签栏 -->
+  <div class="wi-bookmark-bar" id="bookmarkBar"></div>
+
+  <!-- 内容区 -->
+  <div class="wi-content" id="content">
+    <div class="wi-progress" id="progressBar"></div>
+
+    <!-- 查找面板 -->
+    <div class="wi-find-panel" id="findPanel">
+      <div class="wi-find-row">
+        <input type="text" class="wi-find-input" id="findInput" placeholder="查找页面内容...">
+        <span class="wi-find-count" id="findCount"></span>
+        <button class="wi-find-btn" id="findPrevBtn" title="上一个">
+          <svg viewBox="0 0 14 14" fill="none"><path d="M3 5l4 4 4-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="wi-find-btn" id="findNextBtn" title="下一个 (F3)">
+          <svg viewBox="0 0 14 14" fill="none"><path d="M3 9l4-4 4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="wi-find-btn wi-find-close" id="findCloseBtn" title="关闭">
+          <svg viewBox="0 0 14 14" fill="none"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- webview 容器将由 JS 动态添加 -->
+
+    <!-- 侧边面板（历史/下载/书签管理） -->
+    <div class="wi-side-panel" id="sidePanel">
+      <div class="wi-side-panel-header">
+        <div class="wi-side-panel-title" id="sidePanelTitle">历史记录</div>
+        <button class="wi-side-panel-close" id="sidePanelCloseBtn">×</button>
+      </div>
+      <div class="wi-side-panel-actions" id="sidePanelActions"></div>
+      <div class="wi-side-panel-body" id="sidePanelBody"></div>
+    </div>
+
+    <!-- 错误页 -->
+    <div class="wi-error-page" id="errorPage">
+      <div class="err-icon">⚠</div>
+      <div class="err-title">无法加载页面</div>
+      <div class="err-detail" id="errorDetail"></div>
+      <button class="btn btn-primary" id="errorRetryBtn">重试</button>
+    </div>
+  </div>
+
+  <!-- 状态栏 -->
+  <div class="wi-statusbar">
+    <div class="wi-status-item"><span class="status-label">状态:</span><span class="status-value" id="statusText">就绪</span></div>
+    <div class="wi-status-item"><span class="status-label">链接:</span><span class="status-value" id="statusLink" style="overflow:hidden;text-overflow:ellipsis;max-width:380px;">-</span></div>
+    <div class="wi-status-spacer"></div>
+    <div class="wi-private-badge" id="privateBadge">隐私模式</div>
+    <div class="wi-status-item"><span class="status-label">缩放:</span><span class="status-value" id="zoomValue">100%</span></div>
+    <div class="wi-status-item"><span class="status-label">标签:</span><span class="status-value" id="tabCount">0</span></div>
+  </div>
+</div>
+
+<!-- 设置对话框 -->
+<div class="wi-modal-mask" id="settingsModal">
+  <div class="wi-modal">
+    <div class="wi-modal-title">浏览器设置</div>
+    <div class="wi-modal-body">
+      <div class="form-group">
+        <label class="form-label">主页地址</label>
+        <input type="text" class="input" id="settingHome" placeholder="https://www.bing.com">
+        <div class="form-hint">点击主页按钮时打开的页面</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">默认搜索引擎</label>
+        <select class="input" id="settingEngine">
+          <option value="baidu">百度</option>
+          <option value="google">Google</option>
+          <option value="bing">Bing</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">显示书签栏</label>
+        <label class="switch">
+          <input type="checkbox" id="settingShowBookmark">
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+      <div class="form-group">
+        <label class="form-label">隐私模式（不记录历史）</label>
+        <label class="switch">
+          <input type="checkbox" id="settingPrivate">
+          <span class="switch-slider"></span>
+        </label>
+        <div class="form-hint">开启后所有访问将不记录到历史中</div>
+      </div>
+    </div>
+    <div class="wi-modal-footer">
+      <button class="btn btn-secondary" id="settingsCancelBtn">取消</button>
+      <button class="btn btn-primary" id="settingsSaveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast 容器 -->
+<div class="wi-toast-container" id="toastContainer"></div>
+
+<!-- 右键菜单 -->
+<div class="wi-context-menu" id="contextMenu"></div>
+
+<script src="../frontend/titlebar.js"></script>
+<script src="../frontend/click-sound.js"></script>
+<script>
+'use strict';
+
+/* ============================================================
+ * 网络浏览器 - Electron 渲染进程实现（基于 <webview>）
+ * 功能：多标签页、URL/搜索、前进后退刷新主页、书签栏、
+ *       历史记录、下载管理、缩放、查找、开发者工具、
+ *       主页可配置、搜索引擎切换、隐私模式
+ * ============================================================ */
+
+// ===== 统一日志 =====
+const Log = {
+  _ts: function () { return new Date().toLocaleTimeString('zh-CN', { hour12: false }); },
+  _fmt: function (level, msg) { return '[WI][' + this._ts() + '][' + level + '] ' + msg; },
+  info: function (msg) { console.log(this._fmt('INFO', msg)); },
+  warn: function (msg) { console.warn(this._fmt('WARN', msg)); },
+  error: function (msg) { console.error(this._fmt('ERROR', msg)); },
+  debug: function (msg) { console.debug(this._fmt('DEBUG', msg)); }
+};
+
+function logAction(action, detail) {
+  Log.info(action + (detail ? ' -> ' + detail : ''));
+}
+
+// ===== Electron / Node 模块 =====
+let ipcRenderer = null, remote = null, fs = null, path = null, shell = null;
+let electronSession = null;
+try {
+  const electron = require('electron');
+  ipcRenderer = electron.ipcRenderer || null;
+  shell = electron.shell || null;
+  try { remote = electron.remote; } catch (e) { remote = null; }
+  if (!remote) {
+    try { remote = require('@electron/remote'); } catch (e) { remote = null; }
+  }
+  if (remote && remote.session) {
+    electronSession = remote.session.defaultSession;
+  }
+} catch (e) {
+  Log.warn('非 Electron 环境，部分功能将降级');
+}
+try { fs = require('fs'); } catch (e) {}
+try { path = require('path'); } catch (e) {}
+
+// ===== 搜索引擎配置 =====
+const SEARCH_ENGINES = {
+  baidu: { name: '百度', url: 'https://www.baidu.com/s?wd=' },
+  google: { name: 'Google', url: 'https://www.google.com/search?q=' },
+  bing: { name: 'Bing', url: 'https://www.bing.com/search?q=' }
+};
+
+// ===== 全局状态 =====
+const State = {
+  tabs: [],              // { id, webview, title, url, favicon, isLoading, canGoBack, canGoForward, zoomFactor }
+  activeTabId: null,
+  nextTabId: 1,
+  bookmarks: [],         // { title, url }
+  history: [],           // { title, url, time }
+  downloads: [],         // { id, name, url, state, receivedBytes, totalBytes, startTime, savePath }
+  settings: {
+    home: 'https://www.bing.com',
+    searchEngine: 'baidu',
+    showBookmarkBar: true,
+    privateMode: false
+  },
+  findActive: false,
+  findRequestId: 0,
+  findMatches: 0,
+  devToolsOpen: false,
+  sidePanelMode: null    // 'history' | 'downloads' | 'bookmarks'
+};
+
+const LS_KEYS = {
+  bookmarks: 'wi_bookmarks',
+  history: 'wi_history',
+  settings: 'wi_settings',
+  downloads: 'wi_downloads'
+};
+
+// ===== DOM 引用 =====
+const tabsContainer = document.getElementById('tabsContainer');
+const contentEl = document.getElementById('content');
+const urlInput = document.getElementById('urlInput');
+const searchEngineSelect = document.getElementById('searchEngineSelect');
+const backBtn = document.getElementById('backBtn');
+const forwardBtn = document.getElementById('forwardBtn');
+const reloadBtn = document.getElementById('reloadBtn');
+const homeBtn = document.getElementById('homeBtn');
+const goBtn = document.getElementById('goBtn');
+const newTabBtn = document.getElementById('newTabBtn');
+const bookmarkBar = document.getElementById('bookmarkBar');
+const bookmarkAddBtn = document.getElementById('bookmarkAddBtn');
+const findBtn = document.getElementById('findBtn');
+const findPanel = document.getElementById('findPanel');
+const findInput = document.getElementById('findInput');
+const findCount = document.getElementById('findCount');
+const zoomInBtn = document.getElementById('zoomInBtn');
+const zoomOutBtn = document.getElementById('zoomOutBtn');
+const devToolsBtn = document.getElementById('devToolsBtn');
+const menuBtn = document.getElementById('menuBtn');
+const menuDropdown = document.getElementById('menuDropdown');
+const progressBar = document.getElementById('progressBar');
+const statusText = document.getElementById('statusText');
+const statusLink = document.getElementById('statusLink');
+const zoomValue = document.getElementById('zoomValue');
+const tabCount = document.getElementById('tabCount');
+const privateBadge = document.getElementById('privateBadge');
+const sidePanel = document.getElementById('sidePanel');
+const sidePanelTitle = document.getElementById('sidePanelTitle');
+const sidePanelBody = document.getElementById('sidePanelBody');
+const sidePanelActions = document.getElementById('sidePanelActions');
+const sidePanelCloseBtn = document.getElementById('sidePanelCloseBtn');
+const errorPage = document.getElementById('errorPage');
+const errorDetail = document.getElementById('errorDetail');
+const errorRetryBtn = document.getElementById('errorRetryBtn');
+const toastContainer = document.getElementById('toastContainer');
+const contextMenu = document.getElementById('contextMenu');
+const settingsModal = document.getElementById('settingsModal');
+const settingHome = document.getElementById('settingHome');
+const settingEngine = document.getElementById('settingEngine');
+const settingShowBookmark = document.getElementById('settingShowBookmark');
+const settingPrivate = document.getElementById('settingPrivate');
+const settingsCancelBtn = document.getElementById('settingsCancelBtn');
+const settingsSaveBtn = document.getElementById('settingsSaveBtn');
+const urlIcon = document.getElementById('urlIcon');
+
+// ============================================================
+// Toast 通知
+// ============================================================
+function showToast(message, type) {
+  type = type || 'info';
+  Log.info('Toast[' + type + ']: ' + message);
+  if (typeof window.crowlToast === 'function') {
+    window.crowlToast(message, type);
+    return;
+  }
+  // 回退：本地 Toast
+  const toast = document.createElement('div');
+  toast.className = 'wi-toast ' + type;
+  toast.textContent = message;
+  toastContainer.appendChild(toast);
+  setTimeout(function () {
+    toast.classList.add('out');
+    setTimeout(function () { if (toast.parentNode) toast.remove(); }, 250);
+  }, 2600);
+}
+
+// ============================================================
+// URL 处理 - 与原 wi.py 逻辑保持一致
+// ============================================================
+function isProbablyUrl(text) {
+  // 包含空格或特殊字符视为搜索
+  if (/\s/.test(text)) return false;
+  // 已有协议
+  if (/^(https?|ftp|file):\/\//i.test(text)) return true;
+  // localhost
+  if (/^localhost(:\d+)?(\/.*)?$/i.test(text)) return true;
+  // IP 地址
+  if (/^(\d{1,3}\.){3}\d{1,3}(:\d+)?(\/.*)?$/.test(text)) return true;
+  // 看似域名（包含点且无空格）
+  if (/^[a-zA-Z0-9][a-zA-Z0-9\-.]*\.[a-zA-Z]{2,}(\/.*)?$/.test(text)) return true;
+  return false;
+}
+
+function buildUrl(text) {
+  if (!text) return State.settings.home;
+  if (isProbablyUrl(text)) {
+    if (/^(https?|ftp|file):\/\//i.test(text)) return text;
+    return 'http://' + text;
+  }
+  // 搜索
+  const engine = SEARCH_ENGINES[State.settings.searchEngine] || SEARCH_ENGINES.baidu;
+  return engine.url + encodeURIComponent(text);
+}
+
+function formatUrlDisplay(url) {
+  if (!url) return '';
+  // 隐藏常见协议前缀以简洁显示
+  return url;
+}
+
+// ============================================================
+// 持久化
+// ============================================================
+function loadState() {
+  try {
+    const bm = localStorage.getItem(LS_KEYS.bookmarks);
+    if (bm) State.bookmarks = JSON.parse(bm);
+  } catch (e) { State.bookmarks = []; }
+
+  try {
+    const h = localStorage.getItem(LS_KEYS.history);
+    if (h) State.history = JSON.parse(h);
+  } catch (e) { State.history = []; }
+
+  try {
+    const s = localStorage.getItem(LS_KEYS.settings);
+    if (s) Object.assign(State.settings, JSON.parse(s));
+  } catch (e) {}
+
+  try {
+    const d = localStorage.getItem(LS_KEYS.downloads);
+    if (d) State.downloads = JSON.parse(d);
+  } catch (e) { State.downloads = []; }
+}
+
+function saveBookmarks() {
+  try { localStorage.setItem(LS_KEYS.bookmarks, JSON.stringify(State.bookmarks)); } catch (e) {}
+}
+
+function saveHistory() {
+  try { localStorage.setItem(LS_KEYS.history, JSON.stringify(State.history)); } catch (e) {}
+}
+
+function saveSettings() {
+  try { localStorage.setItem(LS_KEYS.settings, JSON.stringify(State.settings)); } catch (e) {}
+}
+
+function saveDownloads() {
+  try { localStorage.setItem(LS_KEYS.downloads, JSON.stringify(State.downloads)); } catch (e) {}
+}
+
+// ============================================================
+// 标签页管理
+// ============================================================
+function createTab(url, activate) {
+  const id = State.nextTabId++;
+  const tabEl = document.createElement('div');
+  tabEl.className = 'wi-tab';
+  tabEl.dataset.tabId = id;
+  tabEl.innerHTML =
+    '<span class="wi-tab-icon" title="加载中">○</span>' +
+    '<span class="wi-tab-title">新标签页</span>' +
+    '<button class="wi-tab-close" title="关闭">×</button>';
+  tabsContainer.appendChild(tabEl);
+
+  // webview 容器
+  const wvContainer = document.createElement('div');
+  wvContainer.className = 'wi-webview-container';
+  wvContainer.dataset.tabId = id;
+
+  const webview = document.createElement('webview');
+  webview.setAttribute('preload', '');
+  webview.setAttribute('allowpopups', '');
+  webview.setAttribute('disablewebsecurity', 'false');
+  // 启用媒体自动播放等
+  webview.setAttribute('useragent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/XXX.XX.XX.XX Safari/537.36');
+  wvContainer.appendChild(webview);
+  contentEl.appendChild(wvContainer);
+
+  const tab = {
+    id: id,
+    el: tabEl,
+    container: wvContainer,
+    webview: webview,
+    title: '新标签页',
+    url: url || '',
+    favicon: '',
+    isLoading: false,
+    canGoBack: false,
+    canGoForward: false,
+    zoomFactor: 1.0,
+    lastUrl: ''
+  };
+  State.tabs.push(tab);
+
+  bindWebviewEvents(tab);
+  bindTabElEvents(tab);
+
+  if (url) {
+    tab.webview.src = url;
+    tab.url = url;
+  }
+
+  if (activate !== false) activateTab(id);
+  updateTabCount();
+  logAction('创建标签页', 'ID=' + id + (url ? ' URL=' + url : ''));
+  return tab;
+}
+
+function bindTabElEvents(tab) {
+  tab.el.addEventListener('click', function (e) {
+    if (e.target.closest('.wi-tab-close')) return;
+    activateTab(tab.id);
+  });
+  tab.el.querySelector('.wi-tab-close').addEventListener('click', function (e) {
+    e.stopPropagation();
+    closeTab(tab.id);
+  });
+  // 中键关闭
+  tab.el.addEventListener('mousedown', function (e) {
+    if (e.button === 1) {
+      e.preventDefault();
+      closeTab(tab.id);
+    }
+  });
+}
+
+function bindWebviewEvents(tab) {
+  const wv = tab.webview;
+
+  wv.addEventListener('did-start-loading', function () {
+    tab.isLoading = true;
+    tab.el.classList.add('loading');
+    tab.el.querySelector('.wi-tab-icon').textContent = '◐';
+    if (tab.id === State.activeTabId) {
+      statusText.textContent = '加载中...';
+      showProgress(0);
+      backBtn.disabled = false;
+    }
+  });
+
+  wv.addEventListener('did-stop-loading', function () {
+    tab.isLoading = false;
+    tab.el.classList.remove('loading');
+    tab.el.querySelector('.wi-tab-icon').textContent = '●';
+    if (tab.id === State.activeTabId) {
+      statusText.textContent = '完成';
+      hideProgress();
+      updateNavButtons(tab);
+    }
+  });
+
+  wv.addEventListener('did-navigate', function (e) {
+    tab.url = e.url;
+    tab.lastUrl = e.url;
+    if (tab.id === State.activeTabId) {
+      urlInput.value = formatUrlDisplay(e.url);
+    }
+    updateNavButtons(tab);
+    addHistoryEntry(tab.title, e.url);
+    logAction('导航', e.url);
+  });
+
+  wv.addEventListener('did-navigate-in-page', function (e) {
+    tab.url = e.url;
+    if (tab.id === State.activeTabId) {
+      urlInput.value = formatUrlDisplay(e.url);
+    }
+    updateNavButtons(tab);
+    if (e.isMainFrame) {
+      addHistoryEntry(tab.title, e.url);
+    }
+  });
+
+  wv.addEventListener('page-title-updated', function (e) {
+    tab.title = e.title || '新标签页';
+    tab.el.querySelector('.wi-tab-title').textContent = tab.title;
+    if (tab.id === State.activeTabId) {
+      document.title = '网络浏览器 - ' + tab.title;
+    }
+  });
+
+  wv.addEventListener('page-favicon-updated', function (e) {
+    if (e.favicons && e.favicons.length > 0) {
+      tab.favicon = e.favicons[0];
+    }
+  });
+
+  wv.addEventListener('load-progress', function (e) {
+    if (tab.id === State.activeTabId) {
+      showProgress(Math.round((e.progress || 0) * 100));
+    }
+  });
+
+  wv.addEventListener('new-window', function (e) {
+    e.preventDefault();
+    if (e.url) {
+      createTab(e.url);
+      logAction('新窗口请求', e.url);
+    }
+  });
+
+  // 链接悬停状态栏提示
+  wv.addEventListener('update-target-url', function (e) {
+    if (tab.id === State.activeTabId) {
+      statusLink.textContent = e.url || '-';
+    }
+  });
+
+  // 加载失败处理
+  wv.addEventListener('did-fail-load', function (e) {
+    if (!e.isMainFrame) return;
+    if (e.errorCode === -3) return; // 用户取消
+    showErrorPage(tab, e.errorDescription || ('错误码: ' + e.errorCode), e.validatedURL || tab.url);
+    Log.error('加载失败: ' + (e.errorDescription || e.errorCode) + ' URL=' + e.validatedURL);
+  });
+
+  // 找到查找匹配
+  wv.addEventListener('found-in-page', function (e) {
+    if (e.requestId === State.findRequestId) {
+      State.findMatches = e.matches || 0;
+      findCount.textContent = State.findMatches > 0 ? State.findMatches + ' 个匹配' : '无匹配';
+    }
+  });
+
+  // 媒体权限自动允许（视频播放优化）
+  wv.addEventListener('permissionrequest', function (e) {
+    if (['media', 'geolocation', 'notifications', 'pointerLock', 'fullscreen'].indexOf(e.permission) !== -1) {
+      e.request.allow();
+    }
+  });
+
+  // 控制台消息转发到主控制台
+  wv.addEventListener('console-message', function (e) {
+    Log.debug('[Webview][' + e.level + '] ' + e.message);
+  });
+}
+
+function activateTab(id) {
+  State.activeTabId = id;
+  State.tabs.forEach(function (tab) {
+    const isActive = tab.id === id;
+    tab.el.classList.toggle('active', isActive);
+    tab.container.classList.toggle('active', isActive);
+    if (isActive) {
+      urlInput.value = formatUrlDisplay(tab.url);
+      document.title = '网络浏览器 - ' + (tab.title || '新标签页');
+      updateNavButtons(tab);
+      updateZoomDisplay(tab.zoomFactor);
+      hideErrorPage();
+      hideProgress();
+      if (tab.isLoading) {
+        statusText.textContent = '加载中...';
+        showProgress(0);
+      } else {
+        statusText.textContent = '完成';
+      }
+    }
+  });
+  logAction('切换标签页', 'ID=' + id);
+}
+
+function closeTab(id) {
+  const idx = State.tabs.findIndex(function (t) { return t.id === id; });
+  if (idx < 0) return;
+  const tab = State.tabs[idx];
+
+  // 如果是最后一个标签，新建一个空白标签
+  if (State.tabs.length === 1) {
+    logAction('关闭最后一个标签，新建空白标签');
+    tab.webview.src = State.settings.home;
+    showToast('已重新加载主页', 'info');
+    return;
+  }
+
+  // 决定激活哪个标签
+  let newActiveId = State.activeTabId;
+  if (State.activeTabId === id) {
+    if (idx > 0) newActiveId = State.tabs[idx - 1].id;
+    else newActiveId = State.tabs[idx + 1].id;
+  }
+
+  // 移除 DOM
+  tab.el.remove();
+  tab.container.remove();
+  State.tabs.splice(idx, 1);
+
+  activateTab(newActiveId);
+  updateTabCount();
+  logAction('关闭标签页', 'ID=' + id);
+}
+
+function getActiveTab() {
+  return State.tabs.find(function (t) { return t.id === State.activeTabId; });
+}
+
+function updateTabCount() {
+  tabCount.textContent = State.tabs.length;
+}
+
+function updateNavButtons(tab) {
+  if (!tab || tab.id !== State.activeTabId) return;
+  // webview 的 canGoBack / canGoForward 在Electron中是属性
+  try {
+    tab.canGoBack = tab.webview.canGoBack();
+    tab.canGoForward = tab.webview.canGoForward();
+  } catch (e) {}
+  backBtn.disabled = !tab.canGoBack;
+  forwardBtn.disabled = !tab.canGoForward;
+}
+
+// ============================================================
+// 导航
+// ============================================================
+function navigateTo(text) {
+  const tab = getActiveTab();
+  if (!tab) return;
+  const url = buildUrl(text);
+  tab.webview.src = url;
+  tab.url = url;
+  urlInput.value = formatUrlDisplay(url);
+  logAction('导航到', url);
+}
+
+function navigateHome() {
+  const tab = getActiveTab();
+  if (!tab) return;
+  tab.webview.src = State.settings.home;
+  tab.url = State.settings.home;
+  urlInput.value = formatUrlDisplay(State.settings.home);
+  logAction('返回主页', State.settings.home);
+}
+
+function goBack() {
+  const tab = getActiveTab();
+  if (!tab) return;
+  try {
+    if (tab.webview.canGoBack()) {
+      tab.webview.goBack();
+      logAction('后退');
+    }
+  } catch (e) { Log.error('后退失败: ' + e.message); }
+}
+
+function goForward() {
+  const tab = getActiveTab();
+  if (!tab) return;
+  try {
+    if (tab.webview.canGoForward()) {
+      tab.webview.goForward();
+      logAction('前进');
+    }
+  } catch (e) { Log.error('前进失败: ' + e.message); }
+}
+
+function reload() {
+  const tab = getActiveTab();
+  if (!tab) return;
+  tab.webview.reload();
+  logAction('刷新');
+}
+
+// ============================================================
+// 进度条
+// ============================================================
+function showProgress(percent) {
+  progressBar.style.width = Math.max(5, percent) + '%';
+  progressBar.classList.add('active');
+}
+
+function hideProgress() {
+  progressBar.style.width = '100%';
+  setTimeout(function () {
+    progressBar.classList.remove('active');
+    progressBar.style.width = '0%';
+  }, 200);
+}
+
+// ============================================================
+// 错误页
+// ============================================================
+function showErrorPage(tab, message, url) {
+  if (!tab || tab.id !== State.activeTabId) return;
+  errorDetail.textContent = (message || '未知错误') + (url ? '\nURL: ' + url : '');
+  errorPage.classList.add('show');
+}
+
+function hideErrorPage() {
+  errorPage.classList.remove('show');
+}
+
+// ============================================================
+// 缩放
+// ============================================================
+function setZoom(factor) {
+  const tab = getActiveTab();
+  if (!tab) return;
+  factor = Math.max(0.25, Math.min(5.0, factor));
+  tab.zoomFactor = factor;
+  try { tab.webview.setZoomFactor(factor); } catch (e) { Log.warn('设置缩放失败: ' + e.message); }
+  updateZoomDisplay(factor);
+  logAction('缩放', Math.round(factor * 100) + '%');
+}
+
+function zoomIn() {
+  const tab = getActiveTab();
+  if (!tab) return;
+  setZoom(tab.zoomFactor + 0.1);
+}
+
+function zoomOut() {
+  const tab = getActiveTab();
+  if (!tab) return;
+  setZoom(tab.zoomFactor - 0.1);
+}
+
+function zoomReset() {
+  setZoom(1.0);
+}
+
+function updateZoomDisplay(factor) {
+  zoomValue.textContent = Math.round(factor * 100) + '%';
+}
+
+// ============================================================
+// 查找
+// ============================================================
+function openFind() {
+  if (!findPanel.classList.contains('open')) {
+    findPanel.classList.add('open');
+    State.findActive = true;
+  }
+  findInput.focus();
+  findInput.select();
+  logAction('打开查找');
+}
+
+function closeFind() {
+  findPanel.classList.remove('open');
+  State.findActive = false;
+  stopFind();
+  findCount.textContent = '';
+  const tab = getActiveTab();
+  if (tab) {
+    try { tab.webview.stopFindInPage('clearSelection'); } catch (e) {}
+  }
+}
+
+function doFind(direction) {
+  const tab = getActiveTab();
+  if (!tab) return;
+  const text = findInput.value;
+  if (!text) {
+    State.findMatches = 0;
+    findCount.textContent = '';
+    return;
+  }
+  try {
+    State.findRequestId = tab.webview.findInPage(text, {
+      forward: direction !== 'prev',
+      findNext: State.findRequestId !== 0
+    });
+  } catch (e) { Log.warn('查找失败: ' + e.message); }
+}
+
+function stopFind() {
+  const tab = getActiveTab();
+  if (tab) {
+    try { tab.webview.stopFindInPage('clearSelection'); } catch (e) {}
+  }
+}
+
+function findNext() { doFind('next'); logAction('查找下一个'); }
+function findPrev() { doFind('prev'); logAction('查找上一个'); }
+
+// ============================================================
+// 开发者工具
+// ============================================================
+function toggleDevTools() {
+  const tab = getActiveTab();
+  if (!tab) return;
+  try {
+    if (tab.webview.isDevToolsOpened()) {
+      tab.webview.closeDevTools();
+      State.devToolsOpen = false;
+      devToolsBtn.classList.remove('active');
+      logAction('关闭开发者工具');
+    } else {
+      tab.webview.openDevTools();
+      State.devToolsOpen = true;
+      devToolsBtn.classList.add('active');
+      logAction('打开开发者工具');
+    }
+  } catch (e) {
+    Log.error('开发者工具切换失败: ' + e.message);
+    showToast('开发者工具不可用', 'warning');
+  }
+}
+
+// ============================================================
+// 书签管理
+// ============================================================
+function addBookmark(title, url) {
+  if (!url) return;
+  // 去重
+  const exists = State.bookmarks.find(function (b) { return b.url === url; });
+  if (exists) {
+    showToast('该书签已存在', 'info');
+    return;
+  }
+  State.bookmarks.push({ title: title || url, url: url });
+  saveBookmarks();
+  renderBookmarkBar();
+  showToast('已添加书签', 'success');
+  logAction('添加书签', url);
+}
+
+function removeBookmark(url) {
+  State.bookmarks = State.bookmarks.filter(function (b) { return b.url !== url; });
+  saveBookmarks();
+  renderBookmarkBar();
+  logAction('删除书签', url);
+}
+
+function renderBookmarkBar() {
+  bookmarkBar.innerHTML = '';
+  if (State.bookmarks.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'wi-bookmark-empty';
+    empty.textContent = '点击 ☆ 按钮添加书签';
+    bookmarkBar.appendChild(empty);
+    return;
+  }
+  State.bookmarks.forEach(function (bm) {
+    const item = document.createElement('div');
+    item.className = 'wi-bookmark-item';
+    item.title = bm.title + ' - ' + bm.url;
+    item.innerHTML =
+      '<span class="bm-text">📌 ' + escapeHtml(bm.title) + '</span>' +
+      '<button class="wi-bookmark-del" title="删除书签">×</button>';
+    item.addEventListener('click', function (e) {
+      if (e.target.closest('.wi-bookmark-del')) return;
+      navigateTo(bm.url);
+    });
+    item.querySelector('.wi-bookmark-del').addEventListener('click', function (e) {
+      e.stopPropagation();
+      removeBookmark(bm.url);
+    });
+    bookmarkBar.appendChild(item);
+  });
+}
+
+function addCurrentBookmark() {
+  const tab = getActiveTab();
+  if (!tab || !tab.url) {
+    showToast('当前页面不可加为书签', 'warning');
+    return;
+  }
+  addBookmark(tab.title || tab.url, tab.url);
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text || '';
+  return div.innerHTML;
+}
+
+// ============================================================
+// 历史记录
+// ============================================================
+function addHistoryEntry(title, url) {
+  if (!url) return;
+  if (url.startsWith('about:')) return;
+  if (State.settings.privateMode) {
+    Log.debug('隐私模式：不记录历史 - ' + url);
+    return;
+  }
+  // 去重 - 移除同 URL 的旧记录
+  State.history = State.history.filter(function (h) { return h.url !== url; });
+  State.history.unshift({
+    title: title || url,
+    url: url,
+    time: Date.now()
+  });
+  // 限制最多 1000 条
+  if (State.history.length > 1000) {
+    State.history = State.history.slice(0, 1000);
+  }
+  saveHistory();
+}
+
+async function clearHistory() {
+  const ok = await window.crowlConfirm({
+    title: '清空历史记录',
+    message: '确定清空所有历史记录吗？',
+    tone: 'danger',
+    confirmText: '清空',
+    cancelText: '取消'
+  });
+  if (!ok) return;
+  State.history = [];
+  saveHistory();
+  showToast('历史记录已清空', 'success');
+  if (State.sidePanelMode === 'history') renderSidePanel();
+  logAction('清空历史记录');
+}
+
+function formatHistoryTime(ts) {
+  const d = new Date(ts);
+  const now = new Date();
+  const isToday = d.toDateString() === now.toDateString();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  if (isToday) return hh + ':' + mm;
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return month + '/' + day + ' ' + hh + ':' + mm;
+}
+
+// ============================================================
+// 下载管理
+// ============================================================
+function setupDownloadListener() {
+  if (!electronSession) {
+    Log.warn('electron session 不可用，下载管理功能受限');
+    return;
+  }
+  try {
+    electronSession.on('will-download', function (event, item, webContents) {
+      const downloadId = Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      const download = {
+        id: downloadId,
+        name: item.getFilename(),
+        url: item.getURL(),
+        state: 'progressing',
+        receivedBytes: 0,
+        totalBytes: item.getTotalBytes(),
+        startTime: Date.now(),
+        savePath: item.getSavePath()
+      };
+      State.downloads.unshift(download);
+      if (State.downloads.length > 100) State.downloads = State.downloads.slice(0, 100);
+      saveDownloads();
+      showToast('开始下载: ' + download.name, 'info');
+      logAction('开始下载', download.name);
+
+      item.on('updated', function (e, state) {
+        download.receivedBytes = item.getReceivedBytes();
+        download.totalBytes = item.getTotalBytes();
+        download.state = state;
+        if (State.sidePanelMode === 'downloads') renderSidePanel();
+      });
+
+      item.once('done', function (e, state) {
+        download.state = state;
+        download.receivedBytes = item.getReceivedBytes();
+        if (state === 'completed') {
+          showToast('下载完成: ' + download.name, 'success');
+          logAction('下载完成', download.name);
+        } else {
+          showToast('下载已取消: ' + download.name, 'warning');
+          logAction('下载取消', download.name);
+        }
+        saveDownloads();
+        if (State.sidePanelMode === 'downloads') renderSidePanel();
+      });
+
+      if (State.sidePanelMode === 'downloads') renderSidePanel();
+    });
+    Log.info('下载监听已就绪');
+  } catch (e) {
+    Log.error('设置下载监听失败: ' + e.message);
+  }
+}
+
+async function clearDownloads() {
+  const ok = await window.crowlConfirm({
+    title: '清空下载记录',
+    message: '确定清空下载记录吗？（已下载的文件不会被删除）',
+    tone: 'danger',
+    confirmText: '清空',
+    cancelText: '取消'
+  });
+  if (!ok) return;
+  State.downloads = [];
+  saveDownloads();
+  showToast('下载记录已清空', 'success');
+  if (State.sidePanelMode === 'downloads') renderSidePanel();
+  logAction('清空下载记录');
+}
+
+function openDownloadInFolder(download) {
+  if (!download.savePath) {
+    showToast('找不到文件路径', 'warning');
+    return;
+  }
+  try {
+    if (shell && shell.showItemInFolder) {
+      shell.showItemInFolder(download.savePath);
+    } else if (ipcRenderer) {
+      ipcRenderer.send('show-item-in-folder', download.savePath);
+    } else {
+      showToast('无法打开文件夹', 'warning');
+    }
+  } catch (e) {
+    Log.error('打开文件夹失败: ' + e.message);
+  }
+}
+
+function formatBytes(bytes) {
+  if (!bytes || bytes < 0) return '0 B';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+  return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+}
+
+// ============================================================
+// 侧边面板（历史/下载/书签）
+// ============================================================
+function openSidePanel(mode) {
+  State.sidePanelMode = mode;
+  if (mode === 'history') {
+    sidePanelTitle.textContent = '历史记录';
+  } else if (mode === 'downloads') {
+    sidePanelTitle.textContent = '下载管理';
+  } else if (mode === 'bookmarks') {
+    sidePanelTitle.textContent = '书签管理';
+  }
+  renderSidePanelActions();
+  renderSidePanel();
+  sidePanel.classList.add('open');
+  logAction('打开侧边面板', mode);
+}
+
+function closeSidePanel() {
+  sidePanel.classList.remove('open');
+  State.sidePanelMode = null;
+}
+
+function renderSidePanelActions() {
+  sidePanelActions.innerHTML = '';
+  if (State.sidePanelMode === 'history') {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-danger';
+    btn.style.fontSize = '12px';
+    btn.style.padding = '5px 12px';
+    btn.textContent = '清空历史';
+    btn.addEventListener('click', clearHistory);
+    sidePanelActions.appendChild(btn);
+  } else if (State.sidePanelMode === 'downloads') {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-secondary';
+    btn.style.fontSize = '12px';
+    btn.style.padding = '5px 12px';
+    btn.textContent = '清空记录';
+    btn.addEventListener('click', clearDownloads);
+    sidePanelActions.appendChild(btn);
+  } else if (State.sidePanelMode === 'bookmarks') {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-primary';
+    btn.style.fontSize = '12px';
+    btn.style.padding = '5px 12px';
+    btn.textContent = '添加当前页';
+    btn.addEventListener('click', addCurrentBookmark);
+    sidePanelActions.appendChild(btn);
+  }
+}
+
+function renderSidePanel() {
+  sidePanelBody.innerHTML = '';
+  if (State.sidePanelMode === 'history') {
+    renderHistoryList();
+  } else if (State.sidePanelMode === 'downloads') {
+    renderDownloadList();
+  } else if (State.sidePanelMode === 'bookmarks') {
+    renderBookmarkList();
+  }
+}
+
+function renderHistoryList() {
+  if (State.history.length === 0) {
+    sidePanelBody.innerHTML = '<div class="wi-history-empty">暂无历史记录</div>';
+    return;
+  }
+  State.history.forEach(function (h) {
+    const item = document.createElement('div');
+    item.className = 'wi-history-item';
+    item.innerHTML =
+      '<span class="wi-history-time">' + formatHistoryTime(h.time) + '</span>' +
+      '<div style="flex:1;overflow:hidden;">' +
+        '<div class="wi-history-text">' + escapeHtml(h.title) + '</div>' +
+        '<div class="wi-history-url">' + escapeHtml(h.url) + '</div>' +
+      '</div>';
+    item.addEventListener('click', function () {
+      closeSidePanel();
+      navigateTo(h.url);
+    });
+    sidePanelBody.appendChild(item);
+  });
+}
+
+function renderDownloadList() {
+  if (State.downloads.length === 0) {
+    sidePanelBody.innerHTML = '<div class="wi-download-empty">暂无下载记录</div>';
+    return;
+  }
+  State.downloads.forEach(function (d) {
+    const item = document.createElement('div');
+    item.className = 'wi-download-item';
+    const progress = d.totalBytes > 0 ? Math.round(d.receivedBytes / d.totalBytes * 100) : 0;
+    const isCompleted = d.state === 'completed';
+    const isCancelled = d.state === 'interrupted' || d.state === 'cancelled';
+    let statusText = '下载中 ' + progress + '%';
+    if (isCompleted) statusText = '已完成';
+    else if (isCancelled) statusText = '已取消';
+    else if (d.state === 'progressing') statusText = '下载中 ' + progress + '%';
+
+    item.innerHTML =
+      '<div class="wi-download-row1">' +
+        '<span class="wi-download-name">' + escapeHtml(d.name) + '</span>' +
+        '<span class="wi-download-status ' + (isCompleted ? 'completed' : (isCancelled ? 'cancelled' : '')) + '">' + statusText + '</span>' +
+      '</div>' +
+      '<div class="wi-download-bar"><div class="wi-download-progress" style="width:' + (isCompleted ? 100 : progress) + '%"></div></div>' +
+      '<div class="wi-download-info">' +
+        '<span>' + formatBytes(d.receivedBytes) + (d.totalBytes > 0 ? ' / ' + formatBytes(d.totalBytes) : '') + '</span>' +
+        '<span>' + escapeHtml(d.url || '') + '</span>' +
+      '</div>';
+
+    if (isCompleted && d.savePath) {
+      const actions = document.createElement('div');
+      actions.className = 'wi-download-actions';
+      const openBtn = document.createElement('button');
+      openBtn.textContent = '在文件夹中显示';
+      openBtn.addEventListener('click', function () { openDownloadInFolder(d); });
+      actions.appendChild(openBtn);
+      item.appendChild(actions);
+    }
+    sidePanelBody.appendChild(item);
+  });
+}
+
+function renderBookmarkList() {
+  if (State.bookmarks.length === 0) {
+    sidePanelBody.innerHTML = '<div class="wi-bm-empty">暂无书签</div>';
+    return;
+  }
+  State.bookmarks.forEach(function (bm) {
+    const item = document.createElement('div');
+    item.className = 'wi-history-item';
+    item.innerHTML =
+      '<span class="wi-history-time">📌</span>' +
+      '<div style="flex:1;overflow:hidden;">' +
+        '<div class="wi-history-text">' + escapeHtml(bm.title) + '</div>' +
+        '<div class="wi-history-url">' + escapeHtml(bm.url) + '</div>' +
+      '</div>';
+    item.addEventListener('click', function () {
+      closeSidePanel();
+      navigateTo(bm.url);
+    });
+    const delBtn = document.createElement('button');
+    delBtn.className = 'wi-tab-close';
+    delBtn.textContent = '×';
+    delBtn.title = '删除书签';
+    delBtn.style.marginLeft = '6px';
+    delBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      removeBookmark(bm.url);
+      renderSidePanel();
+    });
+    item.appendChild(delBtn);
+    sidePanelBody.appendChild(item);
+  });
+}
+
+// ============================================================
+// 菜单
+// ============================================================
+const MENU_ITEMS = [
+  { label: '新建标签页', shortcut: 'Ctrl+T', act: function () { createTab(State.settings.home); } },
+  { label: '关闭当前标签', shortcut: 'Ctrl+W', act: function () { if (State.activeTabId !== null) closeTab(State.activeTabId); } },
+  { sep: true },
+  { label: '历史记录', act: function () { openSidePanel('history'); } },
+  { label: '下载管理', act: function () { openSidePanel('downloads'); } },
+  { label: '书签管理', act: function () { openSidePanel('bookmarks'); } },
+  { sep: true },
+  { label: '重置缩放', shortcut: 'Ctrl+0', act: zoomReset },
+  { label: '切换开发者工具', shortcut: 'F12', act: toggleDevTools },
+  { sep: true },
+  {
+    label: '隐私模式',
+    check: function () { return State.settings.privateMode; },
+    act: function () {
+      State.settings.privateMode = !State.settings.privateMode;
+      saveSettings();
+      updatePrivateBadge();
+      showToast('隐私模式已' + (State.settings.privateMode ? '开启' : '关闭'), 'info');
+      buildMenu();
+    }
+  },
+  {
+    label: '显示书签栏',
+    check: function () { return State.settings.showBookmarkBar; },
+    act: function () {
+      State.settings.showBookmarkBar = !State.settings.showBookmarkBar;
+      saveSettings();
+      updateBookmarkBarVisibility();
+      buildMenu();
+    }
+  },
+  { label: '设置...', act: openSettings },
+  { sep: true },
+  { label: '关于', act: function () {
+    showToast('网络浏览器 v1.0 - HTML/Electron 实现', 'info');
+  } }
+];
+
+function buildMenu() {
+  menuDropdown.innerHTML = '';
+  MENU_ITEMS.forEach(function (it) {
+    if (it.sep) {
+      const sep = document.createElement('div');
+      sep.className = 'wi-menu-separator';
+      menuDropdown.appendChild(sep);
+      return;
+    }
+    const item = document.createElement('div');
+    item.className = 'wi-menu-item';
+    const checked = it.check ? it.check() : false;
+    item.innerHTML =
+      '<span>' + it.label + '</span>' +
+      (it.shortcut ? '<span class="shortcut">' + it.shortcut + '</span>' :
+       (checked ? '<span class="check">✓</span>' : ''));
+    item.addEventListener('click', function () {
+      closeMenu();
+      if (it.act) it.act();
+    });
+    menuDropdown.appendChild(item);
+  });
+}
+
+function toggleMenu() {
+  if (menuDropdown.classList.contains('open')) {
+    closeMenu();
+  } else {
+    buildMenu();
+    menuDropdown.classList.add('open');
+  }
+}
+
+function closeMenu() {
+  menuDropdown.classList.remove('open');
+}
+
+// ============================================================
+// 设置
+// ============================================================
+function openSettings() {
+  settingHome.value = State.settings.home;
+  settingEngine.value = State.settings.searchEngine;
+  settingShowBookmark.checked = State.settings.showBookmarkBar;
+  settingPrivate.checked = State.settings.privateMode;
+  settingsModal.classList.add('open');
+  logAction('打开设置');
+}
+
+function closeSettings() {
+  settingsModal.classList.remove('open');
+}
+
+function applySettings() {
+  State.settings.home = settingHome.value.trim() || 'https://www.bing.com';
+  State.settings.searchEngine = settingEngine.value;
+  State.settings.showBookmarkBar = settingShowBookmark.checked;
+  State.settings.privateMode = settingPrivate.checked;
+  saveSettings();
+
+  searchEngineSelect.value = State.settings.searchEngine;
+  updateBookmarkBarVisibility();
+  updatePrivateBadge();
+  closeSettings();
+  showToast('设置已保存', 'success');
+  logAction('保存设置', JSON.stringify(State.settings));
+}
+
+function updateBookmarkBarVisibility() {
+  if (State.settings.showBookmarkBar) {
+    bookmarkBar.classList.remove('hidden');
+  } else {
+    bookmarkBar.classList.add('hidden');
+  }
+}
+
+function updatePrivateBadge() {
+  if (State.settings.privateMode) {
+    privateBadge.classList.add('active');
+  } else {
+    privateBadge.classList.remove('active');
+  }
+}
+
+// ============================================================
+// 右键菜单
+// ============================================================
+function showContextMenu(x, y) {
+  contextMenu.innerHTML = '';
+  const items = [
+    { label: '后退', act: goBack, disabled: backBtn.disabled },
+    { label: '前进', act: goForward, disabled: forwardBtn.disabled },
+    { label: '刷新', act: reload },
+    { sep: true },
+    { label: '新建标签页', act: function () { createTab(State.settings.home); } },
+    { label: '关闭当前标签', act: function () { if (State.activeTabId !== null) closeTab(State.activeTabId); } },
+    { sep: true },
+    { label: '添加到书签', act: addCurrentBookmark },
+    { label: '历史记录', act: function () { openSidePanel('history'); } },
+    { label: '下载管理', act: function () { openSidePanel('downloads'); } }
+  ];
+  items.forEach(function (it) {
+    if (it.sep) {
+      const sep = document.createElement('div');
+      sep.className = 'wi-menu-separator';
+      contextMenu.appendChild(sep);
+      return;
+    }
+    const di = document.createElement('div');
+    di.className = 'wi-menu-item' + (it.disabled ? ' disabled' : '');
+    di.innerHTML = '<span>' + it.label + '</span>';
+    if (!it.disabled) {
+      di.addEventListener('click', function () {
+        contextMenu.classList.remove('open');
+        if (it.act) it.act();
+      });
+    }
+    contextMenu.appendChild(di);
+  });
+  contextMenu.style.left = x + 'px';
+  contextMenu.style.top = y + 'px';
+  contextMenu.classList.add('open');
+  const rect = contextMenu.getBoundingClientRect();
+  if (rect.right > window.innerWidth) contextMenu.style.left = (x - rect.width) + 'px';
+  if (rect.bottom > window.innerHeight) contextMenu.style.top = (y - rect.height) + 'px';
+}
+
+// ============================================================
+// 事件绑定
+// ============================================================
+
+// 工具栏按钮
+backBtn.addEventListener('click', goBack);
+forwardBtn.addEventListener('click', goForward);
+reloadBtn.addEventListener('click', reload);
+homeBtn.addEventListener('click', navigateHome);
+newTabBtn.addEventListener('click', function () { createTab(State.settings.home); });
+goBtn.addEventListener('click', function () { navigateTo(urlInput.value); });
+bookmarkAddBtn.addEventListener('click', addCurrentBookmark);
+findBtn.addEventListener('click', openFind);
+zoomInBtn.addEventListener('click', zoomIn);
+zoomOutBtn.addEventListener('click', zoomOut);
+devToolsBtn.addEventListener('click', toggleDevTools);
+menuBtn.addEventListener('click', function (e) {
+  e.stopPropagation();
+  toggleMenu();
+});
+
+// 地址栏
+urlInput.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    navigateTo(urlInput.value);
+  } else if (e.key === 'Escape') {
+    const tab = getActiveTab();
+    if (tab) urlInput.value = formatUrlDisplay(tab.url);
+    urlInput.blur();
+  }
+});
+
+// 搜索引擎切换
+searchEngineSelect.addEventListener('change', function () {
+  State.settings.searchEngine = searchEngineSelect.value;
+  saveSettings();
+  showToast('搜索引擎已切换为 ' + SEARCH_ENGINES[State.settings.searchEngine].name, 'info');
+  logAction('切换搜索引擎', State.settings.searchEngine);
+});
+
+// 查找面板
+findInput.addEventListener('input', function () { doFind('next'); });
+findInput.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (e.shiftKey) findPrev(); else findNext();
+  } else if (e.key === 'Escape') {
+    closeFind();
+  }
+});
+document.getElementById('findNextBtn').addEventListener('click', findNext);
+document.getElementById('findPrevBtn').addEventListener('click', findPrev);
+document.getElementById('findCloseBtn').addEventListener('click', closeFind);
+
+// 错误页重试
+errorRetryBtn.addEventListener('click', function () {
+  hideErrorPage();
+  reload();
+});
+
+// 侧边面板
+sidePanelCloseBtn.addEventListener('click', closeSidePanel);
+
+// 设置对话框
+settingsCancelBtn.addEventListener('click', closeSettings);
+settingsSaveBtn.addEventListener('click', applySettings);
+settingsModal.addEventListener('click', function (e) {
+  if (e.target === settingsModal) closeSettings();
+});
+
+// 全局点击关闭菜单
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('.wi-menu')) closeMenu();
+  if (!e.target.closest('.wi-context-menu') && !e.target.closest('[data-context]')) {
+    contextMenu.classList.remove('open');
+  }
+});
+
+// 右键菜单
+contentEl.addEventListener('contextmenu', function (e) {
+  // 仅在非 webview 区域显示自定义菜单
+  if (e.target.closest('webview')) return;
+  e.preventDefault();
+  showContextMenu(e.clientX, e.clientY);
+});
+
+// 全局快捷键
+document.addEventListener('keydown', function (e) {
+  const ctrl = e.ctrlKey || e.metaKey;
+  // 在输入框中不触发标签快捷键
+  const inInput = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable;
+
+  if (ctrl && e.key === 't') {
+    e.preventDefault();
+    createTab(State.settings.home);
+  } else if (ctrl && e.key === 'w') {
+    e.preventDefault();
+    if (State.activeTabId !== null) closeTab(State.activeTabId);
+  } else if (ctrl && e.key === 'd') {
+    e.preventDefault();
+    addCurrentBookmark();
+  } else if (ctrl && e.key === 'f') {
+    e.preventDefault();
+    openFind();
+  } else if (ctrl && e.key === 'l') {
+    e.preventDefault();
+    urlInput.focus();
+    urlInput.select();
+  } else if (ctrl && (e.key === '=' || e.key === '+')) {
+    e.preventDefault();
+    zoomIn();
+  } else if (ctrl && e.key === '-') {
+    e.preventDefault();
+    zoomOut();
+  } else if (ctrl && e.key === '0') {
+    e.preventDefault();
+    zoomReset();
+  } else if (ctrl && e.shiftKey && (e.key === 'N' || e.key === 'n')) {
+    e.preventDefault();
+    State.settings.privateMode = !State.settings.privateMode;
+    saveSettings();
+    updatePrivateBadge();
+    showToast('隐私模式已' + (State.settings.privateMode ? '开启' : '关闭'), 'info');
+  } else if (e.key === 'F3') {
+    e.preventDefault();
+    if (findPanel.classList.contains('open')) {
+      if (e.shiftKey) findPrev(); else findNext();
+    }
+  } else if (e.key === 'F5' || (ctrl && (e.key === 'r' || e.key === 'R'))) {
+    e.preventDefault();
+    reload();
+  } else if (e.key === 'F12') {
+    e.preventDefault();
+    toggleDevTools();
+  } else if (e.key === 'Escape') {
+    if (findPanel.classList.contains('open')) closeFind();
+    else if (sidePanel.classList.contains('open')) closeSidePanel();
+    else if (settingsModal.classList.contains('open')) closeSettings();
+    else if (menuDropdown.classList.contains('open')) closeMenu();
+    else {
+      // 无面板打开时：停止当前标签页加载
+      var _stopTab = getActiveTab();
+      if (_stopTab && _stopTab.isLoading) {
+        try { _stopTab.webview.stop(); } catch (e2) {}
+        showToast('已停止加载', 'info');
+        Log.info('停止加载');
+      }
+    }
+  } else if (e.altKey && e.key === 'ArrowLeft') {
+    e.preventDefault();
+    goBack();
+  } else if (e.altKey && e.key === 'ArrowRight') {
+    e.preventDefault();
+    goForward();
+  } else if (e.altKey && e.key === 'Home') {
+    e.preventDefault();
+    navigateHome();
+  } else if (ctrl && e.key === 'h') {
+    e.preventDefault();
+    openSidePanel('history');
+  } else if (ctrl && e.key === 'j') {
+    e.preventDefault();
+    openSidePanel('downloads');
+  }
+});
+
+// ============================================================
+// 注册帮助内容（typeof 重试机制，等待 crowl-ui.js 异步加载完成）
+// ============================================================
+function registerHelp(opts) {
+  if (typeof window.crowlRegisterHelp === 'function') {
+    window.crowlRegisterHelp(opts);
+    Log.info('帮助内容已注册');
+  } else {
+    Log.debug('crowlRegisterHelp 未就绪，120ms 后重试...');
+    setTimeout(function () { registerHelp(opts); }, 120);
+  }
+}
+
+// ============================================================
+// 初始化
+// ============================================================
+function init() {
+  Log.info('网络浏览器启动');
+  loadState();
+
+  // 应用设置到 UI
+  searchEngineSelect.value = State.settings.searchEngine;
+  updateBookmarkBarVisibility();
+  updatePrivateBadge();
+
+  // 渲染书签栏
+  renderBookmarkBar();
+
+  // 设置下载监听
+  setupDownloadListener();
+
+  // 创建初始标签页 - 加载主页
+  createTab(State.settings.home);
+
+  // 注册帮助内容
+  registerHelp({
+    title: '网络浏览器 帮助',
+    about: {
+      title: '关于网络浏览器',
+      version: 'v1.0',
+      description: '轻量级 Electron 网络浏览器，支持多标签页、书签、隐私模式、下载管理与页内查找。'
+    },
+    shortcuts: [
+      { keys: 'F1',          description: '打开帮助' },
+      { keys: 'Ctrl + T',    description: '新建标签页' },
+      { keys: 'Ctrl + W',    description: '关闭当前标签页' },
+      { keys: 'Ctrl + L',    description: '聚焦地址栏' },
+      { keys: 'Ctrl + R',    description: '刷新当前页' },
+      { keys: 'F5',          description: '刷新当前页' },
+      { keys: 'Esc',         description: '停止加载 / 关闭弹出面板' }
+    ],
+    sections: [
+      {
+        title: '基础操作',
+        content: '在地址栏输入网址或搜索词后回车即可访问；点击 + 按钮新建标签页，点击标签上的 × 关闭标签页。'
+      },
+      {
+        title: '书签',
+        content: '点击地址栏右侧的 ☆ 可将当前页加入书签；书签栏中点击书签快速跳转，悬停后点击 × 删除。'
+      },
+      {
+        title: '隐私模式',
+        content: '点击右上角菜单切换隐私模式，隐私模式下不记录历史与下载。'
+      },
+      {
+        title: '页内查找',
+        content: '按 Ctrl+F 打开页内查找面板，输入关键词后回车定位。'
+      }
+    ]
+  });
+
+  Log.info('网络浏览器就绪');
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+</body>
+</html>

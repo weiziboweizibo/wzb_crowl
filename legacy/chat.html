@@ -1,0 +1,2827 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>聊天 - Crowl</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="frontend/styles.css">
+  <link rel="stylesheet" href="frontend/titlebar.css">
+  <!-- KaTeX 数学公式渲染样式（本地化，保证项目迁移可用） -->
+  <link rel="stylesheet" href="frontend/vendor/katex/katex.min.css">
+  <script src="frontend/click-sound.js"></script>
+  <script src="frontend/titlebar.js"></script>
+  <script src="voice.js"></script>
+  <!-- Markdown + KaTeX 渲染库（本地化） -->
+  <script src="frontend/vendor/marked.min.js"></script>
+  <script src="frontend/vendor/katex/katex.min.js"></script>
+  <script src="frontend/vendor/katex/auto-render.min.js"></script>
+  <style>
+    /* ---- 将原有变量映射到统一浅蓝白配色 ---- */
+    :root {
+      --bg: var(--bg-secondary);
+      --surface: var(--bg-main);
+      --surface-hover: var(--bg-tertiary);
+      --surface-2: var(--bg-secondary);
+      --border: var(--border);
+      --border-strong: var(--primary-light);
+      --text: var(--text-primary);
+      --text-secondary: var(--text-secondary);
+      --text-muted: var(--text-tertiary);
+      --accent: var(--primary);
+      --accent-light: var(--primary-light);
+      --success: var(--success);
+      --warning: var(--warning);
+      --error: var(--error);
+      --info: var(--info);
+      --success-light: var(--success-light);
+      --warning-light: var(--warning-light);
+      --error-light: var(--error-light);
+      --info-light: var(--info-light);
+      --radius-sm: var(--radius-sm);
+      --radius-md: var(--radius-md);
+      --radius-lg: var(--radius-lg);
+      --shadow-sm: var(--shadow-sm);
+      --shadow-md: var(--shadow-md);
+      --shadow-lg: var(--shadow-lg);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: row;
+      overflow: hidden;
+    }
+
+    /* === 左侧栏 === */
+    .sidebar {
+      width: 64px;
+      background: linear-gradient(180deg, var(--bg-main) 0%, var(--bg-secondary) 100%);
+      border-right: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 0;
+      box-shadow: 2px 0 8px rgba(59, 130, 246, 0.04);
+      flex-shrink: 0;
+      transition: width var(--transition-normal);
+      z-index: 100;
+    }
+    .sidebar:hover { width: 180px; }
+    .sidebar:hover .sidebar-nav-label,
+    .sidebar:hover .sidebar-logo-text { opacity: 1; visibility: visible; pointer-events: auto; }
+
+    .sidebar-header {
+      padding: 8px 16px 16px;
+      border-bottom: 1px solid var(--border-light);
+      margin-bottom: 8px;
+    }
+    .sidebar-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .sidebar-logo-icon { font-size: 18px; }
+    .sidebar-logo-text {
+      opacity: 0;
+      transition: opacity var(--transition-normal);
+      white-space: nowrap;
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 0 8px;
+    }
+    .sidebar-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .sidebar-nav-item:hover {
+      background: var(--primary-bg);
+      color: var(--primary);
+    }
+    .sidebar-nav-item.active {
+      background: linear-gradient(135deg, var(--primary-bg) 0%, rgba(59, 130, 246, 0.1) 100%);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+    .sidebar-nav-icon {
+      font-size: 18px;
+      flex-shrink: 0;
+      width: 24px;
+      text-align: center;
+    }
+    .sidebar-nav-label {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity var(--transition-normal), visibility var(--transition-normal);
+    }
+    .sidebar-footer {
+      padding: 0 8px;
+      border-top: 1px solid var(--border-light);
+      padding-top: 8px;
+    }
+
+    /* 动态扩展软件标签 */
+    .dynamic-tool-tabs {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px;
+      border-top: 1px solid var(--border-light);
+      margin-top: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+    .dynamic-tool-tab {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      background: transparent;
+      border: 1px solid transparent;
+    }
+    .dynamic-tool-tab:hover {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary);
+    }
+    .dynamic-tool-tab.active {
+      background: linear-gradient(135deg, var(--primary-bg) 0%, rgba(59, 130, 246, 0.1) 100%);
+      color: var(--primary);
+      border-color: var(--primary-light);
+      box-shadow: var(--shadow-sm);
+    }
+    .dynamic-tool-tab-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .dynamic-tool-tab-icon {
+      font-size: 14px;
+      flex-shrink: 0;
+      width: 18px;
+      text-align: center;
+    }
+    .dynamic-tool-tab-label {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity var(--transition-normal), visibility var(--transition-normal);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sidebar:hover .dynamic-tool-tab-label {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .dynamic-tool-tab-close {
+      width: 16px;
+      height: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      line-height: 1;
+      opacity: 0;
+      transition: opacity 0.15s, background 0.15s, color 0.15s;
+      flex-shrink: 0;
+    }
+    .dynamic-tool-tab:hover .dynamic-tool-tab-close,
+    .dynamic-tool-tab.active .dynamic-tool-tab-close { opacity: 1; }
+    .dynamic-tool-tab-close:hover {
+      background: var(--error-light);
+      color: var(--error);
+    }
+
+    /* === 主内容区 === */
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 多视图面板：聊天/可视化/检测/扩展等在同一窗口内切换 */
+    .view-panel {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      overflow: hidden;
+      height: 100%;
+      width: 100%;
+    }
+    .view-panel.active {
+      display: flex;
+    }
+    .view-panel iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: var(--bg-main);
+    }
+
+    /* 动态扩展软件面板 */
+    .dynamic-tool-panels {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      overflow: hidden;
+      height: 100%;
+      width: 100%;
+    }
+    .dynamic-tool-panels.active {
+      display: flex;
+    }
+    .dynamic-tool-panel {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      overflow: hidden;
+      height: 100%;
+      width: 100%;
+    }
+    .dynamic-tool-panel.active {
+      display: flex;
+    }
+    .dynamic-tool-panel iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: var(--bg-main);
+    }
+
+    .header {
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 15px; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* 头部统一按钮风格 */
+    .mcp-status, .wake-status, .token-speed-btn, .context-btn, .task-btn, .clear-btn {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 12px; font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: var(--radius-sm);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+    .mcp-status:hover, .wake-status:hover, .token-speed-btn:hover, .context-btn:hover, .task-btn:hover, .clear-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+    .mcp-status:active, .wake-status:active, .token-speed-btn:active, .context-btn:active, .task-btn:active, .clear-btn:active {
+      transform: scale(0.97);
+    }
+    .task-btn { padding: 5px 10px; }
+    .task-btn.has-tasks { border-color: var(--primary); color: var(--primary); }
+    .task-icon { font-size: 13px; }
+    .task-text { font-weight: 600; }
+
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--warning);
+      flex-shrink: 0;
+    }
+    .status-dot.ok { background: var(--success); box-shadow: 0 0 4px var(--success); }
+    .status-dot.error { background: var(--error); box-shadow: 0 0 4px var(--error); }
+    .status-dot.init {
+      background: var(--warning);
+      box-shadow: 0 0 4px var(--warning);
+      animation: pulse 1.2s infinite ease-in-out;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.2); }
+    }
+    /* 工具调用时 MCP 状态灯绿色呼吸闪烁 */
+    .status-dot.mcp-tool-active {
+      background: var(--success) !important;
+      box-shadow: 0 0 6px var(--success);
+      animation: greenBreathe 1.5s infinite ease-in-out;
+    }
+    @keyframes greenBreathe {
+      0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 4px var(--success); }
+      50% { opacity: 0.4; transform: scale(1.35); box-shadow: 0 0 12px var(--success); }
+    }
+    .mcp-progress {
+      width: 60px; height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-left: 4px;
+      display: none;
+    }
+    .mcp-progress.show { display: block; }
+    .mcp-progress-bar {
+      height: 100%; width: 0%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width 0.3s ease;
+    }
+
+    /* 语音唤醒状态指示器 */
+    .wake-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+    /* 监听中：蓝色呼吸 */
+    .wake-dot.listening {
+      background: var(--info);
+      box-shadow: 0 0 4px var(--info);
+      animation: wakeListening 1.5s infinite ease-in-out;
+    }
+    @keyframes wakeListening {
+      0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 4px var(--info); }
+      50% { opacity: 0.4; transform: scale(1.4); box-shadow: 0 0 12px var(--info); }
+    }
+    /* 唤醒中（检测到唤醒词）：橙色脉冲 */
+    .wake-dot.waked {
+      background: var(--warning);
+      box-shadow: 0 0 6px var(--warning);
+      animation: wakeWaked 0.8s infinite ease-in-out;
+    }
+    @keyframes wakeWaked {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.6); box-shadow: 0 0 16px var(--warning); }
+    }
+    /* 识别中：绿色闪烁 */
+    .wake-dot.recording {
+      background: var(--success);
+      box-shadow: 0 0 6px var(--success);
+      animation: wakeRecording 1s infinite ease-in-out;
+    }
+    @keyframes wakeRecording {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    /* 思考中：紫色脉冲 */
+    .wake-dot.thinking {
+      background: #a78bfa;
+      box-shadow: 0 0 6px #a78bfa;
+      animation: wakeThinking 1.2s infinite ease-in-out;
+    }
+    @keyframes wakeThinking {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); box-shadow: 0 0 10px #a78bfa; }
+    }
+    /* 说话中：红色呼吸 */
+    .wake-dot.speaking {
+      background: #f87171;
+      box-shadow: 0 0 6px #f87171;
+      animation: wakeSpeaking 1.4s infinite ease-in-out;
+    }
+    @keyframes wakeSpeaking {
+      0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 4px #f87171; }
+      50% { opacity: 0.4; transform: scale(1.3); box-shadow: 0 0 12px #f87171; }
+    }
+
+    /* Token 速度按钮 */
+    .token-speed-btn {
+      font-family: 'SFMono-Regular', Consolas, monospace;
+    }
+    .token-speed-btn.active {
+      background: var(--success-light);
+      border-color: #6ee7b7;
+      animation: tokenActive 1.5s infinite ease-in-out;
+    }
+    @keyframes tokenActive {
+      0%, 100% { background: #d1fae5; }
+      50% { background: #a7f3d0; }
+    }
+    .token-speed-icon {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+    .token-speed-btn.active .token-speed-icon {
+      background: var(--success);
+      box-shadow: 0 0 4px var(--success);
+    }
+    .token-speed-text { font-weight: 500; }
+
+    /* Token 速度详情弹窗 */
+    .token-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1001;
+    }
+    .token-modal-overlay.show { display: flex; }
+    .token-modal {
+      background: var(--surface);
+      width: min(92vw, 720px);
+      max-height: 88vh;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .token-modal-header {
+      padding: 14px 18px;
+      background: var(--surface);
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .token-modal-title { font-size: 15px; font-weight: 600; }
+    .token-modal-close {
+      background: none; border: none; color: var(--text-muted);
+      font-size: 22px; cursor: pointer; line-height: 1;
+      transition: color 0.15s;
+    }
+    .token-modal-close:hover { color: var(--text); }
+    .token-modal-body {
+      flex: 1; overflow-y: auto;
+      padding: 16px 18px;
+      font-size: 12.5px; color: var(--text);
+      background: var(--bg);
+    }
+    /* 任务编排 Modal */
+    .task-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    .task-modal-overlay.show { display: flex; }
+    .task-modal {
+      background: var(--surface);
+      width: min(90vw, 680px);
+      height: min(85vh, 680px);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .task-modal-header {
+      padding: 14px 18px;
+      background: var(--surface);
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .task-modal-title { font-size: 15px; font-weight: 600; }
+    .task-modal-close {
+      background: none; border: none; color: var(--text-muted);
+      font-size: 20px; cursor: pointer; line-height: 1;
+      transition: color 0.15s;
+    }
+    .task-modal-close:hover { color: var(--text); }
+    .task-modal-body {
+      flex: 1; overflow-y: auto;
+      padding: 16px 18px;
+      font-size: 12.5px; color: var(--text);
+      background: var(--bg);
+    }
+    .task-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .task-summary-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      box-shadow: var(--shadow-sm);
+      text-align: center;
+    }
+    .task-summary-label {
+      font-size: 11px; color: var(--text-muted); margin-bottom: 3px;
+    }
+    .task-summary-value {
+      font-size: 18px; font-weight: 600; color: var(--text);
+    }
+    .task-list { display: flex; flex-direction: column; gap: 10px; }
+    .task-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s;
+    }
+    .task-card:hover { border-color: var(--border-strong); }
+    .task-card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .task-card-title {
+      font-size: 13px; font-weight: 600; color: var(--text);
+      flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .task-status-badge {
+      font-size: 10.5px; font-weight: 600;
+      padding: 2px 8px; border-radius: 10px;
+      white-space: nowrap; margin-left: 8px;
+    }
+    .task-status-badge.pending { background: rgba(59,130,246,0.12); color: var(--primary); }
+    .task-status-badge.running { background: rgba(245,158,11,0.12); color: var(--warning); }
+    .task-status-badge.succeeded { background: rgba(34,197,94,0.12); color: var(--success); }
+    .task-status-badge.failed { background: rgba(239,68,68,0.12); color: var(--error); }
+    .task-status-badge.cancelled { background: rgba(107,114,128,0.12); color: var(--text-muted); }
+    .task-card-time {
+      font-size: 11px; color: var(--text-muted); margin-bottom: 4px;
+    }
+    .task-card-content {
+      font-size: 12px; color: var(--text-secondary);
+      line-height: 1.5; margin-bottom: 6px;
+    }
+    .task-card-result {
+      font-size: 11.5px; color: var(--text);
+      background: var(--bg);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      margin-top: 6px;
+      max-height: 120px; overflow-y: auto;
+      line-height: 1.5;
+    }
+    .task-card-actions {
+      display: flex; gap: 8px; margin-top: 8px;
+    }
+    .task-cancel-btn {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--error);
+      color: var(--error);
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .task-cancel-btn:hover { background: rgba(239,68,68,0.08); }
+    .task-empty {
+      text-align: center; padding: 40px 20px;
+      color: var(--text-muted); font-size: 13px;
+    }
+    .token-global-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .token-global-item { text-align: center; }
+    .token-global-label {
+      font-size: 11px; color: var(--text-muted); margin-bottom: 4px;
+    }
+    .token-global-value {
+      font-size: 18px; font-weight: 700;
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      color: var(--accent);
+    }
+    .token-global-value.active { color: var(--success); }
+    .token-global-value.idle { color: var(--text-muted); }
+    .token-global-unit {
+      font-size: 11px; color: var(--text-muted); font-weight: 400;
+      margin-left: 2px;
+    }
+    .token-section-title {
+      font-size: 13px; font-weight: 600;
+      color: var(--text);
+      margin: 16px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .token-section-title:first-of-type { margin-top: 0; }
+    .token-model-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+      padding: 10px 12px;
+      background: var(--surface);
+    }
+    .token-model-item.active {
+      border-color: #6ee7b7;
+      background: #f0fdf4;
+    }
+    .token-model-header {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 6px;
+    }
+    .token-model-name {
+      font-weight: 600; color: var(--text);
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      font-size: 12px;
+    }
+    .token-model-status {
+      margin-left: auto;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .token-model-status.active {
+      background: var(--success-light);
+      color: #047857;
+    }
+    .token-model-status.idle {
+      background: var(--surface-2);
+      color: var(--text-muted);
+    }
+    .token-model-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+      gap: 8px;
+      font-size: 11px;
+    }
+    .token-model-stat { display: flex; flex-direction: column; }
+    .token-model-stat-label { color: var(--text-muted); font-size: 10px; }
+    .token-model-stat-value {
+      color: var(--text); font-weight: 600;
+      font-family: 'SFMono-Regular', Consolas, monospace;
+    }
+    .token-reset-btn {
+      margin-top: 14px; width: 100%;
+      padding: 8px;
+      background: var(--surface);
+      color: var(--error);
+      border: 1px solid var(--error-light);
+      border-radius: var(--radius-sm);
+      font-size: 12px; cursor: pointer;
+      transition: background 0.15s;
+    }
+    .token-reset-btn:hover { background: var(--error-light); }
+    /* 折线图容器 */
+    .token-chart-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .token-chart-title {
+      font-size: 13px; font-weight: 600;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .token-chart-canvas {
+      width: 100%;
+      height: 200px;
+      display: block;
+    }
+
+    /* ===== 设置弹窗（远程模型配置） ===== */
+    .settings-btn {
+      padding: 5px 10px;
+    }
+    .settings-modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.35);
+      align-items: center; justify-content: center;
+      z-index: 1000;
+      backdrop-filter: blur(2px);
+    }
+    .settings-modal-overlay.show { display: flex; }
+    .settings-modal {
+      background: var(--surface);
+      width: min(92vw, 520px);
+      max-height: 88vh;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .settings-modal-header {
+      padding: 14px 18px;
+      background: var(--surface);
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .settings-modal-title { font-size: 15px; font-weight: 600; }
+    .settings-modal-close {
+      background: none; border: none; color: var(--text-muted);
+      font-size: 20px; cursor: pointer; line-height: 1;
+      transition: color 0.15s;
+    }
+    .settings-modal-close:hover { color: var(--text); }
+    .settings-modal-body {
+      flex: 1; overflow-y: auto;
+      padding: 16px 18px;
+      font-size: 12.5px; color: var(--text);
+      background: var(--bg);
+    }
+    .settings-status-bar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .settings-status-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+    .settings-status-dot.remote { background: var(--success); box-shadow: 0 0 6px rgba(16,185,129,0.5); }
+    .settings-status-dot.local { background: var(--warning); box-shadow: 0 0 6px rgba(245,158,11,0.4); }
+    .settings-status-text { font-size: 12.5px; color: var(--text); flex: 1; }
+    .settings-status-badge {
+      font-size: 11px; padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+    .settings-status-badge.remote { background: var(--success-light); color: var(--success); }
+    .settings-status-badge.local { background: var(--warning-light); color: var(--warning); }
+    .settings-form-group {
+      margin-bottom: 14px;
+    }
+    .settings-form-label {
+      display: block;
+      font-size: 12px; font-weight: 600;
+      color: var(--text);
+      margin-bottom: 5px;
+    }
+    .settings-form-hint {
+      font-size: 11px; color: var(--text-muted);
+      margin-top: 3px;
+    }
+    .settings-form-input {
+      width: 100%;
+      padding: 8px 10px;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.15s, box-shadow 0.15s;
+      font-family: inherit;
+    }
+    .settings-form-input:focus {
+      outline: none;
+      border-color: var(--info);
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+    }
+    .settings-form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .settings-toggle {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+    }
+    .settings-toggle:hover { background: var(--surface-hover); }
+    .settings-toggle-switch {
+      width: 36px; height: 20px;
+      background: var(--border-strong);
+      border-radius: 10px;
+      position: relative;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    .settings-toggle-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px;
+      width: 16px; height: 16px;
+      background: var(--surface);
+      border-radius: 50%;
+      transition: transform 0.2s;
+      box-shadow: var(--shadow-sm);
+    }
+    .settings-toggle.on .settings-toggle-switch { background: var(--success); }
+    .settings-toggle.on .settings-toggle-switch::after { transform: translateX(16px); }
+    .settings-toggle-label { font-size: 12.5px; font-weight: 500; color: var(--text); }
+    .settings-actions {
+      display: flex; gap: 10px;
+      margin-top: 18px;
+    }
+    .settings-save-btn {
+      flex: 1;
+      padding: 9px;
+      background: var(--accent);
+      color: var(--surface);
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 13px; font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .settings-save-btn:hover { opacity: 0.9; }
+    .settings-save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .settings-test-btn {
+      padding: 9px 16px;
+      background: var(--surface);
+      color: var(--info);
+      border: 1px solid var(--info-light);
+      border-radius: var(--radius-sm);
+      font-size: 13px; font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .settings-test-btn:hover { background: var(--info-light); }
+    .settings-test-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .settings-save-msg {
+      font-size: 12px;
+      margin-top: 10px;
+      min-height: 16px;
+      text-align: center;
+    }
+    .settings-save-msg.ok { color: var(--success); }
+    .settings-save-msg.err { color: var(--error); }
+
+    /* ===== 部署区域 ===== */
+    .deploy-section {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .deploy-section-title {
+      font-size: 13px; font-weight: 600;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .deploy-status-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .deploy-status-item {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 11.5px;
+      box-shadow: var(--shadow-sm);
+    }
+    .deploy-status-icon {
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; flex-shrink: 0;
+    }
+    .deploy-status-icon.ok { background: var(--success); color: white; }
+    .deploy-status-icon.no { background: var(--text-muted); color: white; }
+    .deploy-status-icon.loading { background: var(--info); color: white; }
+    .deploy-btn {
+      width: 100%;
+      padding: 10px;
+      background: var(--accent);
+      color: var(--surface);
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 13px; font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      margin-top: 4px;
+    }
+    .deploy-btn:hover { opacity: 0.9; }
+    .deploy-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .deploy-progress-container {
+      display: none;
+      margin-top: 12px;
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+    }
+    .deploy-progress-container.show { display: block; }
+    .deploy-progress-bar {
+      width: 100%; height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .deploy-progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 4px;
+      transition: width 0.3s ease;
+      width: 0%;
+    }
+    .deploy-progress-fill.done { background: var(--success); }
+    .deploy-progress-fill.error { background: var(--error); }
+    .deploy-progress-text {
+      font-size: 12px; color: var(--text);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    .deploy-progress-percent {
+      font-size: 11px; color: var(--text-muted);
+      text-align: right;
+    }
+    .deploy-log {
+      max-height: 180px;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      font-size: 10.5px;
+      font-family: 'Consolas', 'Monaco', monospace;
+      color: var(--text-muted);
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+    .deploy-log-line { white-space: pre-wrap; word-break: break-all; }
+    .deploy-log-line.error { color: var(--error); }
+    .deploy-log-line.success { color: var(--success); }
+    .deploy-log-line.stage { color: var(--info); font-weight: 600; }
+
+    /* 清空记忆下拉菜单 */
+    .clear-dropdown { position: relative; display: inline-block; }
+    .clear-menu {
+      position: absolute;
+      right: 0; top: 100%;
+      margin-top: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      z-index: 1000;
+      min-width: 240px;
+      overflow: hidden;
+    }
+    .clear-menu-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: background 0.15s;
+      border-bottom: 1px solid var(--border);
+    }
+    .clear-menu-item:last-child { border-bottom: none; }
+    .clear-menu-item:hover { background: var(--surface-hover); }
+    .clear-menu-item.danger:hover { background: var(--error-light); }
+    .clear-menu-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+    .clear-menu-title { font-size: 13px; font-weight: 600; color: var(--text); }
+    .clear-menu-item.danger .clear-menu-title { color: var(--error); }
+    .clear-menu-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    /* 上下文占用率按钮 */
+    .context-btn { padding: 5px 10px; }
+    .context-ring {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: conic-gradient(var(--success) var(--pct), var(--border) 0);
+      position: relative;
+      flex-shrink: 0;
+    }
+    .context-ring::after {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: 50%;
+      background: var(--surface-2);
+    }
+    .context-text { font-weight: 500; }
+
+    .chat-area {
+      flex: 1; overflow-y: auto;
+      padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 9px 13px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      line-height: 1.45;
+      word-wrap: break-word;
+      box-shadow: var(--shadow-sm);
+    }
+    .msg-user {
+      align-self: flex-end;
+      background: var(--accent);
+      color: var(--surface);
+      border-bottom-right-radius: 3px;
+    }
+    .msg-bot {
+      align-self: flex-start;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 3px;
+    }
+    .msg-system {
+      align-self: center;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      padding: 4px 10px;
+      box-shadow: none;
+    }
+
+    /* 时间线排版 */
+    .timeline { display: flex; flex-direction: column; gap: 6px; }
+
+    /* 可折叠过程区 */
+    .process-section {
+      margin-bottom: 6px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .process-section.collapsed { background: var(--surface-2); }
+    .process-toggle {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      background: var(--surface-2);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s;
+    }
+    .process-toggle:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+    .process-arrow {
+      font-size: 9px;
+      transition: transform 0.2s;
+      display: inline-block;
+      width: 9px;
+    }
+    .process-title { font-weight: 500; }
+    .process-body {
+      display: flex; flex-direction: column; gap: 5px;
+      padding: 5px 8px;
+    }
+    .process-section.collapsed .process-body { display: none; }
+
+    .tl-block { border-radius: var(--radius-sm); overflow: hidden; }
+    .tl-header {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      display: flex; align-items: center; gap: 4px;
+      border-radius: var(--radius-sm);
+    }
+    .tl-icon { font-style: normal; font-size: 12px; }
+    .tl-body {
+      font-size: 12.5px;
+      line-height: 1.45;
+      padding: 5px 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* 思考块 */
+    .tl-thinking .tl-header {
+      color: var(--text-secondary);
+      background: var(--surface-2);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s;
+      gap: 6px;
+    }
+    .tl-thinking .tl-header:hover {
+      background: var(--surface-hover);
+    }
+    .tl-thinking .tl-header .tl-toggle {
+      font-size: 9px;
+      color: var(--text-secondary);
+      transition: transform 0.2s;
+      display: inline-block;
+      width: 9px;
+      flex-shrink: 0;
+    }
+    .tl-thinking.collapsed .tl-header .tl-toggle {
+      transform: rotate(0deg);
+    }
+    .tl-thinking:not(.collapsed) .tl-header .tl-toggle {
+      transform: rotate(90deg);
+    }
+    .tl-thinking.collapsed .tl-body { display: none; }
+    .tl-thinking .tl-body {
+      color: var(--text-secondary);
+      background: var(--bg);
+      border-left: 3px solid var(--border-strong);
+      font-size: 12.5px;
+    }
+
+    /* 工具调用块 - 默认折叠，点击展开 */
+    .tl-tool {
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      background: #fffbeb;
+    }
+    .tl-tool .tl-header {
+      color: #92400e;
+      background: var(--warning-light);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s;
+      gap: 6px;
+    }
+    .tl-tool .tl-header:hover {
+      background: #fef3c7;
+    }
+    .tl-tool .tl-header .tl-toggle {
+      font-size: 9px;
+      color: #92400e;
+      transition: transform 0.2s;
+      display: inline-block;
+      width: 9px;
+      flex-shrink: 0;
+    }
+    .tl-tool.expanded .tl-header .tl-toggle {
+      transform: rotate(90deg);
+    }
+    .tl-tool .tl-header .tl-tool-name {
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .tl-tool .tl-header .tl-tool-summary {
+      font-weight: 400;
+      font-size: 11px;
+      color: #a16207;
+      opacity: 0.85;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-left: 4px;
+    }
+    .tl-tool .tl-header .tl-tool-status {
+      font-size: 10.5px;
+      font-weight: 500;
+      padding: 1px 7px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .tl-tool .tl-header .tl-tool-status.running {
+      background: rgba(245, 158, 11, 0.2);
+      color: #92400e;
+    }
+    .tl-tool .tl-header .tl-tool-status.done {
+      background: rgba(16, 185, 129, 0.15);
+      color: #047857;
+    }
+    .tl-tool .tl-header .tl-tool-status.error {
+      background: rgba(239, 68, 68, 0.15);
+      color: #b91c1c;
+    }
+    .tl-tool .tl-body {
+      background: #fffbeb;
+      border-left: 3px solid var(--warning);
+      font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+      font-size: 11.5px;
+      display: none;
+    }
+    .tl-tool.expanded .tl-body {
+      display: block;
+    }
+    /* 工具进度条 */
+    .tl-tool-progress {
+      height: 3px;
+      background: rgba(245, 158, 11, 0.15);
+      border-radius: 2px;
+      overflow: hidden;
+      margin: 4px 0 2px;
+      display: none;
+    }
+    .tl-tool-progress.show { display: block; }
+    .tl-tool-progress-bar {
+      height: 100%;
+      width: 30%;
+      background: linear-gradient(90deg, #fbbf24, #f59e0b);
+      border-radius: 2px;
+      animation: toolProgress 1.5s ease-in-out infinite;
+    }
+    @keyframes toolProgress {
+      0% { transform: translateX(-100%); width: 30%; }
+      50% { width: 50%; }
+      100% { transform: translateX(300%); width: 30%; }
+    }
+    .tl-tool-meta {
+      display: flex;
+      gap: 10px;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      padding-top: 3px;
+      border-top: 1px dashed rgba(245, 158, 11, 0.2);
+    }
+    .tl-tool-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .tl-tool-args {
+      color: var(--text-muted);
+      padding: 2px 0;
+      word-break: break-all;
+    }
+    .tl-tool-args-label {
+      color: #92400e;
+      font-weight: 600;
+      margin-right: 4px;
+    }
+    .tl-tool-result {
+      color: #047857;
+      padding: 2px 0;
+      word-break: break-all;
+    }
+    .tl-tool-result-label {
+      color: #047857;
+      font-weight: 600;
+      margin-right: 4px;
+    }
+    .tl-tool-result.done { color: #047857; }
+
+    /* 嵌套子对话区（工具内部模型的思考、子工具调用、回复） */
+    .tl-nested-process {
+      margin: 6px 0 4px 4px;
+      padding: 5px 6px;
+      border-left: 2px solid var(--primary-light);
+      background: rgba(241, 245, 249, 0.45);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .tl-nested-process .tl-block {
+      font-size: 11.5px;
+    }
+    .tl-nested-process .tl-header {
+      font-size: 11px;
+      padding: 2px 6px;
+    }
+    .tl-nested-process .tl-body {
+      font-size: 11.5px;
+      padding: 4px 8px;
+      line-height: 1.4;
+    }
+    .tl-nested-process .tl-thinking .tl-body {
+      background: rgba(255, 255, 255, 0.6);
+    }
+    .tl-nested-process .tl-tool {
+      border-color: rgba(245, 158, 11, 0.2);
+      background: rgba(255, 251, 235, 0.7);
+    }
+    .tl-nested-process .tl-tool .tl-body {
+      background: rgba(255, 251, 235, 0.7);
+    }
+    .tl-nested-process .tl-reply .tl-body {
+      background: rgba(255, 255, 255, 0.7);
+    }
+
+    .tl-spinner {
+      width: 10px; height: 10px;
+      border: 2px solid var(--warning);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 4px;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 回复块 */
+    .tl-reply .tl-header {
+      color: var(--text);
+      background: var(--info-light);
+    }
+    .tl-reply .tl-body {
+      color: var(--text);
+      background: var(--surface);
+      border-left: 3px solid var(--info);
+    }
+
+    /* 错误显示 */
+    .tl-error {
+      color: var(--error);
+      font-size: 12px;
+      padding: 4px 8px;
+    }
+
+    /* Markdown 渲染样式（marked + KaTeX，浅蓝白极简风） */
+    .tl-body pre {
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      overflow-x: auto;
+      margin: 5px 0;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .tl-body code {
+      background: var(--surface-2);
+      color: var(--error);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+    }
+    .tl-body pre code {
+      background: none;
+      color: inherit;
+      padding: 0;
+      border-radius: 0;
+      font-size: inherit;
+    }
+    .tl-body strong { color: var(--text); }
+    .tl-body em { color: var(--text-secondary); font-style: italic; }
+
+    /* ---- Markdown 完整渲染样式（marked + KaTeX） ---- */
+    /* 标题 */
+    .tl-body h1, .tl-body h2, .tl-body h3,
+    .tl-body h4, .tl-body h5, .tl-body h6 {
+      color: var(--text);
+      font-weight: 600;
+      line-height: 1.25;
+      margin: 8px 0 4px;
+    }
+    .tl-body h1 { font-size: 17px; padding-bottom: 3px; border-bottom: 1px solid var(--border); }
+    .tl-body h2 { font-size: 15px; padding-bottom: 2px; border-bottom: 1px solid var(--border); }
+    .tl-body h3 { font-size: 14px; }
+    .tl-body h4 { font-size: 13px; }
+    .tl-body h5, .tl-body h6 { font-size: 12.5px; color: var(--text-secondary); }
+    /* 段落 */
+    .tl-body p { margin: 4px 0; line-height: 1.5; }
+    .tl-body p:first-child { margin-top: 0; }
+    .tl-body p:last-child { margin-bottom: 0; }
+    /* 列表 */
+    .tl-body ul, .tl-body ol { margin: 4px 0; padding-left: 22px; }
+    .tl-body li { margin: 2px 0; line-height: 1.45; }
+    .tl-body ul li { list-style: disc; }
+    .tl-body ol li { list-style: decimal; }
+    .tl-body li > ul, .tl-body li > ol { margin: 2px 0; }
+    /* 引用 */
+    .tl-body blockquote {
+      margin: 4px 0;
+      padding: 3px 10px;
+      border-left: 3px solid var(--primary-light);
+      background: var(--surface-2);
+      color: var(--text-secondary);
+      font-style: normal;
+    }
+    .tl-body blockquote p { margin: 2px 0; }
+    /* 分隔线 */
+    .tl-body hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 6px 0;
+    }
+    /* 表格 */
+    .tl-body table {
+      border-collapse: collapse;
+      width: auto;
+      max-width: 100%;
+      margin: 6px 0;
+      font-size: 12px;
+    }
+    .tl-body th, .tl-body td {
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .tl-body th {
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .tl-body tr:nth-child(even) td { background: rgba(241, 245, 249, 0.5); }
+    /* 链接 */
+    .tl-body a {
+      color: var(--primary);
+      text-decoration: none;
+      border-bottom: 1px dashed var(--primary-light);
+    }
+    .tl-body a:hover { border-bottom-style: solid; }
+    /* 删除线（GFM） */
+    .tl-body del { color: var(--text-muted); }
+    /* 图片 */
+    .tl-body img { max-width: 100%; border-radius: var(--radius-sm); margin: 4px 0; }
+
+    /* ---- KaTeX 数学公式样式 ---- */
+    .tl-body .katex { font-size: 1.02em; }
+    .tl-body .katex-display {
+      margin: 6px 0;
+      padding: 6px 10px;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+    .tl-body .katex-display > .katex {
+      white-space: nowrap;
+    }
+    .tl-body code.katex-error {
+      background: var(--error-light);
+      color: var(--error);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      border: 1px solid var(--error);
+    }
+
+    /* 上下文详情弹窗 */
+    .context-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    .context-modal-overlay.show { display: flex; }
+    .context-modal {
+      background: var(--surface);
+      width: min(90vw, 720px);
+      height: min(85vh, 700px);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .context-modal-header {
+      padding: 14px 18px;
+      background: var(--surface);
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .context-modal-title { font-size: 15px; font-weight: 600; }
+    .context-modal-close {
+      background: none; border: none; color: var(--text-muted);
+      font-size: 20px; cursor: pointer; line-height: 1;
+      transition: color 0.15s;
+    }
+    .context-modal-close:hover { color: var(--text); }
+    .context-modal-body {
+      flex: 1; overflow-y: auto;
+      padding: 16px 18px;
+      font-size: 12.5px; color: var(--text);
+      background: var(--bg);
+    }
+    .context-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .context-summary-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .context-summary-label {
+      font-size: 11px; color: var(--text-muted); margin-bottom: 3px;
+    }
+    .context-summary-value {
+      font-size: 14px; font-weight: 600; color: var(--text);
+    }
+    .context-progress-wrap { margin-bottom: 16px; }
+    .context-progress-bar {
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .context-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--success), var(--info));
+      border-radius: 4px;
+      transition: width 0.3s ease;
+    }
+    .context-message {
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .context-message-header {
+      background: var(--surface-2);
+      padding: 6px 10px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      display: flex; gap: 8px;
+      align-items: center;
+    }
+    .context-message-role {
+      font-weight: 600;
+      color: var(--info);
+    }
+    .context-message-tokens {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .context-message-body {
+      padding: 8px 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.55;
+      color: var(--text-secondary);
+      max-height: 160px;
+      overflow-y: auto;
+    }
+    .context-message-body.full { max-height: none; }
+    .context-toggle-full {
+      background: var(--surface-2);
+      border: none;
+      width: 100%;
+      padding: 5px;
+      font-size: 11px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .context-toggle-full:hover { background: var(--surface-hover); color: var(--text-secondary); }
+    .context-compress-hint {
+      background: var(--info-light);
+      border: 1px solid #bfdbfe;
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      color: #1d4ed8;
+      line-height: 1.5;
+    }
+    /* 记忆详情区分区标题 */
+    .memory-section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 18px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .memory-section-title:first-child { margin-top: 0; }
+    .memory-section-count {
+      background: var(--surface-2);
+      color: var(--text-secondary);
+      padding: 1px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    /* 长期记忆统计摘要 */
+    .memory-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .memory-stats-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .memory-stats-label {
+      font-size: 11px; color: var(--text-muted); margin-bottom: 3px;
+    }
+    .memory-stats-value {
+      font-size: 14px; font-weight: 600; color: var(--text);
+    }
+    .memory-stats-value.ok { color: #047857; }
+    .memory-stats-value.disabled { color: var(--text-muted); }
+    .memory-type-breakdown {
+      grid-column: 1 / -1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      display: flex; flex-wrap: wrap; gap: 8px;
+      align-items: center;
+    }
+    .memory-type-breakdown-label {
+      font-size: 11px; color: var(--text-muted); margin-right: 4px;
+    }
+    .memory-type-badge {
+      padding: 2px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .memory-type-badge.episodic { background: #eff6ff; color: #1d4ed8; }
+    .memory-type-badge.semantic { background: #faf5ff; color: #7e22ce; }
+    .memory-type-badge.summary  { background: #fff7ed; color: #c2410c; }
+    .memory-type-badge.unknown  { background: var(--surface-2); color: var(--text-secondary); }
+    /* 长期记忆条目 */
+    .memory-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .memory-item-header {
+      background: var(--surface-2);
+      padding: 8px 12px;
+      display: flex; align-items: center; gap: 8px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .memory-item-header:hover { background: var(--surface-hover); }
+    .memory-item-time {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      white-space: nowrap;
+    }
+    .memory-item-preview {
+      color: var(--text-secondary);
+      font-size: 12px;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .memory-item-importance {
+      font-size: 10.5px;
+      color: #b45309;
+      padding: 1px 6px;
+      background: var(--warning-light);
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    .memory-item-source {
+      font-size: 10px;
+      color: var(--text-muted);
+      padding: 1px 6px;
+      background: var(--surface-2);
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    .memory-item-toggle {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .memory-item.expanded .memory-item-toggle::after { content: '收起'; }
+    .memory-item-toggle::after { content: '展开'; }
+    .memory-item-body {
+      padding: 10px 12px;
+      display: none;
+      border-top: 1px solid var(--border);
+    }
+    .memory-item.expanded .memory-item-body { display: block; }
+    .memory-content {
+      color: var(--text);
+      line-height: 1.6;
+      margin-bottom: 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .memory-meta {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      padding: 8px 10px;
+      background: var(--surface-2);
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .memory-meta-item { display: flex; align-items: center; gap: 4px; }
+    .memory-meta-label { color: var(--text-muted); }
+    .memory-meta-value { color: var(--text); font-weight: 500; }
+    .memory-entities {
+      display: flex; flex-wrap: wrap; gap: 4px;
+      margin-top: 6px;
+    }
+    .memory-entity-tag {
+      background: var(--success-light);
+      color: #047857;
+      padding: 1px 8px;
+      border-radius: 8px;
+      font-size: 10.5px;
+    }
+    .memory-empty-state {
+      text-align: center;
+      padding: 30px 20px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* MCP 详情弹窗 */
+    .mcp-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1001;
+    }
+    .mcp-modal-overlay.show { display: flex; }
+    .mcp-modal {
+      background: var(--surface);
+      width: min(92vw, 760px);
+      height: min(88vh, 760px);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .mcp-modal-header {
+      padding: 14px 18px;
+      background: var(--surface);
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .mcp-modal-title { font-size: 15px; font-weight: 600; }
+    .mcp-modal-close {
+      background: none; border: none; color: var(--text-muted);
+      font-size: 22px; cursor: pointer; line-height: 1;
+      transition: color 0.15s;
+    }
+    .mcp-modal-close:hover { color: var(--text); }
+    .mcp-modal-body {
+      flex: 1; overflow-y: auto;
+      padding: 16px 18px;
+      font-size: 12.5px; color: var(--text);
+      background: var(--bg);
+    }
+    .mcp-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .mcp-summary-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .mcp-summary-label {
+      font-size: 11px; color: var(--text-muted); margin-bottom: 3px;
+    }
+    .mcp-summary-value {
+      font-size: 14px; font-weight: 600; color: var(--text);
+    }
+    .mcp-summary-value.ok { color: #047857; }
+    .mcp-summary-value.error { color: var(--error); }
+    .mcp-summary-value.init { color: #b45309; }
+    .mcp-section-title {
+      font-size: 13px; font-weight: 600;
+      color: var(--text);
+      margin: 18px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .mcp-section-title:first-of-type { margin-top: 0; }
+    .mcp-tool-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 10px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .mcp-tool-header {
+      background: var(--surface-2);
+      padding: 8px 12px;
+      display: flex; align-items: center; gap: 8px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .mcp-tool-header:hover { background: var(--surface-hover); }
+    .mcp-tool-health-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--text-muted);
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.05);
+    }
+    .mcp-tool-health-dot.ok { background: var(--success); box-shadow: 0 0 4px var(--success); }
+    .mcp-tool-health-dot.error { background: var(--error); box-shadow: 0 0 4px var(--error); }
+    .mcp-tool-health-dot.skipped { background: var(--warning); }
+    .mcp-tool-health-dot.unknown { background: var(--text-muted); }
+    .mcp-tool-name {
+      font-weight: 600; color: var(--text); font-size: 12.5px;
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      margin-right: auto;
+    }
+    .mcp-tool-toggle {
+      margin-left: auto;
+      font-size: 11px; color: var(--text-muted);
+    }
+    .mcp-tool-body {
+      padding: 10px 12px;
+      display: none;
+      border-top: 1px solid var(--border);
+    }
+    .mcp-tool-item.expanded .mcp-tool-body { display: block; }
+    .mcp-tool-item.expanded .mcp-tool-toggle::after { content: '收起'; }
+    .mcp-tool-toggle::after { content: '展开'; }
+    .mcp-tool-desc {
+      color: var(--text-secondary); line-height: 1.55;
+      margin-bottom: 10px;
+    }
+    .mcp-tool-params {
+      background: var(--surface-2);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      overflow-x: auto;
+    }
+    .mcp-tool-params-title {
+      font-size: 11px; color: var(--text-muted); margin-bottom: 6px;
+    }
+    .mcp-tool-params pre {
+      margin: 0;
+      font-size: 11px;
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    /* 工具头部统计徽标 */
+    .mcp-tool-badge {
+      margin-left: 8px;
+      margin-right: 8px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 10.5px;
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      background: var(--success-light);
+      color: #047857;
+      white-space: nowrap;
+    }
+    .mcp-tool-badge.has-error {
+      background: var(--error-light);
+      color: var(--error);
+    }
+    .mcp-tool-badge.never {
+      background: var(--surface-2);
+      color: var(--text-muted);
+    }
+    /* 工具统计详情区 */
+    .mcp-tool-stats {
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+    .mcp-tool-stats-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .mcp-tool-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+    }
+    .mcp-stat-cell {
+      background: var(--bg);
+      border-radius: 5px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+    }
+    .mcp-stat-label {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+    .mcp-stat-value {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      font-family: 'SFMono-Regular', Consolas, monospace;
+    }
+    .mcp-stat-value.err { color: var(--error); }
+    .mcp-stat-empty {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-style: italic;
+      padding: 4px 0;
+    }
+    .mcp-stat-result {
+      margin-top: 8px;
+      border-top: 1px dashed var(--border);
+      padding-top: 8px;
+    }
+    .mcp-stat-result pre {
+      margin: 4px 0 0;
+      font-size: 10.5px;
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      color: var(--text-secondary);
+      background: var(--surface);
+      padding: 6px 8px;
+      border-radius: 4px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 100px;
+      overflow-y: auto;
+    }
+    /* 工具健康状态块 */
+    .mcp-tool-health {
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+    .mcp-tool-health-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .mcp-tool-health-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .mcp-tool-health-status {
+      font-weight: 600;
+      font-family: 'SFMono-Regular', Consolas, monospace;
+    }
+    .mcp-tool-health-status.ok { color: var(--success); }
+    .mcp-tool-health-status.error { color: var(--error); }
+    .mcp-tool-health-status.skipped { color: var(--warning); }
+    .mcp-tool-health-status.unknown { color: var(--text-muted); }
+    .mcp-tool-health-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .mcp-tool-health-message {
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--bg);
+      padding: 6px 8px;
+      border-radius: 4px;
+      margin-top: 6px;
+      word-break: break-word;
+    }
+    .mcp-init-log {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .mcp-error-box {
+      background: var(--error-light);
+      border: 1px solid #fecaca;
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      color: var(--error);
+      font-size: 12px;
+      line-height: 1.55;
+      margin-bottom: 14px;
+    }
+    .mcp-empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* 流式输出时消息气泡高亮 */
+    .msg-bot.tool-active {
+      background: #fffbeb;
+      border-left: 3px solid var(--warning);
+    }
+
+    /* 输入区域 */
+    .input-area {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex; gap: 10px; align-items: flex-end;
+      flex-wrap: wrap;
+    }
+    /* 图片预览区 */
+    .image-preview-bar {
+      display: none;
+      flex: 1 1 100%;
+      gap: 8px;
+      padding: 0 0 8px 0;
+      flex-wrap: wrap;
+    }
+    .image-preview-bar.show { display: flex; }
+    .image-preview-item {
+      position: relative;
+      width: 64px; height: 64px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .image-preview-item img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .image-preview-remove {
+      position: absolute;
+      top: 2px; right: 2px;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.6);
+      color: #fff;
+      border: none;
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s;
+    }
+    .image-preview-remove:hover { background: rgba(0,0,0,0.85); }
+    /* 图片上传按钮 */
+    .image-upload-btn {
+      width: 44px; height: 44px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .image-upload-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+    /* 语音输入按钮 */
+    .voice-input-btn {
+      width: 44px; height: 44px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .voice-input-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+    /* 录音中：红色脉冲动画 */
+    .voice-input-btn.recording {
+      background: #fee2e2;
+      border-color: var(--error);
+      color: var(--error);
+      animation: voiceRecording 1.2s infinite ease-in-out;
+    }
+    .voice-input-btn.recording:hover {
+      background: #fecaca;
+    }
+    @keyframes voiceRecording {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    }
+    /* 语音组容器（按钮 + 自动发送开关） */
+    .voice-group {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 3px; flex-shrink: 0;
+    }
+    /* 自动发送开关（紧凑型） */
+    .voice-auto-send-toggle {
+      display: flex; align-items: center; gap: 3px;
+      cursor: pointer; user-select: none;
+      padding: 2px 5px;
+      border-radius: var(--radius-sm);
+      transition: background 0.15s;
+    }
+    .voice-auto-send-toggle:hover { background: var(--surface-hover); }
+    .voice-auto-send-switch {
+      width: 22px; height: 12px;
+      background: var(--border-strong);
+      border-radius: 6px;
+      position: relative;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    .voice-auto-send-switch::after {
+      content: '';
+      position: absolute;
+      top: 1px; left: 1px;
+      width: 10px; height: 10px;
+      background: var(--surface);
+      border-radius: 50%;
+      transition: transform 0.2s;
+      box-shadow: var(--shadow-sm);
+    }
+    .voice-auto-send-toggle.on .voice-auto-send-switch { background: var(--success); }
+    .voice-auto-send-toggle.on .voice-auto-send-switch::after { transform: translateX(10px); }
+    .voice-auto-send-label {
+      font-size: 9px; font-weight: 500;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .voice-auto-send-toggle.on .voice-auto-send-label { color: var(--success); }
+    /* 语音状态条 */
+    .voice-status {
+      display: none; align-items: center; gap: 8px;
+      padding: 6px 12px;
+      background: var(--surface-2);
+      border-top: 1px solid var(--border);
+      font-size: 12px; color: var(--text-secondary);
+    }
+    .voice-status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--info);
+      animation: voiceStatusPulse 1.2s infinite ease-in-out;
+      flex-shrink: 0;
+    }
+    @keyframes voiceStatusPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+    }
+    textarea {
+      flex: 1; resize: none;
+      padding: 10px 13px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 13.5px;
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+      font-family: inherit; line-height: 1.45;
+      max-height: 120px;
+      min-height: 42px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    textarea:focus { border-color: var(--border-strong); box-shadow: 0 0 0 3px rgba(17,24,39,0.06); }
+    button.send-btn {
+      width: 44px; height: 44px;
+      border: none; border-radius: var(--radius-md);
+      background: var(--accent);
+      color: var(--surface);
+      font-size: 18px;
+      cursor: pointer; transition: all 0.15s;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+    button.send-btn:hover { opacity: 0.88; transform: scale(1.05); }
+    button.send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+    /* 停止模式：对话进行中点击可手动终止 */
+    button.send-btn.stop-mode {
+      background: var(--error, #ef4444);
+      animation: stopPulse 1.5s ease-in-out infinite;
+    }
+    @keyframes stopPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+    .typing-indicator {
+      align-self: flex-start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      border-bottom-left-radius: 3px;
+      padding: 12px 16px;
+      display: none;
+      gap: 5px;
+      box-shadow: var(--shadow-sm);
+    }
+    .typing-indicator.show { display: flex; }
+    .dot {
+      width: 7px; height: 7px;
+      background: var(--text-muted);
+      border-radius: 50%;
+      animation: bounce 1.4s infinite ease-in-out both;
+    }
+    .dot:nth-child(1) { animation-delay: -0.32s; }
+    .dot:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes bounce {
+      0%,80%,100% { transform: scale(0); }
+      40% { transform: scale(1); }
+    }
+    /* 滚动条 */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+  </style>
+</head>
+<body>
+  <!-- 左侧栏 -->
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">
+        <span class="sidebar-logo-icon">◆</span>
+        <span class="sidebar-logo-text">Crowl</span>
+      </div>
+    </div>
+    <div class="sidebar-nav">
+      <div class="sidebar-nav-item active" onclick="sidebarNav('chat')" title="聊天">
+        <span class="sidebar-nav-icon">💬</span>
+        <span class="sidebar-nav-label">聊天</span>
+      </div>
+      <div class="sidebar-nav-item" onclick="sidebarNav('visualization')" title="模型工作可视化">
+        <span class="sidebar-nav-icon">📊</span>
+        <span class="sidebar-nav-label">可视化</span>
+      </div>
+      <div class="sidebar-nav-item" onclick="sidebarNav('monitor')" title="检测面板">
+        <span class="sidebar-nav-icon">📡</span>
+        <span class="sidebar-nav-label">检测</span>
+      </div>
+      <div class="sidebar-nav-item" onclick="sidebarNav('intro')" title="简介">
+        <span class="sidebar-nav-icon">📖</span>
+        <span class="sidebar-nav-label">简介</span>
+      </div>
+      <div class="sidebar-nav-item" onclick="sidebarNav('extensions')" title="扩展软件">
+        <span class="sidebar-nav-icon">🧩</span>
+        <span class="sidebar-nav-label">扩展</span>
+      </div>
+    </div>
+    <!-- 动态扩展软件标签容器 -->
+    <div class="dynamic-tool-tabs" id="dynamicToolTabs"></div>
+    <div class="sidebar-footer">
+      <div class="sidebar-nav-item" onclick="sidebarNav('settings')" title="设置">
+        <span class="sidebar-nav-icon">⚙</span>
+        <span class="sidebar-nav-label">设置</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主内容区 -->
+  <div class="main-content">
+    <!-- 聊天面板 -->
+    <div class="view-panel active" id="chat-panel">
+      <div class="header">
+        <span>与助手聊天</span>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <div class="mcp-status" id="serverStatus" title="服务器连接状态（点击查看详情）" onclick="openSettingsModal()" style="cursor:pointer;">
+          <span class="status-dot" id="serverDot"></span>
+          <span id="serverText">服务器检测中...</span>
+        </div>
+        <div class="mcp-status" id="mcpStatus" title="MCP 桌面操作服务状态">
+          <span class="status-dot" id="mcpDot"></span>
+          <span id="mcpText">检测中...</span>
+          <div class="mcp-progress" id="mcpProgress"><div class="mcp-progress-bar" id="mcpProgressBar"></div></div>
+        </div>
+        <div class="wake-status" id="wakeStatus" title="语音唤醒（点击启动/停止）" onclick="toggleWakeWord()">
+          <span class="wake-dot" id="wakeDot"></span>
+          <span id="wakeText">语音唤醒</span>
+        </div>
+        <button class="token-speed-btn" id="tokenSpeedBtn" onclick="openTokenSpeedModal()" title="实时 Token 生成速度（所有模型）">
+          <span class="token-speed-icon" id="tokenSpeedIcon"></span>
+          <span class="token-speed-text" id="tokenSpeedText">-- tok/s</span>
+        </button>
+        <button class="context-btn" id="contextBtn" onclick="toggleContextModal()" title="上下文占用率">
+          <span class="context-ring" id="contextRing"></span>
+          <span class="context-text" id="contextText">--%</span>
+        </button>
+        <button class="task-btn" id="taskBtn" onclick="toggleTaskModal(event)" title="任务编排">
+          <span class="task-icon">📋</span>
+          <span class="task-text" id="taskCount">0</span>
+        </button>
+        <button class="settings-btn" id="settingsBtn" onclick="openSettingsModal()" title="远程模型设置">⚙</button>
+        <button class="clear-btn" id="downloadChatBtn" onclick="downloadChatHistory()" title="下载聊天记录为 Markdown">⬇ 下载</button>
+        <div class="clear-dropdown" id="clearDropdown">
+          <button class="clear-btn" onclick="toggleClearMenu()" title="清空记忆">清空记忆 ▾</button>
+          <div class="clear-menu" id="clearMenu" style="display:none;">
+            <div class="clear-menu-item" onclick="clearShortTerm()">
+              <span class="clear-menu-icon">🗑</span>
+              <div>
+                <div class="clear-menu-title">清空短期记忆</div>
+                <div class="clear-menu-desc">清空对话历史，保留长期记忆</div>
+              </div>
+            </div>
+            <div class="clear-menu-item danger" onclick="clearAllMemory()">
+              <span class="clear-menu-icon">⚠</span>
+              <div>
+                <div class="clear-menu-title">清空全部记忆</div>
+                <div class="clear-menu-desc">清空对话历史和长期记忆</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-area" id="chatArea">
+      <div class="msg msg-system">助手已上线，有什么想聊的吗？</div>
+      <div class="typing-indicator" id="typing"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+    </div>
+
+    <div class="input-area">
+      <div class="image-preview-bar" id="imagePreviewBar"></div>
+      <input type="file" id="imageFileInput" accept="image/*" multiple style="display:none">
+      <button class="image-upload-btn" id="imageUploadBtn" onclick="document.getElementById('imageFileInput').click()" title="上传图片">📎</button>
+      <div class="voice-group">
+        <button class="voice-input-btn" id="voiceInputBtn" onclick="toggleVoiceRecording()" title="语音输入（点击开始录音）"><span id="voiceIcon">🎤</span></button>
+        <div class="voice-auto-send-toggle" id="voiceAutoSendToggle" onclick="toggleVoiceAutoSend()" title="自动发送开关">
+          <div class="voice-auto-send-switch" id="voiceAutoSendSwitch"></div>
+          <span class="voice-auto-send-label">自动</span>
+        </div>
+      </div>
+      <textarea id="inputBox" rows="1" placeholder="输入消息... (Enter发送, Shift+Enter换行，可粘贴图片)" autofocus></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="发送">➤</button>
+    </div>
+    <div class="voice-status" id="voiceStatus">
+      <span class="voice-status-dot"></span>
+      <span id="voiceStatusText">正在录音...</span>
+    </div>
+    </div>
+
+    <!-- 可视化面板 -->
+    <div class="view-panel" id="visualization-panel">
+      <iframe src="visualization.html" data-src="visualization.html" title="模型工作可视化"></iframe>
+    </div>
+
+    <!-- 检测面板 -->
+    <div class="view-panel" id="monitor-panel">
+      <iframe src="monitor.html" data-src="monitor.html" title="检测面板"></iframe>
+    </div>
+
+    <!-- 简介面板 -->
+    <div class="view-panel" id="intro-panel">
+      <iframe src="intro.html" data-src="intro.html" title="简介"></iframe>
+    </div>
+
+    <!-- 扩展软件面板 -->
+    <div class="view-panel" id="extensions-panel">
+      <iframe src="extensions.html" data-src="extensions.html" title="扩展软件"></iframe>
+    </div>
+
+    <!-- 动态扩展软件面板容器 -->
+    <div class="dynamic-tool-panels" id="dynamicToolPanels"></div>
+
+    <!-- 设置面板 -->
+    <div class="view-panel" id="settings-panel">
+      <iframe src="settings.html" data-src="settings.html" title="设置"></iframe>
+    </div>
+  </div>
+
+  <!-- 上下文详情弹窗 -->
+  <div class="context-modal-overlay" id="contextModalOverlay" onclick="closeContextModal(event)">
+    <div class="context-modal" onclick="event.stopPropagation()">
+      <div class="context-modal-header">
+        <div class="context-modal-title">上下文详情</div>
+        <button class="context-modal-close" onclick="closeContextModal()">&times;</button>
+      </div>
+      <div class="context-modal-body" id="contextModalBody">
+        <div class="context-summary">
+          <div class="context-summary-item">
+            <div class="context-summary-label">上下文窗口</div>
+            <div class="context-summary-value" id="ctxWindow">--</div>
+          </div>
+          <div class="context-summary-item">
+            <div class="context-summary-label">已用 Token</div>
+            <div class="context-summary-value" id="ctxTokens">--</div>
+          </div>
+          <div class="context-summary-item">
+            <div class="context-summary-label">消息条数</div>
+            <div class="context-summary-value" id="ctxCount">--</div>
+          </div>
+          <div class="context-summary-item">
+            <div class="context-summary-label">占用率</div>
+            <div class="context-summary-value" id="ctxPercent">--%</div>
+          </div>
+          <div class="context-summary-item">
+            <div class="context-summary-label">压缩率</div>
+            <div class="context-summary-value" id="ctxCompression">--%</div>
+          </div>
+          <div class="context-summary-item">
+            <div class="context-summary-label">压缩后占用率</div>
+            <div class="context-summary-value" id="ctxCompressedPercent">--%</div>
+          </div>
+          <div class="context-summary-item">
+            <div class="context-summary-label">真实 Prompt Tokens</div>
+            <div class="context-summary-value" id="ctxRealPromptTokens">--</div>
+          </div>
+          <div class="context-summary-item">
+            <div class="context-summary-label">真实 Completion Tokens</div>
+            <div class="context-summary-value" id="ctxRealCompletionTokens">--</div>
+          </div>
+          <div class="context-summary-item">
+            <div class="context-summary-label">真实 Total Tokens</div>
+            <div class="context-summary-value" id="ctxRealTotalTokens">--</div>
+          </div>
+        </div>
+        <div class="context-progress-wrap">
+          <div class="context-progress-bar">
+            <div class="context-progress-fill" id="ctxProgressFill" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="context-compress-hint" id="ctxCompressHint">
+          上下文自动压缩已开启。超过 10% 时旧工具结果只保留执行摘要；超过 60% 时旧思考过程会被删除。
+        </div>
+        <div class="memory-section-title">
+          <span>短期记忆 · 对话历史</span>
+          <span class="memory-section-count" id="ctxShortTermCount">0 条</span>
+        </div>
+        <div id="ctxMessages"></div>
+        <div class="memory-section-title">
+          <span>长期记忆 · 向量存储（ChromaDB）</span>
+          <span class="memory-section-count" id="ctxLongTermCount">0 条</span>
+        </div>
+        <div class="memory-stats" id="ctxMemoryStats">
+          <div class="memory-stats-item">
+            <div class="memory-stats-label">总记忆数</div>
+            <div class="memory-stats-value" id="ctxMemTotal">--</div>
+          </div>
+          <div class="memory-stats-item">
+            <div class="memory-stats-label">启用状态</div>
+            <div class="memory-stats-value" id="ctxMemEnabled">--</div>
+          </div>
+          <div class="memory-stats-item">
+            <div class="memory-stats-label">嵌入模型</div>
+            <div class="memory-stats-value" id="ctxMemEmbedModel" style="font-size:11px;">--</div>
+          </div>
+          <div class="memory-stats-item">
+            <div class="memory-stats-label">嵌入维度</div>
+            <div class="memory-stats-value" id="ctxMemEmbedDim">--</div>
+          </div>
+          <div class="memory-type-breakdown" id="ctxMemTypeBreakdown">
+            <span class="memory-type-breakdown-label">按类型分组：</span>
+            <span style="color:#aaa;font-size:11px;">加载中...</span>
+          </div>
+        </div>
+        <div id="ctxMemErrorBox" class="mcp-error-box" style="display:none; margin-bottom:12px;"></div>
+        <div id="ctxLongTermList">正在加载长期记忆...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MCP 详情弹窗 -->
+  <div class="mcp-modal-overlay" id="mcpModalOverlay" onclick="closeMcpModal(event)">
+    <div class="mcp-modal" onclick="event.stopPropagation()">
+      <div class="mcp-modal-header">
+        <div class="mcp-modal-title">MCP 桌面操作服务详情</div>
+        <button class="mcp-modal-close" onclick="closeMcpModal()">&times;</button>
+      </div>
+      <div class="mcp-modal-body" id="mcpModalBody">
+        <div class="mcp-summary">
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">服务状态</div>
+            <div class="mcp-summary-value" id="mcpDetailStatus">--</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">初始化阶段</div>
+            <div class="mcp-summary-value" id="mcpDetailStage">--</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">工具数量</div>
+            <div class="mcp-summary-value" id="mcpDetailToolCount">--</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">初始化进度</div>
+            <div class="mcp-summary-value" id="mcpDetailProgress">--</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">已耗时</div>
+            <div class="mcp-summary-value" id="mcpDetailElapsed">--</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">最后更新</div>
+            <div class="mcp-summary-value" id="mcpDetailUpdated">--</div>
+          </div>
+        </div>
+        <div class="mcp-section-title">工具健康状态</div>
+        <div class="mcp-summary">
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">正常</div>
+            <div class="mcp-summary-value ok" id="mcpHealthOk">0</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">异常</div>
+            <div class="mcp-summary-value error" id="mcpHealthError">0</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">跳过</div>
+            <div class="mcp-summary-value" id="mcpHealthSkipped">0</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">未检查</div>
+            <div class="mcp-summary-value" id="mcpHealthUnknown">0</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">检查时间</div>
+            <div class="mcp-summary-value" id="mcpHealthCheckedAt">--</div>
+          </div>
+        </div>
+        <div class="mcp-section-title">工具调用频率统计</div>
+        <div class="mcp-summary">
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">总调用次数</div>
+            <div class="mcp-summary-value" id="mcpDetailTotalCalls">0 次</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">已调用工具数</div>
+            <div class="mcp-summary-value" id="mcpDetailActiveTools">0 / 0</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">错误次数</div>
+            <div class="mcp-summary-value" id="mcpDetailErrors">0 次</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">统计运行时长</div>
+            <div class="mcp-summary-value" id="mcpDetailUptime">--</div>
+          </div>
+          <div class="mcp-summary-item">
+            <div class="mcp-summary-label">平均调用频率</div>
+            <div class="mcp-summary-value" id="mcpDetailRate">0 次/分</div>
+          </div>
+        </div>
+        <div id="mcpDetailErrorBox" class="mcp-error-box" style="display:none;"></div>
+        <div class="mcp-section-title">可用工具列表</div>
+        <div id="mcpDetailTools">正在加载...</div>
+        <div class="mcp-section-title">初始化日志</div>
+        <div class="mcp-init-log" id="mcpDetailInitLog">暂无日志</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 任务编排弹窗 -->
+  <div class="task-modal-overlay" id="taskModalOverlay" onclick="closeTaskModal(event)">
+    <div class="task-modal" onclick="event.stopPropagation()">
+      <div class="task-modal-header">
+        <div class="task-modal-title">任务编排</div>
+        <button class="task-modal-close" onclick="closeTaskModal()">&times;</button>
+      </div>
+      <div class="task-modal-body" id="taskModalBody">
+        <div class="task-summary" id="taskSummary"></div>
+        <div class="task-list" id="taskList">
+          <div class="task-empty">加载中...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Token 速度详情弹窗 -->
+  <div class="token-modal-overlay" id="tokenModalOverlay" onclick="closeTokenSpeedModal(event)">
+    <div class="token-modal" onclick="event.stopPropagation()">
+      <div class="token-modal-header">
+        <div class="token-modal-title">实时 Token 生成速度</div>
+        <button class="token-modal-close" onclick="closeTokenSpeedModal()">&times;</button>
+      </div>
+      <div class="token-modal-body" id="tokenModalBody">
+        <div class="token-global-card" id="tokenGlobalCard">
+          <div class="token-global-item">
+            <div class="token-global-label">全局实时速度</div>
+            <div class="token-global-value" id="tokenGlobalSpeed">-- <span class="token-global-unit">tok/s</span></div>
+          </div>
+          <div class="token-global-item">
+            <div class="token-global-label">全局平均速度</div>
+            <div class="token-global-value" id="tokenGlobalAvgSpeed">-- <span class="token-global-unit">tok/s</span></div>
+          </div>
+          <div class="token-global-item">
+            <div class="token-global-label">平均输入速度</div>
+            <div class="token-global-value" id="tokenGlobalInputSpeed">-- <span class="token-global-unit">tok/s</span></div>
+          </div>
+          <div class="token-global-item">
+            <div class="token-global-label">状态</div>
+            <div class="token-global-value" id="tokenGlobalStatus">--</div>
+          </div>
+          <div class="token-global-item">
+            <div class="token-global-label">活跃流数</div>
+            <div class="token-global-value" id="tokenGlobalActiveStreams">0</div>
+          </div>
+          <div class="token-global-item">
+            <div class="token-global-label">总调用次数</div>
+            <div class="token-global-value" id="tokenGlobalCalls">0</div>
+          </div>
+          <div class="token-global-item">
+            <div class="token-global-label">总生成 Token</div>
+            <div class="token-global-value" id="tokenGlobalTokens">0</div>
+          </div>
+          <div class="token-global-item">
+            <div class="token-global-label">总输入 Token</div>
+            <div class="token-global-value" id="tokenGlobalPromptTokens">0</div>
+          </div>
+          <div class="token-global-item">
+            <div class="token-global-label">总耗时</div>
+            <div class="token-global-value" id="tokenGlobalElapsed">0 <span class="token-global-unit">秒</span></div>
+          </div>
+        </div>
+        <div class="token-chart-wrap">
+          <div class="token-chart-title">生成速度折线图（最近 20 秒）</div>
+          <canvas class="token-chart-canvas" id="tokenSpeedChart"></canvas>
+        </div>
+        <div class="token-section-title">各模型详情</div>
+        <div id="tokenModelsList">
+          <div style="text-align:center; color:#888; padding:20px;">暂无数据，发送消息后开始统计</div>
+        </div>
+        <button class="token-reset-btn" onclick="resetTokenSpeedStats()">重置统计</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 远程模型设置弹窗 -->
+  <div class="settings-modal-overlay" id="settingsModalOverlay" onclick="closeSettingsModal(event)">
+    <div class="settings-modal" onclick="event.stopPropagation()">
+      <div class="settings-modal-header">
+        <div class="settings-modal-title">远程模型设置</div>
+        <button class="settings-modal-close" onclick="closeSettingsModal()">&times;</button>
+      </div>
+      <div class="settings-modal-body">
+        <div class="settings-status-bar">
+          <span class="settings-status-dot" id="settingsStatusDot"></span>
+          <span class="settings-status-text" id="settingsStatusText">检测中...</span>
+          <span class="settings-status-badge" id="settingsStatusBadge">--</span>
+        </div>
+
+        <div class="settings-toggle" id="settingsEnabledToggle" onclick="toggleSettingsEnabled()">
+          <div class="settings-toggle-switch" id="settingsToggleSwitch"></div>
+          <span class="settings-toggle-label" id="settingsToggleLabel">启用远程模型（默认开启，连不上时自动回退本地）</span>
+        </div>
+
+        <div style="margin-top:16px;">
+          <div class="settings-form-row">
+            <div class="settings-form-group">
+              <label class="settings-form-label">服务器 IP</label>
+              <input type="text" class="settings-form-input" id="settingsHost" placeholder="XXX.XX.XX.XX" autocomplete="off">
+            </div>
+            <div class="settings-form-group">
+              <label class="settings-form-label">端口</label>
+              <input type="number" class="settings-form-input" id="settingsPort" placeholder="9000" min="1" max="65535">
+            </div>
+          </div>
+
+          <div class="settings-form-group">
+            <label class="settings-form-label">模型名称</label>
+            <input type="text" class="settings-form-input" id="settingsModel" placeholder="qwen3.6" autocomplete="off">
+            <div class="settings-form-hint">远程后端部署的模型名（需与 server/backend/config.py 中的 served_name 一致）</div>
+          </div>
+
+          <div class="settings-form-group">
+            <label class="settings-form-label">API Key</label>
+            <input type="text" class="settings-form-input" id="settingsApiKey" placeholder="password" autocomplete="off">
+            <div class="settings-form-hint">统一后端配置的 API Key</div>
+          </div>
+
+          <div class="settings-form-row">
+            <div class="settings-form-group">
+              <label class="settings-form-label">温度 Temperature</label>
+              <input type="number" class="settings-form-input" id="settingsTemp" placeholder="0.7" step="0.1" min="0" max="2">
+            </div>
+            <div class="settings-form-group">
+              <label class="settings-form-label">最大 Token</label>
+              <input type="number" class="settings-form-input" id="settingsMaxTokens" placeholder="2048" min="1">
+            </div>
+          </div>
+
+          <div class="settings-form-row">
+            <div class="settings-form-group">
+              <label class="settings-form-label">上下文窗口</label>
+              <input type="number" class="settings-form-input" id="settingsCtxWindow" placeholder="32768" min="1024">
+            </div>
+            <div class="settings-form-group">
+              <label class="settings-form-label">请求超时（秒）</label>
+              <input type="number" class="settings-form-input" id="settingsTimeout" placeholder="300" min="10">
+            </div>
+          </div>
+
+          <div class="settings-form-row">
+            <div class="settings-form-group">
+              <label class="settings-form-label">重试间隔（秒）</label>
+              <input type="number" class="settings-form-input" id="settingsRetry" placeholder="30" min="5">
+              <div class="settings-form-hint">远程不可用时多久后再次尝试连接</div>
+            </div>
+            <div class="settings-form-group">
+              <label class="settings-form-label">思考过程</label>
+              <div class="settings-toggle" id="settingsThinkingToggle" onclick="toggleSettingsThinking()" style="padding:8px 10px;">
+                <div class="settings-toggle-switch" id="settingsThinkingSwitch"></div>
+                <span class="settings-toggle-label" id="settingsThinkingLabel">启用 thinking</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-actions">
+          <button class="settings-test-btn" id="settingsTestBtn" onclick="testRemoteConnection()">测试连接</button>
+          <button class="settings-save-btn" id="settingsSaveBtn" onclick="saveSettings()">保存设置</button>
+        </div>
+
+        <!-- 服务器部署区域 -->
+        <div class="deploy-section">
+          <div class="deploy-section-title">服务器部署状态</div>
+          <div class="deploy-status-grid" id="deployStatusGrid">
+            <div class="deploy-status-item">
+              <span class="deploy-status-icon loading" id="deployIconBackend">...</span>
+              <span id="deployTextBackend">检测中...</span>
+            </div>
+            <div class="deploy-status-item">
+              <span class="deploy-status-icon loading" id="deployIconCode">...</span>
+              <span id="deployTextCode">代码</span>
+            </div>
+            <div class="deploy-status-item">
+              <span class="deploy-status-icon loading" id="deployIconVllm">...</span>
+              <span id="deployTextVllm">LM Studio</span>
+            </div>
+            <div class="deploy-status-item">
+              <span class="deploy-status-icon loading" id="deployIconModels">...</span>
+              <span id="deployTextModels">模型文件</span>
+            </div>
+          </div>
+
+          <button class="deploy-btn" id="deployBtn" onclick="startDeploy()" disabled>
+            一键部署后端（含模型文件，并行上传）
+          </button>
+
+          <div class="deploy-progress-container" id="deployProgressContainer">
+            <div class="deploy-progress-text" id="deployProgressText">准备中...</div>
+            <div class="deploy-progress-bar">
+              <div class="deploy-progress-fill" id="deployProgressFill"></div>
+            </div>
+            <div class="deploy-progress-percent" id="deployProgressPercent">0%</div>
+            <div class="deploy-log" id="deployLog"></div>
+          </div>
+        </div>
+        <div class="settings-save-msg" id="settingsSaveMsg"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="chat.js"></script>
+</body>
+</html>

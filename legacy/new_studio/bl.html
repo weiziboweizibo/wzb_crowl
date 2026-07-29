@@ -1,0 +1,2194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D 模型查看器 - Crowl</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <!-- 共享点击音效与标题栏脚本 -->
+  <script src="../frontend/click-sound.js"></script>
+  <script src="../frontend/titlebar.js"></script>
+  <style>
+    /* ============================================================
+     * 3D 模型查看器 - 本窗口特有样式
+     * 设计风格：浅蓝白极简风 · 科技感（基于共享设计令牌）
+     * 布局：标题栏(36px) / 工具栏 / 主区域(左面板|3D画布) / 状态栏
+     * 注意：用户原指定 examples/js CDN 路径在 three@0.160.0 已删除，
+     *       改用 ES Modules + importmap（examples/jsm），这是 r150+ 的标准做法。
+     * ============================================================ */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      padding-top: 36px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-family: var(--font-family);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---------- 根容器 ---------- */
+    .bl-root {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* ---------- 工具栏 ---------- */
+    .bl-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 14px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+      border-bottom: 1px solid var(--border-light);
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+      z-index: 10;
+    }
+    .bl-toolbar .btn {
+      padding: 7px 12px;
+      font-size: 12.5px;
+    }
+    .bl-toolbar .toolbar-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+    .bl-toolbar .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .bl-toolbar .toolbar-label {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      margin-right: 2px;
+    }
+    .bl-toolbar .seg-group label {
+      padding: 6px 10px;
+      font-size: 11.5px;
+    }
+
+    /* 开关式按钮（带激活态） */
+    .btn-toggle {
+      background: var(--bg-main);
+      color: var(--text-secondary);
+      border-color: var(--border);
+    }
+    .btn-toggle.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      border-color: transparent;
+      box-shadow: var(--shadow-glow);
+    }
+    .btn-toggle.active::after { display: none; }
+
+    /* ---------- 主区域 ---------- */
+    .bl-main {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* ---------- 左侧面板 ---------- */
+    .bl-sidebar {
+      width: 320px;
+      flex-shrink: 0;
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border-light);
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .bl-sidebar::-webkit-scrollbar { width: 6px; }
+    .bl-sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    .panel-card {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(6px);
+    }
+    .panel-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .panel-title::before {
+      content: '';
+      width: 4px;
+      height: 14px;
+      background: linear-gradient(180deg, var(--primary-light), var(--accent));
+      border-radius: 2px;
+      box-shadow: 0 0 6px var(--primary-glow);
+    }
+    .panel-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .panel-row:last-child { margin-bottom: 0; }
+    .panel-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+    .panel-value {
+      font-size: 12px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-weight: 600;
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 180px;
+    }
+
+    /* 滑块行 */
+    .slider-row {
+      display: grid;
+      grid-template-columns: 70px 1fr 48px;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .slider-row:last-child { margin-bottom: 0; }
+    .slider-row label {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    .slider-row input[type="range"] {
+      width: 100%;
+      height: 4px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--bg-tertiary);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+    .slider-row input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 6px var(--primary-glow);
+      cursor: pointer;
+      border: 2px solid #fff;
+    }
+    .slider-row input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+      border: 2px solid #fff;
+    }
+    .slider-row .slider-val {
+      font-size: 11px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      text-align: right;
+      font-weight: 600;
+    }
+
+    /* 颜色选择器 */
+    .color-row {
+      display: grid;
+      grid-template-columns: 70px 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .color-row label {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    input[type="color"] {
+      width: 100%;
+      height: 28px;
+      padding: 2px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-main);
+      cursor: pointer;
+      outline: none;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch { border: none; border-radius: 4px; }
+
+    /* 模型列表 */
+    .model-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .model-list-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all var(--transition-fast);
+    }
+    .model-list-item:hover {
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+    }
+    .model-list-item.selected {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+      font-weight: 600;
+    }
+    .model-list-item .model-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .model-list-item .model-remove {
+      width: 18px;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      font-size: 14px;
+      transition: all var(--transition-fast);
+    }
+    .model-list-item .model-remove:hover {
+      background: var(--error);
+      color: #fff;
+    }
+    .model-list-empty {
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      text-align: center;
+      padding: 14px 8px;
+      font-style: italic;
+    }
+
+    /* 点光源列表 */
+    .point-light-item {
+      display: grid;
+      grid-template-columns: 32px 1fr 1fr 1fr 24px;
+      gap: 4px;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .point-light-item input[type="color"] {
+      height: 24px;
+      padding: 1px;
+    }
+    .point-light-item input[type="number"] {
+      padding: 4px 6px;
+      font-size: 11px;
+      text-align: center;
+    }
+    .point-light-item .pl-remove {
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      background: var(--bg-tertiary);
+      color: var(--text-tertiary);
+      cursor: pointer;
+      font-size: 12px;
+      transition: all var(--transition-fast);
+    }
+    .point-light-item .pl-remove:hover {
+      background: var(--error);
+      color: #fff;
+    }
+
+    /* ---------- 3D 画布区域 ---------- */
+    .bl-canvas-wrap {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+      background: #0a0e1a;
+      overflow: hidden;
+    }
+    #bl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* 画布上的占位提示 */
+    .canvas-placeholder {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: rgba(255, 255, 255, 0.45);
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .canvas-placeholder.hidden { opacity: 0; }
+    .canvas-placeholder .ph-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+      opacity: 0.6;
+    }
+    .canvas-placeholder .ph-text {
+      font-size: 14px;
+      letter-spacing: 0.5px;
+    }
+    .canvas-placeholder .ph-hint {
+      font-size: 11.5px;
+      margin-top: 6px;
+      opacity: 0.7;
+    }
+
+    /* 画布右下角浮层控制 */
+    .viewport-overlay {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 5;
+    }
+    .viewport-overlay .btn-icon {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.7);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 14px;
+      transition: all var(--transition-fast);
+      backdrop-filter: blur(8px);
+    }
+    .viewport-overlay .btn-icon:hover {
+      background: rgba(59, 130, 246, 0.8);
+      color: #fff;
+      border-color: rgba(59, 130, 246, 0.5);
+      transform: translateY(-1px);
+    }
+    .viewport-overlay .btn-icon.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      box-shadow: 0 0 10px var(--primary-glow);
+    }
+
+    /* 画布左上角信息浮层 */
+    .canvas-info {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.7);
+      color: #cbd5e1;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      z-index: 5;
+      line-height: 1.6;
+    }
+    .canvas-info .ci-label {
+      color: rgba(255, 255, 255, 0.5);
+      margin-right: 6px;
+    }
+
+    /* 加载指示 */
+    .loading-overlay {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.85);
+      color: #fff;
+      padding: 18px 28px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      z-index: 20;
+    }
+    .loading-overlay.show { display: flex; }
+    .loading-overlay .spinner {
+      border-color: rgba(59, 130, 246, 0.2);
+      border-top-color: var(--primary-light);
+    }
+
+    /* ---------- 状态栏 ---------- */
+    .bl-statusbar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 6px 14px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+      border-top: 1px solid var(--border-light);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      height: 28px;
+    }
+    .bl-statusbar .status-section {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .bl-statusbar .status-section.right {
+      margin-left: auto;
+    }
+    .bl-statusbar .status-dot {
+      width: 7px;
+      height: 7px;
+    }
+    .bl-statusbar .status-text {
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      max-width: 480px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .bl-statusbar .status-fps {
+      color: var(--primary);
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+
+    /* ---------- 右键菜单 ---------- */
+    .bl-ctx-menu {
+      position: fixed;
+      z-index: 10002;
+      min-width: 180px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: 0 10px 32px rgba(15, 23, 42, 0.18);
+      padding: 4px 0;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      animation: bl-ctx-in 0.12s ease;
+      user-select: none;
+    }
+    @keyframes bl-ctx-in {
+      from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .bl-ctx-item {
+      padding: 7px 14px;
+      cursor: pointer;
+      transition: background var(--transition-fast), color var(--transition-fast);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bl-ctx-item:hover { background: var(--primary-bg); color: var(--primary-dark); }
+    .bl-ctx-item.disabled { opacity: 0.45; cursor: default; padding-left: 14px; font-weight: 600; color: var(--text-secondary); }
+    .bl-ctx-item.disabled:hover { background: transparent; color: var(--text-secondary); }
+    .bl-ctx-sep { height: 1px; background: var(--border-light); margin: 4px 8px; }
+
+    /* 响应式 */
+    @media (max-width: 1024px) {
+      .bl-sidebar { width: 280px; }
+    }
+    @media (max-width: 768px) {
+      .bl-sidebar { width: 240px; }
+      .bl-toolbar { padding: 8px 10px; gap: 6px; }
+      .bl-toolbar .btn { padding: 6px 8px; font-size: 11.5px; }
+      .bl-toolbar .toolbar-label { display: none; }
+    }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <script src="../frontend/crowl-ui.js"></script>
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <div class="bl-root">
+    <!-- ========== 工具栏 ========== -->
+    <div class="bl-toolbar">
+      <div class="toolbar-group">
+        <button class="btn btn-primary" id="btn-open" title="打开 3D 模型文件 (支持 STL/OBJ/FBX/GLTF/GLB/PLY，可多选)">
+          <span>📂</span> 打开
+        </button>
+        <button class="btn btn-secondary" id="btn-reset" title="重置视角">
+          🔄 重置视角
+        </button>
+      </div>
+      <div class="toolbar-divider"></div>
+      <div class="toolbar-group">
+        <span class="toolbar-label">渲染</span>
+        <div class="seg-group" id="render-mode-group">
+          <input type="radio" name="render-mode" id="rm-solid" value="solid" checked>
+          <label for="rm-solid">实体</label>
+          <input type="radio" name="render-mode" id="rm-wireframe" value="wireframe">
+          <label for="rm-wireframe">线框</label>
+          <input type="radio" name="render-mode" id="rm-points" value="points">
+          <label for="rm-points">点云</label>
+        </div>
+      </div>
+      <div class="toolbar-divider"></div>
+      <div class="toolbar-group">
+        <button class="btn btn-toggle" id="btn-grid" title="地面网格">
+          ▦ 网格
+        </button>
+        <button class="btn btn-toggle" id="btn-axes" title="坐标轴">
+          ✛ 坐标轴
+        </button>
+        <button class="btn btn-toggle" id="btn-normals" title="法线显示">
+          ↗ 法线
+        </button>
+        <button class="btn btn-toggle" id="btn-bbox" title="包围盒">
+          ⬚ 包围盒
+        </button>
+      </div>
+      <div class="toolbar-divider"></div>
+      <div class="toolbar-group">
+        <span class="toolbar-label">相机</span>
+        <div class="seg-group" id="camera-type-group">
+          <input type="radio" name="camera-type" id="ct-perspective" value="perspective" checked>
+          <label for="ct-perspective">透视</label>
+          <input type="radio" name="camera-type" id="ct-orthographic" value="orthographic">
+          <label for="ct-orthographic">正交</label>
+        </div>
+      </div>
+      <div class="toolbar-divider"></div>
+      <div class="toolbar-group">
+        <button class="btn btn-toggle" id="btn-auto-rotate" title="自动旋转">
+          ⟳ 自动旋转
+        </button>
+        <button class="btn btn-secondary" id="btn-bg" title="切换背景">
+          🎨 背景
+        </button>
+        <button class="btn btn-secondary" id="btn-screenshot" title="截图保存为 PNG">
+          📷 截图
+        </button>
+        <button class="btn btn-secondary" id="btn-fullscreen" title="全屏查看">
+          ⛶ 全屏
+        </button>
+      </div>
+    </div>
+
+    <!-- ========== 主区域 ========== -->
+    <div class="bl-main">
+      <!-- 左侧控制面板 -->
+      <aside class="bl-sidebar">
+        <!-- 模型信息 -->
+        <div class="panel-card">
+          <div class="panel-title">模型信息</div>
+          <div class="panel-row">
+            <span class="panel-label">文件名</span>
+            <span class="panel-value" id="info-name">—</span>
+          </div>
+          <div class="panel-row">
+            <span class="panel-label">格式</span>
+            <span class="panel-value" id="info-format">—</span>
+          </div>
+          <div class="panel-row">
+            <span class="panel-label">文件大小</span>
+            <span class="panel-value" id="info-filesize">—</span>
+          </div>
+          <div class="panel-row">
+            <span class="panel-label">顶点数</span>
+            <span class="panel-value" id="info-vertices">—</span>
+          </div>
+          <div class="panel-row">
+            <span class="panel-label">面数</span>
+            <span class="panel-value" id="info-faces">—</span>
+          </div>
+          <div class="panel-row">
+            <span class="panel-label">边数</span>
+            <span class="panel-value" id="info-edges">—</span>
+          </div>
+          <div class="panel-row">
+            <span class="panel-label">尺寸 X</span>
+            <span class="panel-value" id="info-dim-x">—</span>
+          </div>
+          <div class="panel-row">
+            <span class="panel-label">尺寸 Y</span>
+            <span class="panel-value" id="info-dim-y">—</span>
+          </div>
+          <div class="panel-row">
+            <span class="panel-label">尺寸 Z</span>
+            <span class="panel-value" id="info-dim-z">—</span>
+          </div>
+        </div>
+
+        <!-- 已加载模型列表 -->
+        <div class="panel-card">
+          <div class="panel-title">已加载模型 <span style="margin-left:auto;font-size:11px;color:var(--text-tertiary);font-weight:500;" id="model-count">0</span></div>
+          <div class="model-list" id="model-list">
+            <div class="model-list-empty">尚未加载模型</div>
+          </div>
+        </div>
+
+        <!-- 材质 -->
+        <div class="panel-card">
+          <div class="panel-title">材质 (PBR)</div>
+          <div class="color-row">
+            <label>颜色</label>
+            <input type="color" id="mat-color" value="#3b82f6">
+          </div>
+          <div class="slider-row">
+            <label>金属度</label>
+            <input type="range" id="mat-metalness" min="0" max="1" step="0.01" value="0.5">
+            <span class="slider-val" id="mat-metalness-val">0.50</span>
+          </div>
+          <div class="slider-row">
+            <label>粗糙度</label>
+            <input type="range" id="mat-roughness" min="0" max="1" step="0.01" value="0.5">
+            <span class="slider-val" id="mat-roughness-val">0.50</span>
+          </div>
+          <div class="slider-row">
+            <label>透明度</label>
+            <input type="range" id="mat-opacity" min="0" max="1" step="0.01" value="1">
+            <span class="slider-val" id="mat-opacity-val">1.00</span>
+          </div>
+          <div class="panel-row" style="margin-top:6px;">
+            <span class="panel-label">双面渲染</span>
+            <label class="switch">
+              <input type="checkbox" id="mat-doubleside">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+          <div class="panel-row">
+            <span class="panel-label">扁平着色</span>
+            <label class="switch">
+              <input type="checkbox" id="mat-flat">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 光照 -->
+        <div class="panel-card">
+          <div class="panel-title">光照</div>
+          <div class="slider-row">
+            <label>环境光</label>
+            <input type="range" id="light-ambient" min="0" max="2" step="0.01" value="0.4">
+            <span class="slider-val" id="light-ambient-val">0.40</span>
+          </div>
+          <div class="slider-row">
+            <label>方向光</label>
+            <input type="range" id="light-dir-intensity" min="0" max="3" step="0.01" value="1.0">
+            <span class="slider-val" id="light-dir-intensity-val">1.00</span>
+          </div>
+          <div class="slider-row">
+            <label>方向 X</label>
+            <input type="range" id="light-dir-x" min="-20" max="20" step="0.1" value="5">
+            <span class="slider-val" id="light-dir-x-val">5.0</span>
+          </div>
+          <div class="slider-row">
+            <label>方向 Y</label>
+            <input type="range" id="light-dir-y" min="-20" max="20" step="0.1" value="5">
+            <span class="slider-val" id="light-dir-y-val">5.0</span>
+          </div>
+          <div class="slider-row">
+            <label>方向 Z</label>
+            <input type="range" id="light-dir-z" min="-20" max="20" step="0.1" value="5">
+            <span class="slider-val" id="light-dir-z-val">5.0</span>
+          </div>
+          <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+              <span class="panel-label">点光源</span>
+              <button class="btn btn-ghost" id="btn-add-point-light" style="padding:3px 8px;font-size:11px;">+ 添加</button>
+            </div>
+            <div class="point-light-item" style="font-size:10px;color:var(--text-tertiary);margin-bottom:6px;font-weight:600;">
+              <span>颜色</span><span>强度</span><span>X</span><span>距离</span><span></span>
+            </div>
+            <div id="point-lights-list"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 3D 画布 -->
+      <div class="bl-canvas-wrap" id="canvas-wrap">
+        <canvas id="bl-canvas"></canvas>
+
+        <!-- 占位提示 -->
+        <div class="canvas-placeholder" id="canvas-placeholder">
+          <div class="ph-icon">🗂</div>
+          <div class="ph-text">尚未加载 3D 模型</div>
+          <div class="ph-hint">点击工具栏「打开」按钮，或拖拽文件到此区域</div>
+        </div>
+
+        <!-- 画布信息浮层 -->
+        <div class="canvas-info" id="canvas-info">
+          <div><span class="ci-label">FPS:</span><span id="ci-fps">0</span></div>
+          <div><span class="ci-label">模型:</span><span id="ci-models">0</span></div>
+          <div><span class="ci-label">三角面:</span><span id="ci-tris">0</span></div>
+        </div>
+
+        <!-- 加载指示 -->
+        <div class="loading-overlay" id="loading-overlay">
+          <span class="spinner"></span>
+          <span id="loading-text">正在加载模型...</span>
+        </div>
+
+        <!-- 视图浮层按钮 -->
+        <div class="viewport-overlay">
+          <button class="btn-icon" id="vo-fit" title="适配视图">⤢</button>
+          <button class="btn-icon" id="vo-front" title="正视图">▮</button>
+          <button class="btn-icon" id="vo-top" title="顶视图">⊺</button>
+          <button class="btn-icon" id="vo-side" title="侧视图">▯</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 状态栏 ========== -->
+    <div class="bl-statusbar">
+      <div class="status-section">
+        <span class="status-dot" id="status-dot"></span>
+        <span class="status-text" id="status-text">就绪 — 请打开 3D 模型文件</span>
+      </div>
+      <div class="status-section right">
+        <span class="status-fps" id="status-fps">0 FPS</span>
+        <span style="color:var(--text-tertiary);">·</span>
+        <span>WebGL 渲染器</span>
+        <span style="color:var(--text-tertiary);">·</span>
+        <span>Three.js r160</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隐藏的文件输入（用于非 Electron 环境降级） -->
+  <input type="file" id="file-input" multiple
+         accept=".stl,.obj,.fbx,.gltf,.glb,.ply"
+         style="display:none;">
+
+  <!-- ============================================================
+       ES Modules importmap
+       注意：原指定 examples/js 路径在 three@0.160.0 已删除，
+             改用 examples/jsm（ES Modules）方案。
+       ============================================================ -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    /* ============================================================
+     * 3D 模型查看器 - 主逻辑
+     * 基于 Three.js r160（ES Modules）
+     * 功能：多格式加载 / 多模型 / PBR 材质 / 光照 / 截图 / 全屏等
+     * ============================================================ */
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+    import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+    import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
+
+    /* ---------- Electron / Node 模块（nodeIntegration:true） ---------- */
+    let fs = null, path = null, ipcRenderer = null, dialog = null;
+    let isElectron = false;
+    try {
+      if (typeof require === 'function') {
+        fs = require('fs');
+        path = require('path');
+        const electron = require('electron');
+        ipcRenderer = electron.ipcRenderer;
+        // Electron 14+ 移除了 remote，尝试 @electron/remote
+        try { dialog = electron.remote ? electron.remote.dialog : null; } catch (e) {}
+        if (!dialog) {
+          try { dialog = require('@electron/remote').dialog; } catch (e) {}
+        }
+        isElectron = true;
+      }
+    } catch (e) {
+      console.warn('[BL] 非 Electron 环境，部分功能（原生对话框/保存截图）将降级');
+    }
+
+    /* ---------- 统一日志输出 ---------- */
+    const logEl = document.getElementById('status-text');
+    const logDot = document.getElementById('status-dot');
+    function log(msg, type = 'info') {
+      const ts = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      const prefix = `[${ts}]`;
+      const fullMsg = `${prefix} ${msg}`;
+      console.log(`%c[BL] ${fullMsg}`,
+        type === 'error' ? 'color:#EF4444' :
+        type === 'warn'  ? 'color:#F59E0B' :
+        type === 'ok'    ? 'color:#10B981' : 'color:#3B82F6');
+      if (logEl) logEl.textContent = msg;
+      if (logDot) {
+        logDot.className = 'status-dot ' + (
+          type === 'error' ? 'status-error' :
+          type === 'warn'  ? 'status-warning' :
+          type === 'ok'    ? 'status-online' : 'status-online'
+        );
+      }
+    }
+    log('初始化 3D 模型查看器…');
+
+    /* ---------- DOM 引用 ---------- */
+    const $ = (id) => document.getElementById(id);
+    const canvas = $('bl-canvas');
+    const canvasWrap = $('canvas-wrap');
+    const placeholder = $('canvas-placeholder');
+    const loadingOverlay = $('loading-overlay');
+    const loadingText = $('loading-text');
+
+    /* ---------- 全局状态 ---------- */
+    const state = {
+      models: [],              // [{ id, name, format, fileSize, object3D, edges, tris, verts, box, bboxHelper, normalsHelper, pointsObj, wireframeMat }]
+      selectedModelIndex: -1,
+      renderMode: 'solid',     // solid | wireframe | points
+      showGrid: true,
+      showAxes: true,
+      showNormals: false,
+      showBoundingBox: false,
+      autoRotate: false,
+      cameraType: 'perspective',
+      bgIndex: 0,              // 0:dark 1:light 2:gradient
+      material: {
+        color: '#3b82f6',
+        metalness: 0.5,
+        roughness: 0.5,
+        opacity: 1.0,
+        doubleSided: false,
+        flatShading: false
+      },
+      lights: {
+        ambient: null,
+        directional: null,
+        points: []              // [{ light, intensity, color, x, y, z }]
+      },
+      nextModelId: 1
+    };
+
+    /* ---------- Three.js 场景初始化 ---------- */
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0e1a);
+
+    // 雾化（柔和深度感）
+    scene.fog = new THREE.Fog(0x0a0e1a, 50, 500);
+
+    // 相机：透视 + 正交（切换）
+    const aspect = () => canvasWrap.clientWidth / Math.max(1, canvasWrap.clientHeight);
+    const perspCamera = new THREE.PerspectiveCamera(45, aspect(), 0.1, 5000);
+    perspCamera.position.set(8, 6, 12);
+    const orthoFrustrum = 10;
+    const orthoCamera = new THREE.OrthographicCamera(
+      -orthoFrustrum * aspect(), orthoFrustrum * aspect(),
+      orthoFrustrum, -orthoFrustrum,
+      0.1, 5000
+    );
+    orthoCamera.position.set(8, 6, 12);
+    let activeCamera = perspCamera;
+
+    // 渲染器
+    const renderer = new THREE.WebGLRenderer({
+      canvas, antialias: true, preserveDrawingBuffer: true,
+      alpha: false, powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(canvasWrap.clientWidth, canvasWrap.clientHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // 控制器
+    const controls = new OrbitControls(activeCamera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.screenSpacePanning = true;
+    controls.minDistance = 0.1;
+    controls.maxDistance = 1000;
+    controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN
+    };
+
+    // 模型容器
+    const modelGroup = new THREE.Group();
+    scene.add(modelGroup);
+
+    // 网格
+    const gridHelper = new THREE.GridHelper(40, 40, 0x3b82f6, 0x1e293b);
+    gridHelper.material.opacity = 0.4;
+    gridHelper.material.transparent = true;
+    scene.add(gridHelper);
+
+    // 坐标轴
+    const axesHelper = new THREE.AxesHelper(2);
+    scene.add(axesHelper);
+
+    // 光照
+    state.lights.ambient = new THREE.AmbientLight(0xffffff, 0.4);
+    scene.add(state.lights.ambient);
+
+    state.lights.directional = new THREE.DirectionalLight(0xffffff, 1.0);
+    state.lights.directional.position.set(5, 5, 5);
+    state.lights.directional.castShadow = true;
+    state.lights.directional.shadow.mapSize.width = 2048;
+    state.lights.directional.shadow.mapSize.height = 2048;
+    const d = 20;
+    state.lights.directional.shadow.camera.left = -d;
+    state.lights.directional.shadow.camera.right = d;
+    state.lights.directional.shadow.camera.top = d;
+    state.lights.directional.shadow.camera.bottom = -d;
+    state.lights.directional.shadow.camera.near = 0.1;
+    state.lights.directional.shadow.camera.far = 100;
+    scene.add(state.lights.directional);
+    scene.add(state.lights.directional.target);
+
+    // 半球光（增加自然感）
+    const hemiLight = new THREE.HemisphereLight(0xb0c4de, 0x1e293b, 0.3);
+    scene.add(hemiLight);
+
+    log('WebGL 渲染器初始化完成', 'ok');
+
+    /* ---------- 工具函数 ---------- */
+    function formatBytes(bytes) {
+      if (bytes === 0 || bytes == null) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    function formatNumber(n) {
+      if (n == null) return '—';
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(2) + 'K';
+      return n.toLocaleString('en-US');
+    }
+
+    function getExt(filename) {
+      const m = filename.match(/\.([a-z0-9]+)$/i);
+      return m ? m[1].toLowerCase() : '';
+    }
+
+    // 计算几何体的边数（基于索引或位置的唯一边）
+    function countEdges(geometry) {
+      const geo = geometry.index ? geometry.toNonIndexed() : geometry;
+      const pos = geo.attributes.position;
+      if (!pos) return 0;
+      const edgeSet = new Set();
+      const vCount = pos.count;
+      const faceCount = Math.floor(vCount / 3);
+      for (let f = 0; f < faceCount; f++) {
+        const a = f * 3, b = f * 3 + 1, c = f * 3 + 2;
+        const edges = [[a, b], [b, c], [c, a]];
+        for (const [i, j] of edges) {
+          const k1 = Math.min(i, j), k2 = Math.max(i, j);
+          // 使用顶点坐标作为键（避免索引共用问题）
+          const x1 = pos.getX(i), y1 = pos.getY(i), z1 = pos.getZ(i);
+          const x2 = pos.getX(j), y2 = pos.getY(j), z2 = pos.getZ(j);
+          const key = `${x1.toFixed(5)},${y1.toFixed(5)},${z1.toFixed(5)}|${x2.toFixed(5)},${y2.toFixed(5)},${z2.toFixed(5)}`;
+          edgeSet.add(key);
+        }
+      }
+      // 释放临时几何体
+      if (geo !== geometry) geo.dispose();
+      return edgeSet.size;
+    }
+
+    // 统计 object3D 的所有 Mesh 信息
+    function analyzeObject(obj) {
+      let verts = 0, tris = 0, edges = 0;
+      const boxes = [];
+      obj.traverse((child) => {
+        if (child.isMesh && child.geometry) {
+          const g = child.geometry;
+          const vCount = g.attributes.position ? g.attributes.position.count : 0;
+          let tCount;
+          if (g.index) tCount = g.index.count / 3;
+          else tCount = vCount / 3;
+          verts += vCount;
+          tris += Math.floor(tCount);
+          // 包围盒
+          child.geometry.computeBoundingBox();
+          const bb = child.geometry.boundingBox.clone();
+          bb.applyMatrix4(child.matrixWorld);
+          boxes.push(bb);
+        }
+      });
+      // 整体包围盒
+      const box = new THREE.Box3();
+      box.setFromObject(obj);
+      // 边数（合并所有 mesh 的边）
+      try { edges = countEdgesForObj(obj); } catch (e) { edges = Math.floor(tris * 1.5); }
+      return { verts, tris, edges, box };
+    }
+
+    function countEdgesForObj(obj) {
+      let total = 0;
+      obj.traverse((child) => {
+        if (child.isMesh && child.geometry) {
+          total += countEdges(child.geometry);
+        }
+      });
+      return total;
+    }
+
+    /* ---------- 默认材质工厂 ---------- */
+    function createDefaultMaterial() {
+      const m = state.material;
+      return new THREE.MeshStandardMaterial({
+        color: new THREE.Color(m.color),
+        metalness: m.metalness,
+        roughness: m.roughness,
+        opacity: m.opacity,
+        transparent: m.opacity < 1.0,
+        side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+        flatShading: m.flatShading,
+        wireframe: false
+      });
+    }
+
+    // 给一个 object3D 应用材质（递归所有 mesh）
+    function applyMaterialToObject(obj, material) {
+      obj.traverse((child) => {
+        if (child.isMesh) {
+          // 释放旧材质
+          if (child.material) {
+            if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+            else child.material.dispose();
+          }
+          child.material = material.clone();
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+    }
+
+    /* ---------- 居中并缩放模型以适配视图 ---------- */
+    function fitObjectToView(obj) {
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+      // 目标尺寸 ~5 个单位
+      const targetSize = 5;
+      const scale = targetSize / maxDim;
+      obj.scale.multiplyScalar(scale);
+      obj.position.sub(center.multiplyScalar(scale));
+      // 将模型放到地面网格之上（y=0 为地面）
+      const newBox = new THREE.Box3().setFromObject(obj);
+      obj.position.y -= newBox.min.y;
+      return { scale, size, center, newBox };
+    }
+
+    /* ---------- 加载器映射 ---------- */
+    const stlLoader = new STLLoader();
+    const objLoader = new OBJLoader();
+    const fbxLoader = new FBXLoader();
+    const gltfLoader = new GLTFLoader();
+    const plyLoader = new PLYLoader();
+
+    function showLoading(text) {
+      loadingText.textContent = text || '正在加载模型...';
+      loadingOverlay.classList.add('show');
+    }
+    function hideLoading() { loadingOverlay.classList.remove('show'); }
+
+    // 从 ArrayBuffer 加载模型
+    function loadModelFromBuffer(buffer, ext, fileName) {
+      return new Promise((resolve, reject) => {
+        let object3D = null;
+        try {
+          switch (ext) {
+            case 'stl': {
+              const geo = stlLoader.parse(buffer);
+              if (!geo.attributes.normal) geo.computeVertexNormals();
+              object3D = new THREE.Mesh(geo, createDefaultMaterial());
+              break;
+            }
+            case 'obj': {
+              const text = decodeBufferToText(buffer);
+              object3D = objLoader.parse(text);
+              applyMaterialToObject(object3D, createDefaultMaterial());
+              break;
+            }
+            case 'fbx': {
+              object3D = fbxLoader.parse(buffer, '');
+              applyMaterialToObject(object3D, createDefaultMaterial());
+              break;
+            }
+            case 'gltf':
+            case 'glb': {
+              gltfLoader.parse(buffer, '', (gltf) => {
+                object3D = gltf.scene;
+                if (!object3D) { reject(new Error('GLTF 场景为空')); return; }
+                applyMaterialToObject(object3D, createDefaultMaterial());
+                resolve(object3D);
+              }, (err) => reject(err));
+              return; // 异步
+            }
+            case 'ply': {
+              const geo = plyLoader.parse(buffer);
+              if (!geo.attributes.normal) geo.computeVertexNormals();
+              object3D = new THREE.Mesh(geo, createDefaultMaterial());
+              break;
+            }
+            default:
+              reject(new Error(`不支持的格式: .${ext}`));
+              return;
+          }
+          resolve(object3D);
+        } catch (e) {
+          reject(e);
+        }
+      });
+    }
+
+    function decodeBufferToText(buffer) {
+      try {
+        return new TextDecoder('utf-8').decode(buffer);
+      } catch (e) {
+        // 降级
+        let s = '';
+        const arr = new Uint8Array(buffer);
+        for (let i = 0; i < arr.length; i++) s += String.fromCharCode(arr[i]);
+        return s;
+      }
+    }
+
+    /* ---------- 添加模型到场景 ---------- */
+    async function addModelFromFile(file) {
+      // file: Electron 返回的 { path, name } 或 浏览器 File 对象
+      const filePath = file.path || (file.name && isElectron ? file.name : null);
+      const fileName = file.name || (filePath ? path.basename(filePath) : 'unknown');
+      const ext = getExt(fileName);
+      const supportedExts = ['stl', 'obj', 'fbx', 'gltf', 'glb', 'ply'];
+      if (!supportedExts.includes(ext)) {
+        log(`跳过不支持的文件: ${fileName} (.${ext})`, 'warn');
+        return null;
+      }
+
+      showLoading(`正在加载 ${fileName}…`);
+      log(`开始加载模型: ${fileName}`);
+
+      try {
+        let buffer;
+        let fileSize = 0;
+        if (filePath && fs) {
+          // 从本地文件路径读取
+          const data = fs.readFileSync(filePath);
+          fileSize = data.length;
+          buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+        } else if (file.arrayBuffer) {
+          // 浏览器 File 对象
+          const ab = await file.arrayBuffer();
+          buffer = ab;
+          fileSize = ab.byteLength;
+        } else {
+          throw new Error('无法读取文件内容');
+        }
+
+        const object3D = await loadModelFromBuffer(buffer, ext, fileName);
+        if (!object3D) throw new Error('加载结果为空');
+
+        // 居中并缩放
+        const fitInfo = fitObjectToView(object3D);
+
+        // 添加到场景
+        modelGroup.add(object3D);
+
+        // 分析
+        const info = analyzeObject(object3D);
+
+        // 创建辅助显示对象
+        const bboxHelper = new THREE.BoxHelper(object3D, 0x60a5fa);
+        bboxHelper.visible = state.showBoundingBox;
+        scene.add(bboxHelper);
+
+        // 法线辅助（每模型一个，使用 VertexNormalsHelper 的等效实现）
+        const normalsHelper = createNormalsHelper(object3D);
+        normalsHelper.visible = state.showNormals;
+        scene.add(normalsHelper);
+
+        const modelRecord = {
+          id: state.nextModelId++,
+          name: fileName,
+          format: ext.toUpperCase(),
+          fileSize: fileSize,
+          object3D,
+          bboxHelper,
+          normalsHelper,
+          verts: info.verts,
+          tris: info.tris,
+          edges: info.edges,
+          box: info.box,
+          size: info.box.getSize(new THREE.Vector3())
+        };
+        state.models.push(modelRecord);
+        selectModel(state.models.length - 1);
+        refreshModelList();
+        updateCanvasInfo();
+        placeholder.classList.add('hidden');
+
+        // 应用当前渲染模式与材质
+        applyRenderMode(modelRecord);
+
+        log(`加载成功: ${fileName} (${formatNumber(info.verts)} 顶点 / ${formatNumber(info.tris)} 面)`, 'ok');
+        if (window.crowlToast) window.crowlToast(`已加载: ${fileName}`, 'success');
+        // 记录最近打开的文件路径（仅本地文件）
+        if (filePath) pushRecentModel(filePath);
+        return modelRecord;
+      } catch (e) {
+        log(`加载失败 [${fileName}]: ${e.message || e}`, 'error');
+        console.error(e);
+        if (window.crowlToast) window.crowlToast(`加载失败: ${fileName}`, 'error');
+        return null;
+      } finally {
+        hideLoading();
+      }
+    }
+
+    // 简易法线辅助（递归遍历所有 mesh）
+    function createNormalsHelper(obj) {
+      const group = new THREE.Group();
+      const mat = new THREE.LineBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.7 });
+      obj.traverse((child) => {
+        if (child.isMesh && child.geometry && child.geometry.attributes.normal && child.geometry.attributes.position) {
+          const positions = [];
+          const pos = child.geometry.attributes.position;
+          const nor = child.geometry.attributes.normal;
+          const len = 0.15;
+          // 采样以避免过密
+          const step = Math.max(1, Math.floor(pos.count / 2000));
+          for (let i = 0; i < pos.count; i += step) {
+            const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+            const nx = nor.getX(i), ny = nor.getY(i), nz = nor.getZ(i);
+            positions.push(x, y, z, x + nx * len, y + ny * len, z + nz * len);
+          }
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          const lines = new THREE.LineSegments(geo, mat);
+          // 跟随 mesh 变换
+          lines.matrix.copy(child.matrixWorld);
+          lines.matrixAutoUpdate = false;
+          group.add(lines);
+        }
+      });
+      return group;
+    }
+
+    function refreshModelList() {
+      const list = $('model-list');
+      $('model-count').textContent = state.models.length;
+      if (state.models.length === 0) {
+        list.innerHTML = '<div class="model-list-empty">尚未加载模型</div>';
+        return;
+      }
+      list.innerHTML = '';
+      state.models.forEach((m, i) => {
+        const item = document.createElement('div');
+        item.className = 'model-list-item' + (i === state.selectedModelIndex ? ' selected' : '');
+        item.innerHTML = `
+          <span style="font-size:11px;opacity:0.6;font-family:var(--font-mono);">#${i + 1}</span>
+          <span class="model-name" title="${m.name}">${m.name}</span>
+          <span class="model-remove" title="移除">×</span>
+        `;
+        item.addEventListener('click', (e) => {
+          if (e.target.classList.contains('model-remove')) {
+            removeModel(i);
+          } else {
+            selectModel(i);
+          }
+        });
+        list.appendChild(item);
+      });
+    }
+
+    function selectModel(index) {
+      state.selectedModelIndex = index;
+      refreshModelList();
+      updateInfoPanel();
+    }
+
+    function removeModel(index) {
+      const m = state.models[index];
+      if (!m) return;
+      log(`移除模型: ${m.name}`);
+      modelGroup.remove(m.object3D);
+      scene.remove(m.bboxHelper);
+      scene.remove(m.normalsHelper);
+      // 释放资源
+      m.object3D.traverse((c) => {
+        if (c.isMesh) {
+          if (c.geometry) c.geometry.dispose();
+          if (c.material) {
+            if (Array.isArray(c.material)) c.material.forEach(mm => mm.dispose());
+            else c.material.dispose();
+          }
+        }
+      });
+      m.bboxHelper.geometry?.dispose();
+      m.bboxHelper.material?.dispose();
+      m.normalsHelper.traverse((c) => {
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) c.material.dispose();
+      });
+      state.models.splice(index, 1);
+      if (state.selectedModelIndex >= state.models.length) {
+        state.selectedModelIndex = state.models.length - 1;
+      }
+      refreshModelList();
+      updateInfoPanel();
+      updateCanvasInfo();
+      if (state.models.length === 0) {
+        placeholder.classList.remove('hidden');
+        log('所有模型已移除');
+      }
+    }
+
+    function updateInfoPanel() {
+      const m = state.models[state.selectedModelIndex];
+      if (!m) {
+        ['info-name','info-format','info-filesize','info-vertices','info-faces','info-edges',
+         'info-dim-x','info-dim-y','info-dim-z'].forEach(id => $(id).textContent = '—');
+        return;
+      }
+      $('info-name').textContent = m.name;
+      $('info-name').title = m.name;
+      $('info-format').textContent = m.format;
+      $('info-filesize').textContent = formatBytes(m.fileSize);
+      $('info-vertices').textContent = formatNumber(m.verts);
+      $('info-faces').textContent = formatNumber(m.tris);
+      $('info-edges').textContent = formatNumber(m.edges);
+      $('info-dim-x').textContent = m.size.x.toFixed(3);
+      $('info-dim-y').textContent = m.size.y.toFixed(3);
+      $('info-dim-z').textContent = m.size.z.toFixed(3);
+    }
+
+    function updateCanvasInfo() {
+      const totalTris = state.models.reduce((s, m) => s + m.tris, 0);
+      $('ci-models').textContent = state.models.length;
+      $('ci-tris').textContent = formatNumber(totalTris);
+    }
+
+    /* ---------- 文件打开 ---------- */
+    async function openFileDialog() {
+      log('打开文件对话框…');
+      // 优先使用 Electron 原生对话框
+      if (dialog && dialog.showOpenDialog) {
+        try {
+          const result = await dialog.showOpenDialog({
+            title: '选择 3D 模型文件',
+            properties: ['openFile', 'multiSelections'],
+            filters: [
+              { name: '3D 模型', extensions: ['stl', 'obj', 'fbx', 'gltf', 'glb', 'ply'] },
+              { name: '所有文件', extensions: ['*'] }
+            ]
+          });
+          if (result.canceled || !result.filePaths.length) {
+            log('取消选择');
+            return;
+          }
+          for (const fp of result.filePaths) {
+            await addModelFromFile({ path: fp, name: path.basename(fp) });
+          }
+          return;
+        } catch (e) {
+          log('原生对话框失败，降级到文件输入: ' + e.message, 'warn');
+        }
+      }
+      // IPC 方式（如果主进程注册了处理器）
+      if (ipcRenderer && ipcRenderer.invoke) {
+        try {
+          const result = await ipcRenderer.invoke('bl-show-open-dialog', {
+            title: '选择 3D 模型文件',
+            properties: ['openFile', 'multiSelections'],
+            filters: [
+              { name: '3D 模型', extensions: ['stl', 'obj', 'fbx', 'gltf', 'glb', 'ply'] }
+            ]
+          });
+          if (result && result.filePaths && result.filePaths.length) {
+            for (const fp of result.filePaths) {
+              await addModelFromFile({ path: fp, name: path.basename(fp) });
+            }
+            return;
+          }
+        } catch (e) {
+          // 继续 fallback
+        }
+      }
+      // 降级：触发文件输入
+      $('file-input').click();
+    }
+
+    $('btn-open').addEventListener('click', openFileDialog);
+
+    $('file-input').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const f of files) await addModelFromFile(f);
+      e.target.value = '';
+    });
+
+    /* ---------- 拖拽打开 ---------- */
+    canvasWrap.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      canvasWrap.style.boxShadow = 'inset 0 0 0 2px var(--primary)';
+    });
+    canvasWrap.addEventListener('dragleave', () => {
+      canvasWrap.style.boxShadow = '';
+    });
+    canvasWrap.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      canvasWrap.style.boxShadow = '';
+      const files = Array.from(e.dataTransfer.files || []);
+      for (const f of files) {
+        // Electron File 对象有 path 属性
+        await addModelFromFile({ path: f.path, name: f.name, arrayBuffer: () => f.arrayBuffer() });
+      }
+    });
+
+    /* ---------- 重置视角 ---------- */
+    function resetView() {
+      log('重置视角');
+      // 适配所有模型
+      if (state.models.length === 0) {
+        activeCamera.position.set(8, 6, 12);
+        controls.target.set(0, 0, 0);
+        controls.update();
+        return;
+      }
+      const box = new THREE.Box3();
+      state.models.forEach(m => box.union(m.box));
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+      const dist = maxDim * 2.5;
+      activeCamera.position.set(center.x + dist, center.y + dist, center.z + dist);
+      controls.target.copy(center);
+      controls.update();
+    }
+    $('btn-reset').addEventListener('click', resetView);
+
+    function fitView() {
+      resetView();
+      log('适配视图');
+    }
+    $('vo-fit').addEventListener('click', fitView);
+
+    // 视图方向
+    function setViewDirection(dir) {
+      if (state.models.length > 0) {
+        const box = new THREE.Box3();
+        state.models.forEach(m => box.union(m.box));
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const dist = Math.max(size.x, size.y, size.z, 0.001) * 2.5;
+        const positions = {
+          front: [0, 0, dist],
+          top:   [0, dist, 0.001],
+          side:  [dist, 0, 0]
+        };
+        const p = positions[dir] || positions.front;
+        activeCamera.position.set(center.x + p[0], center.y + p[1], center.z + p[2]);
+        controls.target.copy(center);
+        controls.update();
+        log(`切换到${dir === 'front' ? '正' : dir === 'top' ? '顶' : '侧'}视图`);
+      }
+    }
+    $('vo-front').addEventListener('click', () => setViewDirection('front'));
+    $('vo-top').addEventListener('click', () => setViewDirection('top'));
+    $('vo-side').addEventListener('click', () => setViewDirection('side'));
+
+    /* ---------- 渲染模式 ---------- */
+    function setRenderMode(mode) {
+      state.renderMode = mode;
+      log(`渲染模式: ${mode === 'solid' ? '实体' : mode === 'wireframe' ? '线框' : '点云'}`);
+      state.models.forEach((m) => {
+        applyRenderMode(m);
+      });
+    }
+
+    function applyRenderMode(modelRecord) {
+      const obj = modelRecord.object3D;
+      // 清除之前可能添加的 points 对象（仅释放材质，几何体由 mesh 持有）
+      if (modelRecord.pointsObj) {
+        obj.remove(modelRecord.pointsObj);
+        modelRecord.pointsObj.traverse((c) => {
+          if (c.isPoints && c.material) c.material.dispose();
+        });
+        modelRecord.pointsObj = null;
+      }
+      obj.traverse((child) => {
+        if (child.isMesh) {
+          if (state.renderMode === 'wireframe') {
+            child.visible = true;
+            if (child.material) {
+              child.material.wireframe = true;
+              child.material.transparent = true;
+              child.material.opacity = 1.0;
+            }
+          } else if (state.renderMode === 'solid') {
+            child.visible = true;
+            if (child.material) {
+              child.material.wireframe = false;
+              child.material.opacity = state.material.opacity;
+              child.material.transparent = state.material.opacity < 1.0;
+            }
+          } else if (state.renderMode === 'points') {
+            child.visible = false;
+          }
+        }
+      });
+      if (state.renderMode === 'points') {
+        // 为每个 mesh 创建 Points 对象
+        const pointsGroup = new THREE.Group();
+        obj.traverse((child) => {
+          if (child.isMesh && child.geometry) {
+            const pmat = new THREE.PointsMaterial({
+              color: new THREE.Color(state.material.color),
+              size: 0.04,
+              sizeAttenuation: true,
+              transparent: true,
+              opacity: state.material.opacity
+            });
+            const points = new THREE.Points(child.geometry, pmat);
+            points.matrix.copy(child.matrixWorld);
+            points.matrixAutoUpdate = false;
+            pointsGroup.add(points);
+          }
+        });
+        obj.add(pointsGroup);
+        modelRecord.pointsObj = pointsGroup;
+      }
+      // 更新包围盒
+      if (modelRecord.bboxHelper) modelRecord.bboxHelper.update();
+    }
+
+    document.querySelectorAll('input[name="render-mode"]').forEach(r => {
+      r.addEventListener('change', (e) => setRenderMode(e.target.value));
+    });
+
+    /* ---------- 显示开关 ---------- */
+    function toggleButton(btn, active) {
+      if (active) btn.classList.add('active');
+      else btn.classList.remove('active');
+    }
+
+    $('btn-grid').addEventListener('click', () => {
+      state.showGrid = !state.showGrid;
+      gridHelper.visible = state.showGrid;
+      toggleButton($('btn-grid'), state.showGrid);
+      log(`地面网格: ${state.showGrid ? '开' : '关'}`);
+    });
+    toggleButton($('btn-grid'), state.showGrid);
+
+    $('btn-axes').addEventListener('click', () => {
+      state.showAxes = !state.showAxes;
+      axesHelper.visible = state.showAxes;
+      toggleButton($('btn-axes'), state.showAxes);
+      log(`坐标轴: ${state.showAxes ? '开' : '关'}`);
+    });
+    toggleButton($('btn-axes'), state.showAxes);
+
+    $('btn-normals').addEventListener('click', () => {
+      state.showNormals = !state.showNormals;
+      state.models.forEach(m => { if (m.normalsHelper) m.normalsHelper.visible = state.showNormals; });
+      toggleButton($('btn-normals'), state.showNormals);
+      log(`法线显示: ${state.showNormals ? '开' : '关'}`);
+    });
+
+    $('btn-bbox').addEventListener('click', () => {
+      state.showBoundingBox = !state.showBoundingBox;
+      state.models.forEach(m => { if (m.bboxHelper) m.bboxHelper.visible = state.showBoundingBox; });
+      toggleButton($('btn-bbox'), state.showBoundingBox);
+      log(`包围盒: ${state.showBoundingBox ? '开' : '关'}`);
+    });
+
+    /* ---------- 相机类型切换 ---------- */
+    function switchCamera(type) {
+      const oldPos = activeCamera.position.clone();
+      const oldTarget = controls.target.clone();
+      activeCamera = (type === 'orthographic') ? orthoCamera : perspCamera;
+      activeCamera.position.copy(oldPos);
+      // 同步正交相机的缩放
+      if (type === 'orthographic') {
+        // 根据距离调整 frustrum
+        const dist = activeCamera.position.distanceTo(oldTarget);
+        const f = Math.max(2, dist * 0.5);
+        orthoCamera.left = -f * aspect();
+        orthoCamera.right = f * aspect();
+        orthoCamera.top = f;
+        orthoCamera.bottom = -f;
+        orthoCamera.updateProjectionMatrix();
+      }
+      controls.object = activeCamera;
+      controls.target.copy(oldTarget);
+      controls.update();
+      log(`相机类型: ${type === 'perspective' ? '透视投影' : '正交投影'}`);
+    }
+    document.querySelectorAll('input[name="camera-type"]').forEach(r => {
+      r.addEventListener('change', (e) => switchCamera(e.target.value));
+    });
+
+    /* ---------- 自动旋转 ---------- */
+    $('btn-auto-rotate').addEventListener('click', () => {
+      state.autoRotate = !state.autoRotate;
+      controls.autoRotate = state.autoRotate;
+      controls.autoRotateSpeed = 1.5;
+      toggleButton($('btn-auto-rotate'), state.autoRotate);
+      log(`自动旋转: ${state.autoRotate ? '开' : '关'}`);
+    });
+
+    /* ---------- 背景切换 ---------- */
+    const bgPresets = [
+      { name: '深色', color: 0x0a0e1a, fog: 0x0a0e1a },
+      { name: '浅色', color: 0xf8fafc, fog: 0xf8fafc },
+      { name: '渐变', color: null, fog: 0x1e293b }
+    ];
+
+    function applyBackground(idx) {
+      state.bgIndex = idx;
+      const preset = bgPresets[idx];
+      if (preset.color !== null) {
+        scene.background = new THREE.Color(preset.color);
+        scene.fog.color.setHex(preset.fog);
+      } else {
+        // 渐变背景：用 CanvasTexture
+        const cnv = document.createElement('canvas');
+        cnv.width = 512; cnv.height = 512;
+        const ctx = cnv.getContext('2d');
+        const grad = ctx.createRadialGradient(256, 256, 50, 256, 256, 400);
+        grad.addColorStop(0, '#1e3a5f');
+        grad.addColorStop(0.5, '#0f172a');
+        grad.addColorStop(1, '#020617');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+        const tex = new THREE.CanvasTexture(cnv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        scene.background = tex;
+        scene.fog.color.setHex(preset.fog);
+      }
+      log(`背景: ${preset.name}`);
+    }
+
+    $('btn-bg').addEventListener('click', () => {
+      const next = (state.bgIndex + 1) % bgPresets.length;
+      applyBackground(next);
+    });
+
+    /* ---------- 截图保存 ---------- */
+    function saveScreenshot() {
+      log('正在截图…');
+      try {
+        // 强制渲染一帧
+        renderer.render(scene, activeCamera);
+        const dataURL = canvas.toDataURL('image/png');
+        const ts = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const fileName = `3d_viewer_${ts.getFullYear()}${pad(ts.getMonth()+1)}${pad(ts.getDate())}_${pad(ts.getHours())}${pad(ts.getMinutes())}${pad(ts.getSeconds())}.png`;
+
+        // 优先用 Electron 保存对话框
+        if (dialog && dialog.showSaveDialog) {
+          dialog.showSaveDialog({
+            title: '保存截图',
+            defaultPath: fileName,
+            filters: [{ name: 'PNG 图片', extensions: ['png'] }]
+          }).then(result => {
+            if (result.canceled || !result.filePath) {
+              log('取消保存截图');
+              if (window.crowlToast) window.crowlToast('已取消截图保存', 'info');
+              return;
+            }
+            const base64 = dataURL.replace(/^data:image\/png;base64,/, '');
+            fs.writeFileSync(result.filePath, Buffer.from(base64, 'base64'));
+            log(`截图已保存: ${result.filePath}`, 'ok');
+            if (window.crowlToast) window.crowlToast('截图已保存', 'success');
+          }).catch(e => {
+            log('保存截图失败: ' + e.message, 'error');
+            if (window.crowlToast) window.crowlToast('保存截图失败：' + e.message, 'error');
+            downloadDataURL(dataURL, fileName);
+          });
+        } else {
+          downloadDataURL(dataURL, fileName);
+          log(`截图已下载: ${fileName}`, 'ok');
+          if (window.crowlToast) window.crowlToast('截图已下载', 'success');
+        }
+      } catch (e) {
+        log('截图失败: ' + e.message, 'error');
+        if (window.crowlToast) window.crowlToast('截图失败：' + e.message, 'error');
+      }
+    }
+    $('btn-screenshot').addEventListener('click', saveScreenshot);
+
+    function downloadDataURL(dataURL, fileName) {
+      const a = document.createElement('a');
+      a.href = dataURL;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    /* ---------- 全屏 ---------- */
+    $('btn-fullscreen').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().then(() => {
+          log('进入全屏');
+        }).catch(e => log('全屏失败: ' + e.message, 'error'));
+      } else {
+        document.exitFullscreen();
+        log('退出全屏');
+      }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      // 全屏切换后重新计算尺寸
+      setTimeout(onResize, 100);
+    });
+
+    /* ---------- 材质控制 ---------- */
+    function applyMaterialToAll() {
+      const m = state.material;
+      state.models.forEach((rec) => {
+        rec.object3D.traverse((child) => {
+          if (child.isMesh && child.material) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach(mm => updateMaterialProps(mm, m));
+            } else {
+              updateMaterialProps(child.material, m);
+            }
+          }
+        });
+        // 更新点云材质
+        if (rec.pointsObj) {
+          rec.pointsObj.traverse((c) => {
+            if (c.isPoints && c.material) {
+              c.material.color.set(m.color);
+              c.material.opacity = m.opacity;
+              c.material.transparent = m.opacity < 1.0;
+            }
+          });
+        }
+        if (rec.bboxHelper) rec.bboxHelper.update();
+      });
+    }
+
+    function updateMaterialProps(mat, m) {
+      mat.color.set(m.color);
+      mat.metalness = m.metalness;
+      mat.roughness = m.roughness;
+      mat.opacity = m.opacity;
+      mat.transparent = m.opacity < 1.0 || mat.transparent;
+      mat.side = m.doubleSided ? THREE.DoubleSide : THREE.FrontSide;
+      mat.flatShading = m.flatShading;
+      mat.needsUpdate = true;
+    }
+
+    $('mat-color').addEventListener('input', (e) => {
+      state.material.color = e.target.value;
+      applyMaterialToAll();
+    });
+    function bindSlider(id, valId, key, formatter) {
+      const slider = $(id);
+      const valEl = $(valId);
+      slider.addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        state.material[key] = v;
+        valEl.textContent = formatter ? formatter(v) : v.toFixed(2);
+        applyMaterialToAll();
+      });
+    }
+    bindSlider('mat-metalness', 'mat-metalness-val', 'metalness');
+    bindSlider('mat-roughness', 'mat-roughness-val', 'roughness');
+    bindSlider('mat-opacity', 'mat-opacity-val', 'opacity');
+
+    $('mat-doubleside').addEventListener('change', (e) => {
+      state.material.doubleSided = e.target.checked;
+      applyMaterialToAll();
+      log(`双面渲染: ${e.target.checked ? '开' : '关'}`);
+    });
+    $('mat-flat').addEventListener('change', (e) => {
+      state.material.flatShading = e.target.checked;
+      applyMaterialToAll();
+      log(`扁平着色: ${e.target.checked ? '开' : '关'}`);
+    });
+
+    /* ---------- 光照控制 ---------- */
+    $('light-ambient').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      state.lights.ambient.intensity = v;
+      $('light-ambient-val').textContent = v.toFixed(2);
+    });
+    $('light-dir-intensity').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      state.lights.directional.intensity = v;
+      $('light-dir-intensity-val').textContent = v.toFixed(2);
+    });
+    function bindDirPos(id, valId, axis) {
+      $(id).addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        state.lights.directional.position[axis] = v;
+        $(valId).textContent = v.toFixed(1);
+      });
+    }
+    bindDirPos('light-dir-x', 'light-dir-x-val', 'x');
+    bindDirPos('light-dir-y', 'light-dir-y-val', 'y');
+    bindDirPos('light-dir-z', 'light-dir-z-val', 'z');
+
+    // 点光源
+    function renderPointLightsList() {
+      const list = $('point-lights-list');
+      list.innerHTML = '';
+      state.lights.points.forEach((pl, i) => {
+        const item = document.createElement('div');
+        item.className = 'point-light-item';
+        item.innerHTML = `
+          <input type="color" value="${pl.color}" data-i="${i}" data-k="color">
+          <input type="number" min="0" max="10" step="0.1" value="${pl.intensity}" data-i="${i}" data-k="intensity">
+          <input type="number" min="-20" max="20" step="0.1" value="${pl.x}" data-i="${i}" data-k="x">
+          <input type="number" min="0" max="100" step="1" value="${pl.distance}" data-i="${i}" data-k="distance">
+          <span class="pl-remove" data-i="${i}" title="移除">×</span>
+        `;
+        list.appendChild(item);
+      });
+      // 绑定事件
+      list.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const i = parseInt(e.target.dataset.i);
+          const k = e.target.dataset.k;
+          const pl = state.lights.points[i];
+          if (!pl) return;
+          if (k === 'intensity') {
+            pl.intensity = parseFloat(e.target.value);
+            pl.light.intensity = pl.intensity;
+          } else if (k === 'x') {
+            pl.x = parseFloat(e.target.value);
+            pl.light.position.x = pl.x;
+          } else if (k === 'distance') {
+            pl.distance = parseFloat(e.target.value);
+            pl.light.distance = pl.distance;
+          } else if (k === 'color') {
+            pl.color = e.target.value;
+            pl.light.color.set(e.target.value);
+          }
+        });
+      });
+      list.querySelectorAll('.pl-remove').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.dataset.i);
+          const pl = state.lights.points[i];
+          if (pl) {
+            scene.remove(pl.light);
+            state.lights.points.splice(i, 1);
+            renderPointLightsList();
+            log(`移除点光源 #${i + 1}`);
+          }
+        });
+      });
+    }
+
+    $('btn-add-point-light').addEventListener('click', () => {
+      const idx = state.lights.points.length;
+      const color = '#ffffff';
+      const intensity = 1.0;
+      const x = 3 + idx * 2;
+      const y = 3;
+      const z = 3;
+      const distance = 50;
+      const light = new THREE.PointLight(new THREE.Color(color), intensity, distance, 2);
+      light.position.set(x, y, z);
+      scene.add(light);
+      state.lights.points.push({ light, color, intensity, x, y, z, distance });
+      renderPointLightsList();
+      log(`添加点光源 #${idx + 1}`);
+    });
+
+    /* ---------- 窗口大小调整 ---------- */
+    function onResize() {
+      const w = canvasWrap.clientWidth;
+      const h = canvasWrap.clientHeight;
+      if (w === 0 || h === 0) return;
+      renderer.setSize(w, h, false);
+      perspCamera.aspect = w / h;
+      perspCamera.updateProjectionMatrix();
+      // 正交相机
+      const f = Math.max(2, orthoCamera.position.distanceTo(controls.target) * 0.5);
+      orthoCamera.left = -f * (w / h);
+      orthoCamera.right = f * (w / h);
+      orthoCamera.top = f;
+      orthoCamera.bottom = -f;
+      orthoCamera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', onResize);
+
+    // 监视画布尺寸变化
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => onResize());
+      ro.observe(canvasWrap);
+    }
+
+    /* ---------- 渲染循环 + FPS 统计 ---------- */
+    let lastFrameTime = performance.now();
+    let frameCount = 0;
+    let fpsLastUpdate = performance.now();
+    let currentFps = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = now - lastFrameTime;
+      lastFrameTime = now;
+      frameCount++;
+      if (now - fpsLastUpdate >= 500) {
+        currentFps = Math.round((frameCount * 1000) / (now - fpsLastUpdate));
+        frameCount = 0;
+        fpsLastUpdate = now;
+        $('ci-fps').textContent = currentFps;
+        $('status-fps').textContent = currentFps + ' FPS';
+      }
+      controls.update();
+      // 更新包围盒（跟随模型变换）
+      state.models.forEach(m => {
+        if (m.bboxHelper && m.bboxHelper.visible) m.bboxHelper.update();
+      });
+      renderer.render(scene, activeCamera);
+    }
+
+    /* ---------- 启动 ---------- */
+    onResize();
+    animate();
+    refreshModelList();
+    log('3D 模型查看器已就绪', 'ok');
+
+    /* ============================================================
+     * UI 增强：localStorage 最近文件 / 键盘快捷键 / 右键菜单 / 帮助注册
+     * ============================================================ */
+
+    // ---------- 最近文件（localStorage）----------
+    const RECENT_KEY = "password";
+    function pushRecentModel(filePath) {
+      try {
+        let list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+        list = list.filter(p => p !== filePath);
+        list.unshift(filePath);
+        if (list.length > 5) list = list.slice(0, 5);
+        localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+      } catch (e) { /* 忽略存储错误 */ }
+    }
+    function getRecentModels() {
+      try {
+        return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      } catch (e) { return []; }
+    }
+    async function openRecentModel(filePath) {
+      if (!filePath) return;
+      if (!fs || !fs.existsSync(filePath)) {
+        if (window.crowlToast) window.crowlToast('文件不存在: ' + filePath, 'warning');
+        // 从最近列表中移除失效项
+        try {
+          let list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+          list = list.filter(p => p !== filePath);
+          localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+        } catch (e) {}
+        return;
+      }
+      await addModelFromFile({ path: filePath, name: path.basename(filePath) });
+    }
+
+    // ---------- 右键菜单 ----------
+    let ctxMenu = null;
+    function showContextMenu(x, y) {
+      hideContextMenu();
+      ctxMenu = document.createElement('div');
+      ctxMenu.className = 'bl-ctx-menu';
+      const items = [
+        { label: '打开文件…', action: () => openFileDialog() },
+        { label: '重置视角', action: () => resetView() },
+        { label: '截图保存', action: () => saveScreenshot() },
+        { label: '全屏切换', action: () => $('btn-fullscreen').click() },
+        { sep: true },
+        { label: state.showGrid ? '隐藏网格' : '显示网格', action: () => $('btn-grid').click() },
+        { label: state.showAxes ? '隐藏坐标轴' : '显示坐标轴', action: () => $('btn-axes').click() },
+        { sep: true }
+      ];
+      // 最近文件
+      const recents = getRecentModels();
+      if (recents.length > 0) {
+        items.push({ label: '最近打开', disabled: true });
+        recents.forEach(p => {
+          items.push({ label: '  ' + path.basename(p), sub: p, action: () => openRecentModel(p) });
+        });
+        items.push({ sep: true });
+      }
+      items.push({ label: '帮助 (F1)', action: () => { if (window.crowlHelp) window.crowlHelp(); } });
+
+      items.forEach(it => {
+        if (it.sep) {
+          const sep = document.createElement('div');
+          sep.className = 'bl-ctx-sep';
+          ctxMenu.appendChild(sep);
+          return;
+        }
+        const el = document.createElement('div');
+        el.className = 'bl-ctx-item' + (it.disabled ? ' disabled' : '');
+        el.textContent = it.label;
+        if (it.sub) el.title = it.sub;
+        if (!it.disabled) {
+          el.addEventListener('click', () => { hideContextMenu(); it.action(); });
+        }
+        ctxMenu.appendChild(el);
+      });
+      document.body.appendChild(ctxMenu);
+      // 边界校正
+      const rect = ctxMenu.getBoundingClientRect();
+      const px = Math.min(x, window.innerWidth - rect.width - 4);
+      const py = Math.min(y, window.innerHeight - rect.height - 4);
+      ctxMenu.style.left = px + 'px';
+      ctxMenu.style.top = py + 'px';
+    }
+    function hideContextMenu() {
+      if (ctxMenu && ctxMenu.parentNode) ctxMenu.parentNode.removeChild(ctxMenu);
+      ctxMenu = null;
+    }
+    canvasWrap.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      showContextMenu(e.clientX, e.clientY);
+    });
+    document.addEventListener('click', (e) => {
+      if (ctxMenu && !ctxMenu.contains(e.target)) hideContextMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (ctxMenu && e.key === 'Escape') hideContextMenu();
+    });
+
+    // ---------- 键盘快捷键 ----------
+    document.addEventListener('keydown', (e) => {
+      // 排除输入框
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+      const ctrl = e.ctrlKey || e.metaKey;
+      // Ctrl+S 截图
+      if (ctrl && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveScreenshot();
+        return;
+      }
+      // Ctrl+R 重置视角（避免浏览器刷新，仅在应用内拦截）
+      if (ctrl && e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        resetView();
+        if (window.crowlToast) window.crowlToast('已重置视角', 'info', { duration: 1500 });
+        return;
+      }
+      // Ctrl+O 打开文件
+      if (ctrl && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        openFileDialog();
+        return;
+      }
+      // Esc 清除选择
+      if (e.key === 'Escape') {
+        if (state.selectedModelIndex !== -1) {
+          selectModel(-1);
+          refreshModelList();
+          updateInfoPanel();
+          if (window.crowlToast) window.crowlToast('已清除选择', 'info', { duration: 1500 });
+        }
+        return;
+      }
+    });
+
+    // ---------- 帮助注册（typeof 重试机制）----------
+    function registerHelp() {
+      if (typeof window.crowlRegisterHelp !== 'function') {
+        setTimeout(registerHelp, 200);
+        return;
+      }
+      window.crowlRegisterHelp({
+        title: '3D 模型查看器 · 帮助',
+        about: {
+          name: '3D 模型查看器',
+          version: '1.0',
+          description: '基于 Three.js 的轻量级 3D 模型查看器，支持 STL / OBJ / FBX / glTF / GLB / PLY 格式，可拖放加载、实时渲染、截图保存。',
+          author: 'Crowl Studio',
+          links: []
+        },
+        sections: [
+          {
+            title: '快捷键',
+            body: '',
+            shortcuts: [
+              { action: '打开帮助', keys: 'F1', keysHtml: '<kbd>F1</kbd>' },
+              { action: '截图保存为 PNG', keys: 'Ctrl+S', keysHtml: '<kbd>Ctrl</kbd>+<kbd>S</kbd>' },
+              { action: '重置相机视角', keys: 'Ctrl+R', keysHtml: '<kbd>Ctrl</kbd>+<kbd>R</kbd>' },
+              { action: '打开模型文件', keys: 'Ctrl+O', keysHtml: '<kbd>Ctrl</kbd>+<kbd>O</kbd>' },
+              { action: '清除当前选择', keys: 'Esc', keysHtml: '<kbd>Esc</kbd>' },
+              { action: '右键菜单', keys: '右键', keysHtml: '<kbd>右键</kbd>' }
+            ]
+          },
+          {
+            title: '使用提示',
+            body: '<ul><li>支持拖放 STL / OBJ / FBX / glTF / GLB / PLY 文件到画布</li><li>左键旋转 · 中键缩放 · 右键平移</li><li>右键画布可调出快捷菜单与最近打开的模型</li><li>最近 5 个模型路径会自动保存在本地</li></ul>'
+          }
+        ]
+      });
+    }
+    registerHelp();
+
+    // 暴露给外部调试
+    window.__BL__ = { state, scene, renderer, controls, THREE };
+  </script>
+</body>
+</html>

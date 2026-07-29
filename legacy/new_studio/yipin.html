@@ -1,0 +1,2467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>音频分割工具 - YIPIN</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <script src="../frontend/titlebar.js"></script>
+  <script src="../frontend/click-sound.js"></script>
+  <style>
+    /* ============================================================
+     * 音频分割工具 - 专属样式
+     * 设计风格：浅蓝白配色 · 浅色极简风 · 科技感
+     * ============================================================ */
+
+    body {
+      padding-top: 36px;
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    /* 主布局：垂直弹性堆叠 */
+    .yipin-layout {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 36px - 24px);
+      gap: 8px;
+      padding: 8px 12px;
+    }
+
+    /* ---------- 工具栏 ---------- */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+      flex-shrink: 0;
+    }
+    .toolbar-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 4px;
+    }
+    .tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: inherit;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s;
+      background: var(--bg-main);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .tool-btn:hover:not(:disabled) {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+    .tool-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+    .tool-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .tool-btn.primary {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      border-color: transparent;
+    }
+    .tool-btn.primary:hover:not(:disabled) {
+      box-shadow: var(--shadow-glow);
+    }
+    .tool-btn.success {
+      background: linear-gradient(135deg, var(--success) 0%, #059669 100%);
+      color: var(--text-inverse);
+      border-color: transparent;
+    }
+    .tool-btn.success:hover:not(:disabled) {
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.3);
+    }
+    .tool-btn svg {
+      width: 13px;
+      height: 13px;
+    }
+    .toolbar-file-name {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      max-width: 300px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ---------- 波形显示区 ---------- */
+    .waveform-area {
+      position: relative;
+      flex: 1;
+      min-height: 180px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    #waveform-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    #waveform-canvas.dragging {
+      cursor: grabbing;
+    }
+    .waveform-info {
+      position: absolute;
+      top: 8px;
+      right: 12px;
+      padding: 4px 10px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      backdrop-filter: blur(6px);
+      box-shadow: var(--shadow-sm);
+      pointer-events: none;
+    }
+    .waveform-empty-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 8px;
+      color: var(--text-tertiary);
+      font-size: 13px;
+      pointer-events: none;
+    }
+    .waveform-empty-hint svg {
+      width: 40px;
+      height: 40px;
+      opacity: 0.4;
+    }
+
+    /* ---------- 时间显示条 ---------- */
+    .time-display {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 6px 14px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+      font-size: 12px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+    .time-display strong {
+      color: var(--primary-dark);
+      font-family: var(--font-mono);
+      font-weight: 600;
+      margin-left: 4px;
+    }
+    .time-display .time-label {
+      color: var(--text-tertiary);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.3px;
+    }
+
+    /* ---------- 控制面板 ---------- */
+    .control-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .panel {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+    }
+    .panel-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .panel-title::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: var(--primary);
+      border-radius: 50%;
+      box-shadow: 0 0 6px var(--primary-glow);
+      flex-shrink: 0;
+    }
+
+    .time-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .time-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .time-field label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .time-input {
+      padding: 6px 10px;
+      font-size: 13px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .time-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+
+    .effect-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .effect-row:last-child {
+      margin-bottom: 0;
+    }
+    .effect-row label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      min-width: 36px;
+    }
+    .effect-row input[type="range"] {
+      flex: 1;
+      height: 4px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    .effect-row .effect-val {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--primary-dark);
+      font-weight: 600;
+      min-width: 56px;
+      text-align: right;
+    }
+
+    .format-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 4px;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      margin-bottom: 8px;
+    }
+    .format-btn {
+      padding: 6px 0;
+      text-align: center;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-radius: 5px;
+      transition: all 0.2s;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+    }
+    .format-btn.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+    }
+    .format-btn:not(.active):hover {
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+    }
+    .output-dir-row {
+      display: flex;
+      gap: 6px;
+    }
+    .output-dir-row input {
+      flex: 1;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .output-dir-row input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+    .browse-btn {
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      background: var(--bg-main);
+      color: var(--text-secondary);
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .browse-btn:hover {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+    }
+
+    /* ---------- 标记点列表 ---------- */
+    .markers-panel {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 8px 14px;
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+      flex-shrink: 0;
+      max-height: 130px;
+      display: flex;
+      flex-direction: column;
+    }
+    .markers-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .markers-list:empty::after {
+      content: '暂无标记点 — 播放时点击"添加标记"或直接在波形上点击添加';
+      display: block;
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 11px;
+      padding: 10px 0;
+    }
+    .marker-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      transition: all 0.15s;
+    }
+    .marker-item:hover {
+      border-color: var(--primary-light);
+      background: var(--primary-bg);
+    }
+    .marker-index {
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .marker-time {
+      flex: 1;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+    .marker-segment {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+    .marker-actions {
+      display: flex;
+      gap: 3px;
+    }
+    .marker-icon-btn {
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      background: transparent;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.15s;
+      padding: 0;
+    }
+    .marker-icon-btn:hover {
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+    }
+    .marker-icon-btn.danger:hover {
+      background: var(--error-light);
+      color: var(--error);
+    }
+    .marker-icon-btn svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    /* ---------- 底部进度 + 日志 ---------- */
+    .bottom-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      flex-shrink: 0;
+      height: 130px;
+    }
+    .progress-panel,
+    .log-panel {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow: hidden;
+    }
+    .progress-bar-container {
+      position: relative;
+      height: 22px;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--border-light);
+    }
+    .progress-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary) 0%, var(--accent) 100%);
+      border-radius: var(--radius-sm);
+      transition: width 0.3s ease;
+      box-shadow: 0 0 8px var(--primary-glow);
+    }
+    .progress-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      text-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
+    }
+    .progress-stats {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+    .log-area {
+      flex: 1;
+      overflow-y: auto;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+    .log-line {
+      padding: 1px 0;
+    }
+    .log-line.log-error { color: var(--error); }
+    .log-line.log-success { color: var(--success); }
+    .log-line.log-warning { color: var(--warning); }
+    .log-line.log-info { color: var(--primary-dark); }
+
+    /* ---------- 状态消息 ---------- */
+    .status-msg {
+      position: fixed;
+      bottom: 140px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      background: rgba(30, 41, 59, 0.92);
+      color: #FFFFFF;
+      font-size: 12px;
+      border-radius: 20px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(6px);
+      z-index: 1000;
+      opacity: 0;
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+    }
+    .status-msg.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-4px);
+    }
+    .status-msg.error { background: rgba(239, 68, 68, 0.95); }
+    .status-msg.success { background: rgba(16, 185, 129, 0.95); }
+    .status-msg.warning { background: rgba(245, 158, 11, 0.95); }
+
+    /* 隐藏文件输入 */
+    .file-input-hidden {
+      display: none;
+    }
+
+    /* 响应式 */
+    @media (max-width: 900px) {
+      .control-panel {
+        grid-template-columns: 1fr;
+      }
+      .bottom-panel {
+        grid-template-columns: 1fr;
+        height: auto;
+        max-height: 200px;
+      }
+    }
+
+    /* ---------- 最近文件下拉 ---------- */
+    .recent-dropdown-wrap {
+      position: relative;
+    }
+    .recent-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      margin-top: 4px;
+      min-width: 300px;
+      max-width: 420px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+      z-index: 200;
+      display: none;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+    .recent-dropdown.show {
+      display: block;
+    }
+    .recent-dropdown-header {
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border-light);
+      background: var(--bg-secondary);
+    }
+    .recent-file-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .recent-file-item:last-child {
+      border-bottom: none;
+    }
+    .recent-file-item:hover {
+      background: var(--primary-bg);
+    }
+    .recent-file-name {
+      flex: 1;
+      font-size: 12px;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--font-mono);
+    }
+    .recent-file-time {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+      flex-shrink: 0;
+    }
+    .recent-file-del {
+      width: 20px;
+      height: 20px;
+      border: none;
+      background: transparent;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      border-radius: 4px;
+      font-size: 16px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .recent-file-del:hover {
+      background: var(--error-light);
+      color: var(--error);
+    }
+    .recent-files-empty {
+      padding: 18px 12px;
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 11px;
+    }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <audio id="audio-player" preload="auto"></audio>
+  <input type="file" id="file-input" class="file-input-hidden" accept=".mp3,.wav,.ogg,.flac,.m4a,audio/*">
+
+  <div class="yipin-layout">
+    <!-- ========== 工具栏 ========== -->
+    <div class="toolbar">
+      <button class="tool-btn primary" id="btn-open" type="button">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M2 4a1 1 0 011-1h3.586a1 1 0 01.707.293l1.414 1.414A1 1 0 009.414 5H13a1 1 0 011 1v6a1 1 0 01-1 1H3a1 1 0 01-1-1V4z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+        打开
+      </button>
+      <div class="recent-dropdown-wrap">
+        <button class="tool-btn" id="btn-recent" type="button" disabled title="最近打开的文件">
+          <svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M8 5v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          最近
+        </button>
+        <div class="recent-dropdown" id="recent-dropdown">
+          <div class="recent-dropdown-header">最近打开的文件</div>
+          <div id="recent-files-list"></div>
+        </div>
+      </div>
+      <button class="tool-btn" id="btn-play" type="button" disabled>
+        <svg viewBox="0 0 16 16" fill="none"><path d="M4 3l9 5-9 5V3z" fill="currentColor"/></svg>
+        播放
+      </button>
+      <button class="tool-btn" id="btn-stop" type="button" disabled>
+        <svg viewBox="0 0 16 16" fill="none"><rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor"/></svg>
+        停止
+      </button>
+      <div class="toolbar-divider"></div>
+      <button class="tool-btn" id="btn-add-marker" type="button" disabled>
+        <svg viewBox="0 0 16 16" fill="none"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        添加标记
+      </button>
+      <button class="tool-btn" id="btn-undo-marker" type="button" disabled>
+        <svg viewBox="0 0 16 16" fill="none"><path d="M3 8a5 5 0 015-5h2a4 4 0 010 8H6m0 0l2-2m-2 2l2 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        撤销标记
+      </button>
+      <button class="tool-btn" id="btn-clear-markers" type="button" disabled>
+        <svg viewBox="0 0 16 16" fill="none"><path d="M3 5h10M6 5V3h4v2M5 5l1 9h4l1-9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        清空标记
+      </button>
+      <div class="toolbar-divider"></div>
+      <button class="tool-btn success" id="btn-split" type="button" disabled>
+        <svg viewBox="0 0 16 16" fill="none"><path d="M8 2v12M3 6l5-4 5 4M3 10l5 4 5-4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        分割导出
+      </button>
+      <button class="tool-btn success" id="btn-split-all" type="button" disabled>
+        <svg viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="4" r="1.5" fill="currentColor"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="8" cy="12" r="1.5" fill="currentColor"/></svg>
+        多段导出
+      </button>
+      <div class="toolbar-file-name" id="file-name-display">未打开文件</div>
+    </div>
+
+    <!-- ========== 波形显示区 ========== -->
+    <div class="waveform-area">
+      <canvas id="waveform-canvas"></canvas>
+      <div class="waveform-info" id="waveform-info">就绪</div>
+      <div class="waveform-empty-hint" id="empty-hint">
+        <svg viewBox="0 0 48 48" fill="none">
+          <path d="M6 24h4l4-12 8 24 6-18 4 8h10" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>点击"打开"按钮加载音频文件</span>
+        <span style="font-size:11px;">支持 MP3 / WAV / OGG / FLAC / M4A</span>
+      </div>
+    </div>
+
+    <!-- ========== 时间显示条 ========== -->
+    <div class="time-display">
+      <span><span class="time-label">当前</span><strong id="current-time">00:00.000</strong></span>
+      <span><span class="time-label">总时长</span><strong id="total-time">00:00.000</strong></span>
+      <span><span class="time-label">选区</span><strong id="selection-display">—</strong></span>
+      <span><span class="time-label">标记</span><strong id="marker-count">0</strong></span>
+    </div>
+
+    <!-- ========== 控制面板 ========== -->
+    <div class="control-panel">
+      <!-- 选区时间 -->
+      <div class="panel">
+        <div class="panel-title">选区时间（秒 或 MM:SS.mmm）</div>
+        <div class="time-inputs">
+          <div class="time-field">
+            <label>开始时间</label>
+            <input type="text" class="time-input" id="start-time" value="00:00.000">
+          </div>
+          <div class="time-field">
+            <label>结束时间</label>
+            <input type="text" class="time-input" id="end-time" value="00:00.000">
+          </div>
+        </div>
+      </div>
+
+      <!-- 效果设置 -->
+      <div class="panel">
+        <div class="panel-title">效果设置</div>
+        <div class="effect-row">
+          <label>淡入</label>
+          <input type="range" id="fade-in" min="0" max="5" step="0.1" value="0">
+          <span class="effect-val" id="fade-in-val">0.0s</span>
+        </div>
+        <div class="effect-row">
+          <label>淡出</label>
+          <input type="range" id="fade-out" min="0" max="5" step="0.1" value="0">
+          <span class="effect-val" id="fade-out-val">0.0s</span>
+        </div>
+        <div class="effect-row">
+          <label>音量</label>
+          <input type="range" id="volume" min="-20" max="20" step="0.5" value="0">
+          <span class="effect-val" id="volume-val">0.0 dB</span>
+        </div>
+      </div>
+
+      <!-- 输出设置 -->
+      <div class="panel">
+        <div class="panel-title">输出设置</div>
+        <div class="format-selector">
+          <button class="format-btn active" data-format="mp3" type="button">MP3</button>
+          <button class="format-btn" data-format="wav" type="button">WAV</button>
+          <button class="format-btn" data-format="ogg" type="button">OGG</button>
+        </div>
+        <div class="output-dir-row">
+          <input type="text" id="output-dir" value="split_output" placeholder="输出目录路径">
+          <button class="browse-btn" id="btn-browse" type="button">浏览</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 标记点列表 ========== -->
+    <div class="markers-panel">
+      <div class="panel-title">标记点列表（多段导出时按时间排序分割）</div>
+      <div class="markers-list" id="markers-list"></div>
+    </div>
+
+    <!-- ========== 进度 + 日志 ========== -->
+    <div class="bottom-panel">
+      <div class="progress-panel">
+        <div class="panel-title">处理进度</div>
+        <div class="progress-bar-container">
+          <div class="progress-fill" id="progress-fill"></div>
+          <span class="progress-text" id="progress-text">就绪</span>
+        </div>
+        <div class="progress-stats">
+          <span id="progress-stats-left">—</span>
+          <span id="progress-stats-right">—</span>
+        </div>
+      </div>
+      <div class="log-panel">
+        <div class="panel-title">处理日志</div>
+        <div class="log-area" id="log-area"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 状态栏 ========== -->
+  <div class="crowl-statusbar" id="crowl-statusbar">
+    <div class="crowl-statusbar-item">
+      <span class="status-dot" id="sb-dot"></span>
+      <span id="sb-status">就绪</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">时长：</span><span id="sb-duration">00:00.000</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">分段：</span><span id="sb-segments">0</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">当前：</span><span id="sb-current">00:00.000</span>
+    </div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">采样率：</span><span id="sb-sample-rate">-</span>
+    </div>
+    <div class="crowl-statusbar-spacer"></div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">音频分割工具 v1.0</span>
+    </div>
+  </div>
+
+  <!-- 状态消息 -->
+  <div class="status-msg" id="status-msg"></div>
+
+  <script>
+  /* ============================================================
+   * 音频分割工具 - 核心逻辑
+   * 功能：波形显示 · 播放 · 选区 · 标记点 · 分割导出 · 多段导出
+   * 技术栈：Web Audio API · Canvas · ffmpeg 子进程
+   * ============================================================ */
+  (function () {
+    'use strict';
+
+    // ========== 统一日志 ==========
+    function log(action, detail, level) {
+      var ts = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      var prefix = '[音频分割][' + ts + ']';
+      var msg = prefix + ' ' + action + (detail ? ': ' + detail : '');
+      var consoleFn = level === 'error' ? console.error :
+                      level === 'warning' ? console.warn : console.log;
+      consoleFn(msg);
+      appendLog(action + (detail ? ': ' + detail : ''), level);
+    }
+
+    function logError(action, err) {
+      log(action, err && err.message ? err.message : String(err), 'error');
+    }
+
+    function appendLog(text, level) {
+      var area = document.getElementById('log-area');
+      var line = document.createElement('div');
+      line.className = 'log-line' + (level ? ' log-' + level : ' log-info');
+      var ts = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      line.textContent = '[' + ts + '] ' + text;
+      area.appendChild(line);
+      area.scrollTop = area.scrollHeight;
+      // 限制日志条数
+      while (area.children.length > 200) {
+        area.removeChild(area.firstChild);
+      }
+    }
+
+    log('启动', '音频分割工具初始化中...');
+
+    // ========== 安全获取 Node/Electron 模块 ==========
+    var nodeRequire = (typeof require === 'function') ? require : null;
+    var childProcess = null;
+    var fs = null;
+    var path = null;
+    var ipcRenderer = null;
+    try {
+      if (nodeRequire) {
+        childProcess = nodeRequire('child_process');
+        fs = nodeRequire('fs');
+        path = nodeRequire('path');
+        ipcRenderer = nodeRequire('electron').ipcRenderer;
+      }
+    } catch (e) {
+      log('环境检测', 'Node 模块不可用（可能在浏览器中运行）', 'warning');
+    }
+
+    // ========== 状态管理 ==========
+    var state = {
+      audioBuffer: null,        // 解码后的 AudioBuffer
+      audioFilePath: '',        // 音频文件绝对路径
+      audioFileName: '',        // 音频文件名（不含扩展名）
+      audioFileExt: '',         // 音频文件扩展名
+      duration: 0,              // 总时长（秒）
+      audioContext: null,       // AudioContext 实例
+      isPlaying: false,         // 是否正在播放
+      selection: { start: 0, end: 0 },  // 选区时间
+      markers: [],              // 标记点时间数组
+      waveformPeaks: null,      // 降采样波形数据 {min:[], max:[], count:N}
+      fadeIn: 0,                // 淡入秒数
+      fadeOut: 0,               // 淡出秒数
+      volume: 0,                // 音量 dB
+      outputFormat: 'mp3',      // 输出格式
+      outputDir: 'split_output',// 输出目录
+      isProcessing: false,      // 是否正在处理
+      ffmpegAvailable: false,   // ffmpeg 是否可用
+      // 选区拖拽状态
+      isSelecting: false,
+      selectStartPx: 0,
+      selectEndPx: 0,
+      // 动画帧 ID
+      rafId: null
+    };
+
+    // ========== Canvas 设置 ==========
+    var canvas = document.getElementById('waveform-canvas');
+    var ctx = canvas.getContext('2d');
+    var dpr = window.devicePixelRatio || 1;
+
+    function resizeCanvas() {
+      var rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (state.waveformPeaks) {
+        // 重新计算峰值（因为宽度变了）
+        computePeaks(state.audioBuffer);
+      }
+      drawAll();
+    }
+
+    function getCanvasSize() {
+      return {
+        w: canvas.width / dpr,
+        h: canvas.height / dpr
+      };
+    }
+
+    // ========== 时间格式化与解析 ==========
+    function pad(n, len) {
+      return String(n).padStart(len, '0');
+    }
+
+    function formatTime(seconds) {
+      if (!isFinite(seconds) || seconds < 0) return '00:00.000';
+      var h = Math.floor(seconds / 3600);
+      var m = Math.floor((seconds % 3600) / 60);
+      var s = Math.floor(seconds % 60);
+      var ms = Math.floor((seconds % 1) * 1000);
+      if (h > 0) {
+        return pad(h, 2) + ':' + pad(m, 2) + ':' + pad(s, 2) + '.' + pad(ms, 3);
+      }
+      return pad(m, 2) + ':' + pad(s, 2) + '.' + pad(ms, 3);
+    }
+
+    function parseTime(str) {
+      if (!str) return 0;
+      str = String(str).trim();
+      var parts = str.split(':');
+      if (parts.length === 3) {
+        return parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]);
+      } else if (parts.length === 2) {
+        return parseFloat(parts[0]) * 60 + parseFloat(parts[1]);
+      }
+      return parseFloat(str);
+    }
+
+    // ========== 坐标转换 ==========
+    function timeToPixel(t) {
+      var size = getCanvasSize();
+      if (state.duration <= 0) return 0;
+      return (t / state.duration) * size.w;
+    }
+
+    function pixelToTime(px) {
+      var size = getCanvasSize();
+      if (size.w <= 0) return 0;
+      return (px / size.w) * state.duration;
+    }
+
+    // ========== 音频文件打开与解码 ==========
+    var audioElement = document.getElementById('audio-player');
+    var fileInput = document.getElementById('file-input');
+
+    function openFile() {
+      log('调用', '打开文件对话框');
+      fileInput.value = '';
+      fileInput.click();
+    }
+
+    fileInput.addEventListener('change', function (e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      log('选择文件', file.name + ' (' + (file.size / 1024 / 1024).toFixed(2) + ' MB)');
+
+      // Electron 中 File 对象有 .path 属性
+      var filePath = file.path || file.name;
+      openAudioFile(filePath, file);
+    });
+
+    function openAudioFile(filePath, file) {
+      log('打开音频', filePath);
+
+      // 解析文件名
+      var baseName = file ? file.name : (path ? path.basename(filePath) : filePath);
+      var ext = '';
+      var nameNoExt = baseName;
+      var dotIdx = baseName.lastIndexOf('.');
+      if (dotIdx > 0) {
+        ext = baseName.substring(dotIdx + 1).toLowerCase();
+        nameNoExt = baseName.substring(0, dotIdx);
+      }
+
+      state.audioFilePath = filePath;
+      state.audioFileName = nameNoExt;
+      state.audioFileExt = ext;
+
+      // 更新 UI
+      document.getElementById('file-name-display').textContent = baseName;
+      document.getElementById('empty-hint').style.display = 'none';
+
+      // 设置音频元素播放源
+      var url = URL.createObjectURL(file);
+      audioElement.src = url;
+
+      // 初始化 AudioContext（首次）
+      if (!state.audioContext) {
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          state.audioContext = new AC();
+        } catch (e) {
+          logError('创建 AudioContext', e);
+          showStatus('无法创建音频上下文', 'error');
+          return;
+        }
+      }
+
+      // 读取文件并解码
+      log('解码', '正在解码音频数据...');
+      showStatus('正在解码音频...', 'info');
+
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        state.audioContext.decodeAudioData(
+          ev.target.result,
+          function (buffer) {
+            onAudioDecoded(buffer, filePath);
+          },
+          function (err) {
+            logError('解码音频', err || new Error('decodeAudioData 失败'));
+            showStatus('音频解码失败', 'error');
+          }
+        );
+      };
+      reader.onerror = function () {
+        logError('读取文件', reader.error);
+        showStatus('文件读取失败', 'error');
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function onAudioDecoded(buffer, filePath) {
+      state.audioBuffer = buffer;
+      state.duration = buffer.duration;
+      state.selection = { start: 0, end: buffer.duration };
+
+      log('解码完成', '时长 ' + buffer.duration.toFixed(3) + 's, 采样率 ' + buffer.sampleRate + 'Hz, 声道 ' + buffer.numberOfChannels);
+
+      // 计算波形峰值
+      computePeaks(buffer);
+
+      // 更新 UI
+      document.getElementById('total-time').textContent = formatTime(state.duration);
+      document.getElementById('start-time').value = formatTime(0);
+      document.getElementById('end-time').value = formatTime(state.duration);
+      updateSelectionDisplay();
+      updateWaveformInfo();
+
+      // 启用按钮
+      document.getElementById('btn-play').disabled = false;
+      document.getElementById('btn-stop').disabled = false;
+      document.getElementById('btn-add-marker').disabled = false;
+      document.getElementById('btn-split').disabled = !state.ffmpegAvailable;
+      document.getElementById('btn-split-all').disabled = !state.ffmpegAvailable;
+
+      // 设置默认输出目录为音频文件同级目录下的 split_output
+      if (path && path.isAbsolute(filePath)) {
+        var dir = path.dirname(filePath);
+        state.outputDir = path.join(dir, 'split_output');
+        document.getElementById('output-dir').value = state.outputDir;
+      }
+
+      // 保存到最近文件（localStorage）
+      saveRecentFile(filePath, state.audioFileName + (state.audioFileExt ? '.' + state.audioFileExt : ''));
+
+      drawAll();
+      updateStatusbar();
+      showStatus('音频加载完成: ' + state.audioFileName, 'success');
+    }
+
+    // ========== 波形峰值计算 ==========
+    function computePeaks(buffer) {
+      var size = getCanvasSize();
+      var width = Math.max(1, Math.floor(size.w));
+      var channelData = buffer.getChannelData(0);
+      var samplesPerPixel = Math.floor(channelData.length / width);
+      var peaks = { min: new Float32Array(width), max: new Float32Array(width), count: width };
+
+      if (samplesPerPixel < 1) samplesPerPixel = 1;
+
+      for (var i = 0; i < width; i++) {
+        var start = i * samplesPerPixel;
+        var end = Math.min(start + samplesPerPixel, channelData.length);
+        var min = 1.0, max = -1.0;
+        for (var j = start; j < end; j++) {
+          var v = channelData[j];
+          if (v < min) min = v;
+          if (v > max) max = v;
+        }
+        // 防止完全平坦时看不到线
+        if (min === max) {
+          min = -0.001;
+          max = 0.001;
+        }
+        peaks.min[i] = min;
+        peaks.max[i] = max;
+      }
+      state.waveformPeaks = peaks;
+    }
+
+    // ========== 绘制 ==========
+    function drawAll() {
+      var size = getCanvasSize();
+      // 清空背景
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, size.w, size.h);
+
+      if (!state.waveformPeaks) return;
+
+      drawTimeAxis(size);
+      drawWaveform(size);
+      drawSelection(size);
+      drawMarkers(size);
+      drawPlayhead(size);
+    }
+
+    function drawTimeAxis(size) {
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+
+      // 中心线
+      ctx.strokeStyle = '#F1F5F9';
+      ctx.beginPath();
+      ctx.moveTo(0, size.h / 2);
+      ctx.lineTo(size.w, size.h / 2);
+      ctx.stroke();
+
+      // 时间刻度
+      var tickCount = 10;
+      var tickStep = state.duration / tickCount;
+      for (var i = 0; i <= tickCount; i++) {
+        var t = i * tickStep;
+        var px = timeToPixel(t);
+        ctx.strokeStyle = '#E2E8F0';
+        ctx.beginPath();
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, size.h);
+        ctx.stroke();
+
+        // 刻度文字
+        var label;
+        if (t < 60) {
+          label = t.toFixed(1) + 's';
+        } else if (t < 3600) {
+          label = Math.floor(t / 60) + ':' + pad(Math.floor(t % 60), 2);
+        } else {
+          label = Math.floor(t / 3600) + ':' + pad(Math.floor((t % 3600) / 60), 2);
+        }
+        ctx.fillStyle = '#94A3B8';
+        ctx.fillText(label, px, size.h - 2);
+      }
+    }
+
+    function drawWaveform(size) {
+      var peaks = state.waveformPeaks;
+      var midY = size.h / 2;
+      var amplitude = size.h / 2 * 0.9;
+
+      // 波形渐变
+      var gradient = ctx.createLinearGradient(0, 0, 0, size.h);
+      gradient.addColorStop(0, '#60A5FA');
+      gradient.addColorStop(0.5, '#3B82F6');
+      gradient.addColorStop(1, '#60A5FA');
+
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = 1;
+      ctx.lineJoin = 'round';
+
+      ctx.beginPath();
+      for (var i = 0; i < peaks.count; i++) {
+        var x = i;
+        var yMax = midY - peaks.max[i] * amplitude;
+        var yMin = midY - peaks.min[i] * amplitude;
+        if (i === 0) {
+          ctx.moveTo(x, yMax);
+        } else {
+          ctx.lineTo(x, yMax);
+        }
+        ctx.lineTo(x, yMin);
+      }
+      ctx.stroke();
+
+      // 镜像下半部分（更美观）
+      ctx.beginPath();
+      for (var i2 = 0; i2 < peaks.count; i2++) {
+        var x2 = i2;
+        var yMax2 = midY + peaks.max[i2] * amplitude;
+        var yMin2 = midY + peaks.min[i2] * amplitude;
+        if (i2 === 0) {
+          ctx.moveTo(x2, yMax2);
+        } else {
+          ctx.lineTo(x2, yMax2);
+        }
+        ctx.lineTo(x2, yMin2);
+      }
+      ctx.stroke();
+    }
+
+    function drawSelection(size) {
+      if (state.selection.start >= state.selection.end) return;
+      var startX = timeToPixel(state.selection.start);
+      var endX = timeToPixel(state.selection.end);
+
+      // 选区半透明背景
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.12)';
+      ctx.fillRect(startX, 0, endX - startX, size.h);
+
+      // 选区边界线
+      ctx.strokeStyle = '#3B82F6';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(startX, 0);
+      ctx.lineTo(startX, size.h);
+      ctx.moveTo(endX, 0);
+      ctx.lineTo(endX, size.h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function drawMarkers(size) {
+      state.markers.forEach(function (m, i) {
+        var px = timeToPixel(m.time);
+        // 标记线
+        ctx.strokeStyle = '#F59E0B';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, size.h);
+        ctx.stroke();
+
+        // 标记编号三角
+        ctx.fillStyle = '#F59E0B';
+        ctx.beginPath();
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px - 5, -1);
+        ctx.lineTo(px + 5, -1);
+        ctx.closePath();
+        ctx.fill();
+
+        // 编号文字
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '600 10px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#F59E0B';
+        ctx.fillText('M' + (i + 1), px, 2);
+      });
+    }
+
+    function drawPlayhead(size) {
+      if (!state.duration) return;
+      var t = audioElement.currentTime || 0;
+      var px = timeToPixel(t);
+
+      ctx.strokeStyle = '#EF4444';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, size.h);
+      ctx.stroke();
+
+      // 播放头圆点
+      ctx.fillStyle = '#EF4444';
+      ctx.beginPath();
+      ctx.arc(px, 6, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function updateWaveformInfo() {
+      var info = document.getElementById('waveform-info');
+      if (!state.audioBuffer) {
+        info.textContent = '就绪';
+        return;
+      }
+      var b = state.audioBuffer;
+      info.textContent = formatTime(state.duration) + ' | ' + b.sampleRate + 'Hz | ' + b.numberOfChannels + 'ch';
+    }
+
+    // ========== 播放控制 ==========
+    var playBtn = document.getElementById('btn-play');
+    var stopBtn = document.getElementById('btn-stop');
+
+    function togglePlay() {
+      if (!state.audioBuffer) return;
+      if (state.isPlaying) {
+        pause();
+      } else {
+        play();
+      }
+    }
+
+    function play() {
+      if (!state.audioBuffer) return;
+      log('播放', '从 ' + formatTime(audioElement.currentTime) + ' 开始');
+      audioElement.play().then(function () {
+        state.isPlaying = true;
+        playBtn.innerHTML = '<svg viewBox="0 0 16 16" fill="none"><rect x="4" y="3" width="3" height="10" rx="1" fill="currentColor"/><rect x="9" y="3" width="3" height="10" rx="1" fill="currentColor"/></svg>暂停';
+        startAnimationLoop();
+        updateStatusbar();
+      }).catch(function (e) {
+        logError('播放', e);
+        showStatus('播放失败: ' + e.message, 'error');
+      });
+    }
+
+    function pause() {
+      log('暂停', '位置 ' + formatTime(audioElement.currentTime));
+      audioElement.pause();
+      state.isPlaying = false;
+      playBtn.innerHTML = '<svg viewBox="0 0 16 16" fill="none"><path d="M4 3l9 5-9 5V3z" fill="currentColor"/></svg>播放';
+      stopAnimationLoop();
+      drawAll();
+      updateStatusbar();
+    }
+
+    function stop() {
+      log('停止', '回到起点');
+      audioElement.pause();
+      audioElement.currentTime = 0;
+      state.isPlaying = false;
+      playBtn.innerHTML = '<svg viewBox="0 0 16 16" fill="none"><path d="M4 3l9 5-9 5V3z" fill="currentColor"/></svg>播放';
+      stopAnimationLoop();
+      drawAll();
+      updateCurrentTime();
+      updateStatusbar();
+    }
+
+    function startAnimationLoop() {
+      stopAnimationLoop();
+      function tick() {
+        updateCurrentTime();
+        drawAll();
+        if (state.isPlaying) {
+          state.rafId = requestAnimationFrame(tick);
+        }
+      }
+      state.rafId = requestAnimationFrame(tick);
+    }
+
+    function stopAnimationLoop() {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+    }
+
+    function updateCurrentTime() {
+      document.getElementById('current-time').textContent = formatTime(audioElement.currentTime);
+    }
+
+    audioElement.addEventListener('ended', function () {
+      log('播放', '结束');
+      state.isPlaying = false;
+      playBtn.innerHTML = '<svg viewBox="0 0 16 16" fill="none"><path d="M4 3l9 5-9 5V3z" fill="currentColor"/></svg>播放';
+      stopAnimationLoop();
+      drawAll();
+      updateStatusbar();
+    });
+
+    // ========== 鼠标选区交互 ==========
+    function setupCanvasInteraction() {
+      canvas.addEventListener('mousedown', function (e) {
+        if (!state.audioBuffer) return;
+        if (e.button !== 0) return;
+        var rect = canvas.getBoundingClientRect();
+        var px = e.clientX - rect.left;
+        state.isSelecting = true;
+        state.selectStartPx = px;
+        state.selectEndPx = px;
+        canvas.classList.add('dragging');
+      });
+
+      canvas.addEventListener('mousemove', function (e) {
+        if (!state.audioBuffer) return;
+        var rect = canvas.getBoundingClientRect();
+        var px = e.clientX - rect.left;
+
+        if (state.isSelecting) {
+          state.selectEndPx = px;
+          // 实时更新选区
+          var startT = pixelToTime(Math.min(state.selectStartPx, state.selectEndPx));
+          var endT = pixelToTime(Math.max(state.selectStartPx, state.selectEndPx));
+          state.selection.start = startT;
+          state.selection.end = endT;
+          document.getElementById('start-time').value = formatTime(startT);
+          document.getElementById('end-time').value = formatTime(endT);
+          updateSelectionDisplay();
+          drawAll();
+        }
+      });
+
+      window.addEventListener('mouseup', function () {
+        if (state.isSelecting) {
+          state.isSelecting = false;
+          canvas.classList.remove('dragging');
+          // 规范化选区
+          if (state.selection.start > state.selection.end) {
+            var tmp = state.selection.start;
+            state.selection.start = state.selection.end;
+            state.selection.end = tmp;
+          }
+          log('选区', formatTime(state.selection.start) + ' - ' + formatTime(state.selection.end));
+          document.getElementById('start-time').value = formatTime(state.selection.start);
+          document.getElementById('end-time').value = formatTime(state.selection.end);
+          updateSelectionDisplay();
+          drawAll();
+        }
+      });
+
+      // 双击波形：跳转到该位置
+      canvas.addEventListener('dblclick', function (e) {
+        if (!state.audioBuffer) return;
+        var rect = canvas.getBoundingClientRect();
+        var px = e.clientX - rect.left;
+        var t = pixelToTime(px);
+        audioElement.currentTime = Math.max(0, Math.min(t, state.duration));
+        log('跳转', formatTime(t));
+        updateCurrentTime();
+        drawAll();
+      });
+
+      // Shift+点击添加标记
+      canvas.addEventListener('click', function (e) {
+        if (!state.audioBuffer) return;
+        if (!e.shiftKey) return;
+        // 如果刚刚是拖拽选择，则不添加标记
+        if (Math.abs(state.selectEndPx - state.selectStartPx) > 3) return;
+        var rect = canvas.getBoundingClientRect();
+        var px = e.clientX - rect.left;
+        var t = pixelToTime(px);
+        addMarker(t);
+      });
+    }
+
+    function updateSelectionDisplay() {
+      var el = document.getElementById('selection-display');
+      if (state.selection.end > state.selection.start) {
+        var dur = state.selection.end - state.selection.start;
+        el.textContent = formatTime(state.selection.start) + ' → ' + formatTime(state.selection.end) + ' (' + dur.toFixed(3) + 's)';
+      } else {
+        el.textContent = '—';
+      }
+    }
+
+    // ========== 时间输入框交互 ==========
+    function setupTimeInputs() {
+      var startInput = document.getElementById('start-time');
+      var endInput = document.getElementById('end-time');
+
+      startInput.addEventListener('change', function () {
+        var t = parseTime(this.value);
+        if (isNaN(t)) t = 0;
+        t = Math.max(0, Math.min(t, state.duration));
+        state.selection.start = t;
+        this.value = formatTime(t);
+        updateSelectionDisplay();
+        drawAll();
+        log('手动设置', '开始时间 = ' + formatTime(t));
+      });
+
+      endInput.addEventListener('change', function () {
+        var t = parseTime(this.value);
+        if (isNaN(t)) t = state.duration;
+        t = Math.max(0, Math.min(t, state.duration));
+        state.selection.end = t;
+        this.value = formatTime(t);
+        updateSelectionDisplay();
+        drawAll();
+        log('手动设置', '结束时间 = ' + formatTime(t));
+      });
+    }
+
+    // ========== 标记点管理 ==========
+    function addMarker(time) {
+      if (!state.audioBuffer) return;
+      var t = (time !== undefined) ? time : audioElement.currentTime;
+      t = Math.max(0, Math.min(t, state.duration));
+      state.markers.push({ time: t, id: Date.now() + Math.random() });
+      log('添加标记', '#' + state.markers.length + ' @ ' + formatTime(t));
+      renderMarkersList();
+      drawAll();
+      updateMarkerButtons();
+      updateStatusbar();
+      showStatus('已添加标记 M' + state.markers.length + ' @ ' + formatTime(t), 'success');
+    }
+
+    function removeMarker(index) {
+      if (index < 0 || index >= state.markers.length) return;
+      var removed = state.markers.splice(index, 1)[0];
+      log('删除标记', '@ ' + formatTime(removed.time));
+      renderMarkersList();
+      drawAll();
+      updateMarkerButtons();
+      updateStatusbar();
+    }
+
+    function undoMarker() {
+      if (state.markers.length === 0) return;
+      var removed = state.markers.pop();
+      log('撤销标记', '@ ' + formatTime(removed.time));
+      renderMarkersList();
+      drawAll();
+      updateMarkerButtons();
+      updateStatusbar();
+      showStatus('已撤销最近的标记', 'info');
+    }
+
+    async function clearMarkers() {
+      if (state.markers.length === 0) return;
+      var count = state.markers.length;
+      // 危险操作：使用共享确认对话框
+      if (typeof crowlConfirm === 'function') {
+        var ok = await crowlConfirm({
+          title: '清空标记点',
+          message: '确定要清空全部 ' + count + ' 个标记点吗？此操作不可撤销。',
+          confirmText: '清空',
+          cancelText: '取消',
+          tone: 'warning'
+        });
+        if (!ok) {
+          log('取消', '清空标记操作已取消');
+          return;
+        }
+      }
+      state.markers = [];
+      log('清空标记', '共 ' + count + ' 个');
+      renderMarkersList();
+      drawAll();
+      updateMarkerButtons();
+      updateStatusbar();
+      showStatus('已清空 ' + count + ' 个标记', 'info');
+    }
+
+    function renderMarkersList() {
+      var list = document.getElementById('markers-list');
+      list.innerHTML = '';
+
+      // 按时间排序的副本用于显示
+      var sorted = state.markers.slice().sort(function (a, b) { return a.time - b.time; });
+
+      // 计算每段时长（用于多段导出预览）
+      sorted.forEach(function (m, i) {
+        var prevTime = i > 0 ? sorted[i - 1].time : 0;
+        var segDur = m.time - prevTime;
+
+        var item = document.createElement('div');
+        item.className = 'marker-item';
+
+        var idx = document.createElement('div');
+        idx.className = 'marker-index';
+        idx.textContent = (i + 1);
+
+        var time = document.createElement('div');
+        time.className = 'marker-time';
+        time.textContent = formatTime(m.time);
+
+        var seg = document.createElement('div');
+        seg.className = 'marker-segment';
+        seg.textContent = '段长 ' + segDur.toFixed(2) + 's';
+
+        var actions = document.createElement('div');
+        actions.className = 'marker-actions';
+
+        var jumpBtn = document.createElement('button');
+        jumpBtn.className = 'marker-icon-btn';
+        jumpBtn.title = '跳转到此位置';
+        jumpBtn.type = 'button';
+        jumpBtn.innerHTML = '<svg viewBox="0 0 16 16" fill="none"><path d="M4 3l9 5-9 5V3z" fill="currentColor"/></svg>';
+        jumpBtn.addEventListener('click', function () {
+          audioElement.currentTime = m.time;
+          updateCurrentTime();
+          drawAll();
+          log('跳转', '标记 #' + (i + 1) + ' @ ' + formatTime(m.time));
+        });
+
+        var delBtn = document.createElement('button');
+        delBtn.className = 'marker-icon-btn danger';
+        delBtn.title = '删除此标记';
+        delBtn.type = 'button';
+        delBtn.innerHTML = '<svg viewBox="0 0 16 16" fill="none"><path d="M3 5h10M6 5V3h4v2M5 5l1 9h4l1-9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        delBtn.addEventListener('click', function () {
+          var realIndex = state.markers.indexOf(m);
+          if (realIndex >= 0) removeMarker(realIndex);
+        });
+
+        actions.appendChild(jumpBtn);
+        actions.appendChild(delBtn);
+
+        item.appendChild(idx);
+        item.appendChild(time);
+        item.appendChild(seg);
+        item.appendChild(actions);
+        list.appendChild(item);
+      });
+
+      document.getElementById('marker-count').textContent = state.markers.length;
+    }
+
+    function updateMarkerButtons() {
+      var has = state.markers.length > 0;
+      document.getElementById('btn-undo-marker').disabled = !has;
+      document.getElementById('btn-clear-markers').disabled = !has;
+      document.getElementById('btn-split-all').disabled = !has || !state.ffmpegAvailable || state.isProcessing;
+    }
+
+    // ========== 效果控件 ==========
+    function setupEffectControls() {
+      var fadeIn = document.getElementById('fade-in');
+      var fadeOut = document.getElementById('fade-out');
+      var volume = document.getElementById('volume');
+
+      fadeIn.addEventListener('input', function () {
+        state.fadeIn = parseFloat(this.value);
+        document.getElementById('fade-in-val').textContent = state.fadeIn.toFixed(1) + 's';
+      });
+
+      fadeOut.addEventListener('input', function () {
+        state.fadeOut = parseFloat(this.value);
+        document.getElementById('fade-out-val').textContent = state.fadeOut.toFixed(1) + 's';
+      });
+
+      volume.addEventListener('input', function () {
+        state.volume = parseFloat(this.value);
+        document.getElementById('volume-val').textContent = (state.volume >= 0 ? '+' : '') + state.volume.toFixed(1) + ' dB';
+      });
+    }
+
+    // ========== 输出格式选择 ==========
+    function setupFormatSelector() {
+      document.querySelectorAll('.format-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.format-btn').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          state.outputFormat = btn.dataset.format;
+          log('切换格式', state.outputFormat);
+        });
+      });
+    }
+
+    // ========== 输出目录选择 ==========
+    function setupOutputDirBrowse() {
+      document.getElementById('btn-browse').addEventListener('click', function () {
+        browseOutputDir();
+      });
+
+      document.getElementById('output-dir').addEventListener('change', function () {
+        state.outputDir = this.value.trim();
+        log('输出目录', state.outputDir);
+      });
+    }
+
+    async function browseOutputDir() {
+      log('调用', '浏览输出目录');
+
+      // 尝试 @electron/remote
+      try {
+        var remoteMod = null;
+        try { remoteMod = nodeRequire('@electron/remote'); } catch (e) {}
+        if (!remoteMod) {
+          try { remoteMod = nodeRequire('electron').remote; } catch (e) {}
+        }
+        if (remoteMod && remoteMod.dialog) {
+          var result = await remoteMod.dialog.showOpenDialog({
+            properties: ['openDirectory', 'createDirectory'],
+            title: '选择输出目录'
+          });
+          if (!result.canceled && result.filePaths.length > 0) {
+            state.outputDir = result.filePaths[0];
+            document.getElementById('output-dir').value = state.outputDir;
+            log('选择目录', state.outputDir);
+            return;
+          }
+        }
+      } catch (e) {
+        // 继续尝试其他方式
+      }
+
+      // 尝试 ipcRenderer
+      if (ipcRenderer) {
+        try {
+          var dir = await ipcRenderer.invoke('dialog:openDirectory');
+          if (dir) {
+            state.outputDir = dir;
+            document.getElementById('output-dir').value = state.outputDir;
+            log('选择目录', state.outputDir);
+            return;
+          }
+        } catch (e) {
+          // 继续降级
+        }
+      }
+
+      // 降级：提示手动输入
+      showStatus('无法打开目录选择对话框，请手动输入路径', 'warning');
+      log('浏览目录', '对话框不可用，请手动输入', 'warning');
+    }
+
+    // ========== ffmpeg 检测 ==========
+    function checkFFmpeg() {
+      if (!childProcess) {
+        state.ffmpegAvailable = false;
+        log('ffmpeg 检测', 'child_process 不可用', 'warning');
+        return;
+      }
+      log('ffmpeg 检测', '正在检测 ffmpeg...');
+      try {
+        var proc = childProcess.spawnSync('ffmpeg', ['-version'], {
+          encoding: 'utf8',
+          timeout: 5000,
+          windowsHide: true
+        });
+        if (proc.status === 0 || (proc.stdout && proc.stdout.indexOf('ffmpeg version') >= 0)) {
+          state.ffmpegAvailable = true;
+          var firstLine = proc.stdout.split('\n')[0];
+          log('ffmpeg 检测', '✅ ' + firstLine, 'success');
+          if (state.audioBuffer) {
+            document.getElementById('btn-split').disabled = false;
+            document.getElementById('btn-split-all').disabled = state.markers.length === 0;
+          }
+        } else {
+          state.ffmpegAvailable = false;
+          log('ffmpeg 检测', '❌ 未找到 ffmpeg，请安装并添加到 PATH', 'error');
+          showStatus('未找到 ffmpeg，请安装后重启', 'error');
+        }
+      } catch (e) {
+        state.ffmpegAvailable = false;
+        logError('ffmpeg 检测', e);
+      }
+    }
+
+    // ========== ffmpeg 分割 ==========
+    function getCodecArgs(format) {
+      switch (format) {
+        case 'mp3': return ['-c:a', 'libmp3lame', '-q:a', '2'];
+        case 'wav': return ['-c:a', 'pcm_s16le'];
+        case 'ogg': return ['-c:a', 'libvorbis', '-q:a', '5'];
+        default: return ['-c:a', 'libmp3lame', '-q:a', '2'];
+      }
+    }
+
+    function buildFFmpegArgs(start, end, outputFile) {
+      var duration = end - start;
+      var args = [
+        '-ss', String(start.toFixed(3)),
+        '-i', state.audioFilePath,
+        '-t', String(duration.toFixed(3)),
+        '-vn'
+      ];
+
+      // 构建 af 滤镜链
+      var filters = [];
+
+      // 音量调整
+      if (Math.abs(state.volume) > 0.01) {
+        var volFactor = Math.pow(10, state.volume / 20);
+        filters.push('volume=' + volFactor.toFixed(4));
+      }
+
+      // 淡入
+      if (state.fadeIn > 0) {
+        filters.push('afade=t=in:st=0:d=' + state.fadeIn.toFixed(2));
+      }
+
+      // 淡出（在输出时间线的末尾）
+      if (state.fadeOut > 0) {
+        var fadeOutStart = Math.max(0, duration - state.fadeOut);
+        filters.push('afade=t=out:st=' + fadeOutStart.toFixed(3) + ':d=' + state.fadeOut.toFixed(2));
+      }
+
+      if (filters.length > 0) {
+        args.push('-af', filters.join(','));
+      }
+
+      // 编码参数
+      args = args.concat(getCodecArgs(state.outputFormat));
+
+      // 输出
+      args.push('-y', '-loglevel', 'warning', outputFile);
+
+      return args;
+    }
+
+    function ensureOutputDir() {
+      var dir = state.outputDir || 'split_output';
+      if (fs && path) {
+        try {
+          if (!fs.existsSync(dir)) {
+            fs.mkdirSync(dir, { recursive: true });
+            log('创建目录', dir);
+          }
+          return dir;
+        } catch (e) {
+          logError('创建输出目录', e);
+          return null;
+        }
+      }
+      return dir;
+    }
+
+    function generateOutputPath(prefix, index, total) {
+      var ext = state.outputFormat;
+      var name = state.audioFileName + '_' + prefix;
+      if (index !== undefined && total !== undefined) {
+        var width = String(total).length;
+        name += '_' + pad(index, width);
+      }
+      name += '.' + ext;
+      if (path && fs) {
+        return path.join(state.outputDir, name);
+      }
+      return state.outputDir + '/' + name;
+    }
+
+    function splitSegment(start, end, outputFile, index, total) {
+      return new Promise(function (resolve, reject) {
+        var args = buildFFmpegArgs(start, end, outputFile);
+        var cmdStr = 'ffmpeg ' + args.join(' ');
+        log('ffmpeg 命令', '[' + (index || 1) + '/' + (total || 1) + '] ' + cmdStr);
+
+        var proc = childProcess.spawn('ffmpeg', args, { windowsHide: true });
+        var stderrData = '';
+
+        proc.stderr.on('data', function (data) {
+          stderrData += data.toString();
+          // 解析进度
+          var match = stderrData.match(/time=(\d+):(\d+):(\d+\.\d+)/);
+          if (match && total) {
+            var currentTime = parseInt(match[1]) * 3600 + parseInt(match[2]) * 60 + parseFloat(match[3]);
+            var segDur = end - start;
+            var segProgress = Math.min(100, (currentTime / segDur) * 100);
+            var overallProgress = ((index - 1) / total) * 100 + (segProgress / total);
+            updateProgress(overallProgress, '处理 ' + index + '/' + total + ' (' + segProgress.toFixed(0) + '%)');
+          }
+        });
+
+        proc.on('close', function (code) {
+          if (code === 0) {
+            // 验证文件
+            if (fs && fs.existsSync(outputFile)) {
+              var size = fs.statSync(outputFile).size;
+              if (size > 1024) {
+                log('完成', path ? path.basename(outputFile) : outputFile + ' (' + (size / 1024).toFixed(1) + ' KB)', 'success');
+                resolve(outputFile);
+              } else {
+                log('警告', '输出文件过小: ' + (size || 0) + ' bytes', 'warning');
+                reject(new Error('输出文件过小'));
+              }
+            } else {
+              log('完成', outputFile, 'success');
+              resolve(outputFile);
+            }
+          } else {
+            log('失败', 'ffmpeg 退出码 ' + code + '\n' + stderrData.substring(stderrData.length - 500), 'error');
+            reject(new Error('ffmpeg 退出码 ' + code));
+          }
+        });
+
+        proc.on('error', function (e) {
+          logError('ffmpeg 执行', e);
+          reject(e);
+        });
+      });
+    }
+
+    // ========== 单段分割导出 ==========
+    async function splitSingle() {
+      if (state.isProcessing) return;
+      if (!state.audioBuffer) { showStatus('请先打开音频文件', 'warning'); return; }
+      if (!state.ffmpegAvailable) { showStatus('ffmpeg 不可用', 'error'); return; }
+      if (state.selection.end <= state.selection.start) {
+        showStatus('请先选择有效区间', 'warning');
+        return;
+      }
+
+      // 从输入框读取最新值
+      state.selection.start = Math.max(0, parseTime(document.getElementById('start-time').value));
+      state.selection.end = Math.min(state.duration, parseTime(document.getElementById('end-time').value));
+      if (state.selection.end <= state.selection.start) {
+        showStatus('开始时间必须小于结束时间', 'error');
+        return;
+      }
+
+      setProcessing(true);
+      log('分割导出', '开始 ' + formatTime(state.selection.start) + ' → ' + formatTime(state.selection.end));
+
+      var dir = ensureOutputDir();
+      if (!dir) {
+        setProcessing(false);
+        showStatus('无法创建输出目录', 'error');
+        return;
+      }
+
+      var outputFile = generateOutputPath('segment');
+
+      // 加载遮罩（ffmpeg 处理期间）
+      var closeLoading = null;
+      if (typeof crowlLoading === 'function') {
+        closeLoading = crowlLoading('正在分割导出...',
+          formatTime(state.selection.start) + ' → ' + formatTime(state.selection.end) + ' · ' + state.outputFormat.toUpperCase());
+      }
+
+      try {
+        updateProgress(0, '处理中...');
+        await splitSegment(state.selection.start, state.selection.end, outputFile, 1, 1);
+        updateProgress(100, '完成');
+        log('分割完成', outputFile, 'success');
+        showStatus('已导出: ' + (path ? path.basename(outputFile) : outputFile), 'success');
+      } catch (e) {
+        logError('分割导出', e);
+        showStatus('分割失败: ' + e.message, 'error');
+        updateProgress(0, '失败');
+      } finally {
+        setProcessing(false);
+        if (closeLoading) closeLoading();
+      }
+    }
+
+    // ========== 多段分割导出 ==========
+    async function splitAll() {
+      if (state.isProcessing) return;
+      if (!state.audioBuffer) { showStatus('请先打开音频文件', 'warning'); return; }
+      if (!state.ffmpegAvailable) { showStatus('ffmpeg 不可用', 'error'); return; }
+      if (state.markers.length === 0) { showStatus('请先添加标记点', 'warning'); return; }
+
+      setProcessing(true);
+
+      // 按时间排序标记点
+      var sortedMarkers = state.markers.slice().sort(function (a, b) { return a.time - b.time; });
+
+      // 生成分割点：0 + markers + duration
+      var points = [0];
+      sortedMarkers.forEach(function (m) {
+        if (m.time > 0 && m.time < state.duration) {
+          points.push(m.time);
+        }
+      });
+      points.push(state.duration);
+
+      // 去重并排序
+      points = points.filter(function (v, i, arr) {
+        return i === 0 || Math.abs(v - arr[i - 1]) > 0.01;
+      });
+      points.sort(function (a, b) { return a - b; });
+
+      var totalSegments = points.length - 1;
+      log('多段导出', '共 ' + totalSegments + ' 段');
+
+      var dir = ensureOutputDir();
+      if (!dir) {
+        setProcessing(false);
+        showStatus('无法创建输出目录', 'error');
+        return;
+      }
+
+      // 加载遮罩（多段导出期间）
+      var closeLoading = null;
+      if (typeof crowlLoading === 'function') {
+        closeLoading = crowlLoading('正在多段导出...', '共 ' + totalSegments + ' 段 · ' + state.outputFormat.toUpperCase());
+      }
+
+      var successCount = 0;
+      var failedCount = 0;
+
+      for (var i = 0; i < totalSegments; i++) {
+        var segStart = points[i];
+        var segEnd = points[i + 1];
+        var outputFile = generateOutputPath('part', i + 1, totalSegments);
+
+        // 更新加载遮罩副文本
+        if (closeLoading) {
+          closeLoading.setText('正在多段导出...',
+            '[' + (i + 1) + '/' + totalSegments + '] ' + formatTime(segStart) + ' → ' + formatTime(segEnd));
+        }
+
+        try {
+          log('处理段落', '[' + (i + 1) + '/' + totalSegments + '] ' + formatTime(segStart) + ' → ' + formatTime(segEnd));
+          await splitSegment(segStart, segEnd, outputFile, i + 1, totalSegments);
+          successCount++;
+        } catch (e) {
+          failedCount++;
+          logError('段落 ' + (i + 1), e);
+        }
+      }
+
+      updateProgress(100, '完成 ' + successCount + '/' + totalSegments);
+      log('多段导出完成', '成功 ' + successCount + ', 失败 ' + failedCount, successCount > 0 ? 'success' : 'error');
+      showStatus('导出完成: 成功 ' + successCount + ' / 失败 ' + failedCount, failedCount === 0 ? 'success' : 'warning');
+      setProcessing(false);
+      if (closeLoading) closeLoading();
+    }
+
+    // ========== 处理状态管理 ==========
+    function setProcessing(processing) {
+      state.isProcessing = processing;
+      document.getElementById('btn-split').disabled = processing || !state.ffmpegAvailable || !state.audioBuffer;
+      document.getElementById('btn-split-all').disabled = processing || !state.ffmpegAvailable || state.markers.length === 0;
+      document.getElementById('btn-open').disabled = processing;
+      document.getElementById('btn-add-marker').disabled = processing || !state.audioBuffer;
+      document.getElementById('btn-undo-marker').disabled = processing || state.markers.length === 0;
+      document.getElementById('btn-clear-markers').disabled = processing || state.markers.length === 0;
+      // 最近按钮在处理期间禁用
+      var btnRecent = document.getElementById('btn-recent');
+      if (btnRecent) btnRecent.disabled = processing || loadRecentFiles().length === 0;
+      updateStatusbar();
+    }
+
+    function updateProgress(percent, text) {
+      var fill = document.getElementById('progress-fill');
+      var txt = document.getElementById('progress-text');
+      fill.style.width = Math.max(0, Math.min(100, percent)) + '%';
+      txt.textContent = text || (percent.toFixed(0) + '%');
+      document.getElementById('progress-stats-left').textContent = percent.toFixed(1) + '%';
+    }
+
+    // ========== 状态消息 ==========
+    var statusTimer = null;
+    function showStatus(msg, type) {
+      // 优先使用共享 Toast（统一通知系统）
+      if (typeof crowlToast === 'function') {
+        crowlToast(msg, type || 'info', { duration: 2800 });
+        return;
+      }
+      // 兜底：原始 status-msg 元素
+      var el = document.getElementById('status-msg');
+      el.textContent = msg;
+      el.className = 'status-msg show' + (type ? ' ' + type : '');
+      if (statusTimer) clearTimeout(statusTimer);
+      statusTimer = setTimeout(function () {
+        el.classList.remove('show');
+      }, 2800);
+    }
+
+    // ========== 状态栏 ==========
+    function updateStatusbar() {
+      var sbStatus = document.getElementById('sb-status');
+      var sbDot = document.getElementById('sb-dot');
+      var sbDuration = document.getElementById('sb-duration');
+      var sbSegments = document.getElementById('sb-segments');
+      var sbCurrent = document.getElementById('sb-current');
+      var sbSampleRate = document.getElementById('sb-sample-rate');
+      if (!sbStatus) return;
+
+      if (state.isProcessing) {
+        sbStatus.textContent = '处理中';
+        sbDot.className = 'status-dot status-warning';
+      } else if (state.isPlaying) {
+        sbStatus.textContent = '播放中';
+        sbDot.className = 'status-dot status-online';
+      } else if (state.audioBuffer) {
+        sbStatus.textContent = '已加载';
+        sbDot.className = 'status-dot status-online';
+      } else {
+        sbStatus.textContent = '就绪';
+        sbDot.className = 'status-dot';
+      }
+
+      sbDuration.textContent = formatTime(state.duration);
+      sbSegments.textContent = state.markers.length;
+      sbCurrent.textContent = formatTime(audioElement.currentTime || 0);
+      sbSampleRate.textContent = state.audioBuffer ? (state.audioBuffer.sampleRate + ' Hz') : '-';
+    }
+
+    var statusbarTimer = null;
+    function startStatusbarPolling() {
+      if (statusbarTimer) clearInterval(statusbarTimer);
+      // 250ms 轮询：捕获播放时间与状态变化
+      statusbarTimer = setInterval(function () {
+        updateStatusbar();
+      }, 250);
+      updateStatusbar();
+    }
+
+    // ========== 最近文件（localStorage）==========
+    var RECENT_FILES_KEY = "password";
+    var MAX_RECENT_FILES = 5;
+
+    function loadRecentFiles() {
+      try {
+        var data = localStorage.getItem(RECENT_FILES_KEY);
+        if (!data) return [];
+        var arr = JSON.parse(data);
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveRecentFile(filePath, fileName) {
+      if (!filePath) return;
+      try {
+        var arr = loadRecentFiles();
+        // 按路径去重
+        arr = arr.filter(function (item) { return item.path !== filePath; });
+        arr.unshift({ path: filePath, name: fileName || filePath, time: Date.now() });
+        while (arr.length > MAX_RECENT_FILES) arr.pop();
+        localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(arr));
+        log('最近文件', '已保存 (' + arr.length + '/' + MAX_RECENT_FILES + ') ' + (fileName || filePath));
+        renderRecentFiles();
+      } catch (e) {
+        logError('保存最近文件', e);
+      }
+    }
+
+    function removeRecentFile(idx) {
+      var arr = loadRecentFiles();
+      if (idx < 0 || idx >= arr.length) return;
+      var removed = arr.splice(idx, 1)[0];
+      try {
+        localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(arr));
+      } catch (e) {}
+      renderRecentFiles();
+      log('最近文件', '已移除 ' + (removed.name || removed.path));
+    }
+
+    function renderRecentFiles() {
+      var arr = loadRecentFiles();
+      var btn = document.getElementById('btn-recent');
+      if (btn) btn.disabled = arr.length === 0 || state.isProcessing;
+
+      var list = document.getElementById('recent-files-list');
+      if (!list) return;
+      list.innerHTML = '';
+
+      if (arr.length === 0) {
+        var empty = document.createElement('div');
+        empty.className = 'recent-files-empty';
+        empty.textContent = '暂无最近文件';
+        list.appendChild(empty);
+        return;
+      }
+
+      arr.forEach(function (item, idx) {
+        var li = document.createElement('div');
+        li.className = 'recent-file-item';
+        li.title = item.path;
+
+        var name = document.createElement('span');
+        name.className = 'recent-file-name';
+        name.textContent = item.name || item.path;
+
+        var time = document.createElement('span');
+        time.className = 'recent-file-time';
+        try {
+          time.textContent = new Date(item.time || 0).toLocaleString('zh-CN', {
+            month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+          });
+        } catch (e) {
+          time.textContent = '';
+        }
+
+        var del = document.createElement('button');
+        del.className = 'recent-file-del';
+        del.type = 'button';
+        del.title = '从列表移除';
+        del.textContent = '×';
+        del.addEventListener('click', function (e) {
+          e.stopPropagation();
+          removeRecentFile(idx);
+        });
+
+        li.appendChild(name);
+        li.appendChild(time);
+        li.appendChild(del);
+        li.addEventListener('click', function () {
+          openRecentFile(item);
+        });
+        list.appendChild(li);
+      });
+    }
+
+    function openRecentFile(item) {
+      hideRecentFilesDropdown();
+      if (!item || !item.path) return;
+      log('打开最近', item.path);
+
+      // Electron 环境：从绝对路径读取文件
+      if (fs && path && path.isAbsolute(item.path)) {
+        try {
+          if (!fs.existsSync(item.path)) {
+            showStatus('文件不存在：' + item.path, 'warning');
+            return;
+          }
+          var buffer = fs.readFileSync(item.path);
+          var uint8 = new Uint8Array(buffer);
+          var name = item.name || path.basename(item.path);
+          var file = new File([uint8], name);
+          openAudioFile(item.path, file);
+        } catch (e) {
+          logError('读取最近文件', e);
+          showStatus('读取文件失败: ' + (e.message || e), 'error');
+        }
+      } else {
+        // 浏览器环境无法直接通过路径读取，提示用户手动打开
+        showStatus('当前环境无法直接打开该路径，请手动选择文件', 'warning');
+        log('最近文件', '环境限制，无法打开 ' + item.path, 'warning');
+      }
+    }
+
+    function showRecentFilesDropdown() {
+      var dropdown = document.getElementById('recent-dropdown');
+      if (!dropdown) return;
+      renderRecentFiles();
+      dropdown.classList.add('show');
+    }
+
+    function hideRecentFilesDropdown() {
+      var dropdown = document.getElementById('recent-dropdown');
+      if (dropdown) dropdown.classList.remove('show');
+    }
+
+    function setupRecentFilesUI() {
+      var btn = document.getElementById('btn-recent');
+      if (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var dropdown = document.getElementById('recent-dropdown');
+          if (dropdown) {
+            if (dropdown.classList.contains('show')) {
+              dropdown.classList.remove('show');
+            } else {
+              showRecentFilesDropdown();
+            }
+          }
+        });
+      }
+      // 点击外部关闭下拉
+      document.addEventListener('click', function (e) {
+        var wrap = document.querySelector('.recent-dropdown-wrap');
+        if (wrap && !wrap.contains(e.target)) {
+          hideRecentFilesDropdown();
+        }
+      });
+      // Esc 关闭下拉
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          hideRecentFilesDropdown();
+        }
+      });
+    }
+
+    // ========== 帮助注册（带 typeof 重试）==========
+    function setupHelp() {
+      if (typeof crowlRegisterHelp !== 'function') {
+        // crowl-ui.js 尚未加载完成，稍后重试
+        setTimeout(setupHelp, 100);
+        return;
+      }
+      crowlRegisterHelp({
+        title: '帮助 · 音频分割工具',
+        about: {
+          name: '音频分割工具',
+          version: '1.0',
+          description: '可视化音频波形 · 选区/标记点分割 · 调用 ffmpeg 进行精确导出，支持 MP3/WAV/OGG 输出、淡入淡出与音量调整。',
+          author: 'Crowl Studio'
+        },
+        sections: [
+          {
+            title: '快捷键',
+            shortcuts: [
+              { action: '打开帮助', keys: 'F1' },
+              { action: '保存分段（单段导出）', keys: 'Ctrl + S' },
+              { action: '多段导出', keys: 'Ctrl + E' },
+              { action: '取消/停止播放', keys: 'Esc' },
+              { action: '播放/暂停', keys: 'Space' },
+              { action: '添加标记', keys: 'M' },
+              { action: '撤销标记', keys: 'Ctrl + Z' },
+              { action: '双击波形跳转', keys: '双击' },
+              { action: 'Shift + 点击添加标记', keys: 'Shift + 点击' }
+            ]
+          },
+          {
+            title: '使用说明',
+            body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                  '<li><b>打开音频</b>：支持 MP3 / WAV / OGG / FLAC / M4A，自动解码并绘制波形。</li>' +
+                  '<li><b>选区</b>：在波形上拖动鼠标选择区间，或手动输入开始/结束时间。</li>' +
+                  '<li><b>标记点</b>：按 M 或点击"添加标记"在当前播放位置打点；多段导出时按时间排序切分。</li>' +
+                  '<li><b>效果</b>：可调节淡入/淡出（秒）与音量（dB），实时生效。</li>' +
+                  '<li><b>导出</b>：单段导出当前选区；多段导出按标记点切分。需 ffmpeg 已加入 PATH。</li>' +
+                  '<li><b>最近文件</b>：自动保存最近 5 个音频文件路径，可通过"最近"按钮快速打开。</li>' +
+                  '</ol>'
+          },
+          {
+            title: '注意事项',
+            body: '<ul style="padding-left:18px;line-height:1.7;">' +
+                  '<li>ffmpeg 不可用时导出按钮将禁用，请安装 ffmpeg 并加入系统 PATH。</li>' +
+                  '<li>输出目录默认为音频文件同级目录下的 split_output 文件夹。</li>' +
+                  '<li>多段导出会在 0 与音频末尾自动加入分割点，无需手动添加首尾标记。</li>' +
+                  '</ul>'
+          }
+        ]
+      });
+    }
+
+    // ========== 键盘快捷键 ==========
+    function setupKeyboardShortcuts() {
+      document.addEventListener('keydown', function (e) {
+        // Ctrl/Cmd + S：保存分段（全局，含输入框，避免触发浏览器保存）
+        if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+          e.preventDefault();
+          if (state.isProcessing) {
+            if (typeof crowlToast === 'function') {
+              crowlToast('正在处理中，请等待完成', 'info');
+            }
+          } else {
+            splitSingle();
+          }
+          return;
+        }
+        // Ctrl/Cmd + E：多段导出（全局）
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'e' || e.key === 'E')) {
+          e.preventDefault();
+          if (state.isProcessing) {
+            if (typeof crowlToast === 'function') {
+              crowlToast('正在处理中，请等待完成', 'info');
+            }
+          } else {
+            splitAll();
+          }
+          return;
+        }
+        // Esc：取消/停止（全局）
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (state.isProcessing) {
+            // ffmpeg 进程不可安全中断，仅提示
+            if (typeof crowlToast === 'function') {
+              crowlToast('正在处理中，请等待完成', 'warning');
+            }
+          } else if (state.audioBuffer && state.isPlaying) {
+            stop();
+          }
+          hideRecentFilesDropdown();
+          return;
+        }
+        // 以下仅在非输入框中触发
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (state.audioBuffer) togglePlay();
+        } else if (e.key === 'm' || e.key === 'M') {
+          if (state.audioBuffer) addMarker();
+        } else if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+          e.preventDefault();
+          undoMarker();
+        }
+      });
+    }
+
+    // ========== 事件绑定 ==========
+    function bindEvents() {
+      document.getElementById('btn-open').addEventListener('click', openFile);
+      playBtn.addEventListener('click', togglePlay);
+      stopBtn.addEventListener('click', stop);
+      document.getElementById('btn-add-marker').addEventListener('click', function () { addMarker(); });
+      document.getElementById('btn-undo-marker').addEventListener('click', undoMarker);
+      document.getElementById('btn-clear-markers').addEventListener('click', clearMarkers);
+      document.getElementById('btn-split').addEventListener('click', splitSingle);
+      document.getElementById('btn-split-all').addEventListener('click', splitAll);
+
+      setupCanvasInteraction();
+      setupTimeInputs();
+      setupEffectControls();
+      setupFormatSelector();
+      setupOutputDirBrowse();
+      setupKeyboardShortcuts();
+      setupRecentFilesUI();
+
+      window.addEventListener('resize', resizeCanvas);
+      if (typeof ResizeObserver !== 'undefined') {
+        var ro = new ResizeObserver(function () { resizeCanvas(); });
+        ro.observe(canvas.parentElement);
+      }
+    }
+
+    // ========== 初始化 ==========
+    function init() {
+      bindEvents();
+      resizeCanvas();
+      checkFFmpeg();
+
+      // 渲染最近文件列表（localStorage）
+      renderRecentFiles();
+
+      // 启动状态栏轮询（捕获播放时间与状态变化）
+      startStatusbarPolling();
+
+      // 注册帮助面板（带 typeof 重试，F1 快捷键由 crowl-ui 注入）
+      setupHelp();
+
+      updateStatusbar();
+      log('启动完成', '音频分割工具就绪' + (state.ffmpegAvailable ? '（ffmpeg 可用）' : '（ffmpeg 不可用）'));
+      showStatus('音频分割工具已就绪', 'success');
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
+  </script>
+</body>
+</html>

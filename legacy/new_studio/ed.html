@@ -1,0 +1,2539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>电路设计工具</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <script src="../frontend/titlebar.js"></script>
+  <script src="../frontend/click-sound.js"></script>
+  <style>
+    /* ============================================================
+     * 电路设计工具专用样式
+     * 设计风格：浅蓝白配色 · 浅色极简风 · 科技感
+     * ============================================================ */
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    body {
+      padding-top: 36px;
+      font-family: var(--font-family);
+      background: var(--bg-main);
+    }
+
+    /* === 主容器 === */
+    .ed-container {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      grid-template-columns: 240px 1fr 280px;
+      grid-template-areas:
+        "toolbar toolbar toolbar"
+        "library canvas properties"
+        "status  status  status";
+      height: calc(100vh - 36px);
+      gap: 0;
+    }
+
+    /* === 工具栏 === */
+    .ed-toolbar {
+      grid-area: toolbar;
+      background: rgba(255, 255, 255, 0.9);
+      border-bottom: 1px solid var(--border-light);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      backdrop-filter: blur(8px);
+      box-shadow: var(--shadow-sm);
+      z-index: 10;
+    }
+
+    .ed-toolbar-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-right: 8px;
+    }
+
+    .ed-toolbar-title::before {
+      content: '';
+      display: inline-block;
+      width: 4px;
+      height: 16px;
+      background: linear-gradient(180deg, var(--primary-light) 0%, var(--accent) 100%);
+      border-radius: 2px;
+      box-shadow: 0 0 6px var(--primary-glow);
+    }
+
+    .ed-toolbar-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 4px;
+    }
+
+    .ed-toolbar .btn {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    .ed-tool-btn {
+      padding: 6px 12px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-main);
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .ed-tool-btn:hover {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+    }
+    .ed-tool-btn.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      border-color: transparent;
+      box-shadow: var(--shadow-glow);
+    }
+
+    .ed-toolbar-spacer { flex: 1; }
+
+    .ed-zoom-info {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      padding: 4px 10px;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      min-width: 70px;
+      text-align: center;
+    }
+
+    /* === 左侧元件库 === */
+    .ed-library {
+      grid-area: library;
+      background: rgba(255, 255, 255, 0.85);
+      border-right: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      backdrop-filter: blur(6px);
+    }
+
+    .ed-panel-header {
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border-light);
+      background: var(--bg-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ed-panel-header::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: var(--primary);
+      border-radius: 50%;
+      box-shadow: 0 0 6px var(--primary-glow);
+    }
+
+    .ed-library-search {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .ed-library-search input {
+      width: 100%;
+      padding: 6px 10px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      background: var(--bg-main);
+    }
+    .ed-library-search input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+
+    .ed-library-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+    }
+
+    .ed-lib-category {
+      margin-bottom: 8px;
+    }
+
+    .ed-lib-category-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      padding: 6px 8px 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .ed-lib-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      cursor: grab;
+      transition: all var(--transition-fast);
+      border: 1px solid transparent;
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+    .ed-lib-item:hover {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+    }
+    .ed-lib-item.selected {
+      background: linear-gradient(135deg, var(--primary-bg) 0%, var(--accent-bg) 100%);
+      border-color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+    .ed-lib-item:active { cursor: grabbing; }
+
+    .ed-lib-icon {
+      width: 36px;
+      height: 22px;
+      flex-shrink: 0;
+      background: var(--bg-main);
+      border-radius: 4px;
+      border: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ed-lib-icon svg { width: 100%; height: 100%; }
+
+    .ed-lib-name {
+      flex: 1;
+      font-weight: 500;
+    }
+    .ed-lib-symbol {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-tertiary);
+      background: var(--bg-tertiary);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    /* === 中间画布 === */
+    .ed-canvas-wrap {
+      grid-area: canvas;
+      position: relative;
+      background: var(--bg-secondary);
+      overflow: hidden;
+    }
+
+    #edCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #FFFFFF;
+      cursor: default;
+    }
+    #edCanvas.tool-wire { cursor: crosshair; }
+    #edCanvas.tool-pan { cursor: grab; }
+    #edCanvas.panning { cursor: grabbing; }
+    #edCanvas.placing { cursor: copy; }
+
+    /* 画布角标 */
+    .ed-canvas-badge {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      padding: 4px 10px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      backdrop-filter: blur(6px);
+      font-family: var(--font-mono);
+      pointer-events: none;
+    }
+
+    .ed-canvas-hint {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      font-size: 11px;
+      color: var(--primary-dark);
+      background: var(--primary-bg);
+      border: 1px solid var(--primary-light);
+      border-radius: var(--radius-sm);
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--transition-normal);
+    }
+    .ed-canvas-hint.show { opacity: 1; }
+
+    /* === 右侧属性 + 元件列表 === */
+    .ed-properties {
+      grid-area: properties;
+      background: rgba(255, 255, 255, 0.85);
+      border-left: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      backdrop-filter: blur(6px);
+    }
+
+    .ed-props-content {
+      padding: 12px 14px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .ed-prop-empty {
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      padding: 30px 10px;
+    }
+
+    .ed-prop-row {
+      margin-bottom: 10px;
+    }
+    .ed-prop-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    .ed-prop-value {
+      font-size: 13px;
+      color: var(--text-primary);
+      padding: 6px 10px;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+    }
+    .ed-prop-input {
+      width: 100%;
+      padding: 6px 10px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      background: var(--bg-main);
+      font-family: var(--font-mono);
+    }
+    .ed-prop-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+
+    .ed-prop-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .ed-prop-actions .btn { flex: 1; padding: 6px; font-size: 12px; }
+
+    /* 元件列表 */
+    .ed-comp-list-wrap {
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      max-height: 40%;
+    }
+
+    .ed-comp-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px;
+    }
+
+    .ed-comp-list-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text-primary);
+      transition: all var(--transition-fast);
+      border: 1px solid transparent;
+    }
+    .ed-comp-list-item:hover {
+      background: var(--primary-bg);
+    }
+    .ed-comp-list-item.selected {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+      font-weight: 600;
+    }
+    .ed-comp-list-item .name { flex: 1; }
+    .ed-comp-list-item .type {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+    .ed-comp-list-item .del {
+      width: 18px;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .ed-comp-list-item .del:hover {
+      background: var(--error-light);
+      color: var(--error);
+    }
+
+    /* === 状态栏 === */
+    .ed-statusbar {
+      grid-area: status;
+      background: rgba(255, 255, 255, 0.9);
+      border-top: 1px solid var(--border-light);
+      padding: 5px 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      backdrop-filter: blur(6px);
+    }
+    .ed-statusbar .status-dot {
+      width: 7px;
+      height: 7px;
+    }
+    .ed-status-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .ed-status-spacer { flex: 1; }
+
+    /* === SVG 元素样式 === */
+    .comp-body {
+      fill: var(--bg-main);
+      stroke: var(--text-primary);
+      stroke-width: 1.6;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .comp-line {
+      fill: none;
+      stroke: var(--text-primary);
+      stroke-width: 1.6;
+      stroke-linecap: round;
+    }
+    .comp-text {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      fill: var(--text-primary);
+      pointer-events: none;
+      user-select: none;
+    }
+    .comp-value-text {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      fill: var(--primary-dark);
+      pointer-events: none;
+      user-select: none;
+    }
+    .comp-group { cursor: move; }
+    .comp-group.selected .comp-body {
+      stroke: var(--primary);
+    }
+    .comp-group.selected .select-rect {
+      stroke: var(--primary);
+      stroke-dasharray: 4 3;
+      stroke-width: 1;
+      fill: none;
+      opacity: 1;
+    }
+    .select-rect {
+      stroke: transparent;
+      fill: none;
+      pointer-events: none;
+    }
+    .pin {
+      fill: var(--bg-main);
+      stroke: var(--text-secondary);
+      stroke-width: 1.2;
+      cursor: crosshair;
+      transition: all var(--transition-fast);
+    }
+    .pin:hover, .pin.wire-target {
+      fill: var(--primary);
+      stroke: var(--primary-dark);
+      r: 5;
+    }
+    .pin.active {
+      fill: var(--accent);
+      stroke: var(--accent);
+    }
+    .wire-line {
+      fill: none;
+      stroke: var(--text-primary);
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: stroke;
+      cursor: pointer;
+    }
+    .wire-line:hover {
+      stroke: var(--primary);
+      stroke-width: 2.2;
+    }
+    .wire-line.selected {
+      stroke: var(--primary);
+      stroke-width: 2.2;
+    }
+    .wire-preview {
+      fill: none;
+      stroke: var(--primary-light);
+      stroke-width: 1.4;
+      stroke-dasharray: 4 3;
+      pointer-events: none;
+    }
+    .grid-line {
+      stroke: var(--border);
+      stroke-width: 0.5;
+    }
+    .grid-line-major {
+      stroke: var(--border);
+      stroke-width: 0.8;
+      opacity: 0.7;
+    }
+
+    /* === 仿真结果模态框 === */
+    .ed-modal-mask {
+      position: fixed;
+      top: 36px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      backdrop-filter: blur(4px);
+    }
+    .ed-modal-mask.show { display: flex; }
+
+    .ed-modal {
+      width: 560px;
+      max-width: 90vw;
+      max-height: 80vh;
+      background: var(--bg-main);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .ed-modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ed-modal-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ed-modal-title::before {
+      content: '';
+      width: 4px;
+      height: 16px;
+      background: linear-gradient(180deg, var(--primary-light) 0%, var(--accent) 100%);
+      border-radius: 2px;
+    }
+    .ed-modal-close {
+      width: 26px;
+      height: 26px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      color: var(--text-secondary);
+      font-size: 18px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ed-modal-close:hover {
+      background: var(--error-light);
+      color: var(--error);
+    }
+    .ed-modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .ed-sim-result {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-primary);
+      background: var(--bg-secondary);
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-light);
+      white-space: pre-wrap;
+      line-height: 1.7;
+    }
+    .ed-sim-section {
+      margin-bottom: 14px;
+    }
+    .ed-sim-section h4 {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary-dark);
+      margin-bottom: 6px;
+    }
+
+    /* === Toast 提示 === */
+    .ed-toast-wrap {
+      position: fixed;
+      top: 50px;
+      right: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 2000;
+      pointer-events: none;
+    }
+    .ed-toast {
+      padding: 8px 14px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-md);
+      font-size: 12px;
+      color: var(--text-primary);
+      animation: edToastIn 0.25s ease;
+      border-left: 3px solid var(--primary);
+      min-width: 200px;
+    }
+    .ed-toast.success { border-left-color: var(--success); }
+    .ed-toast.error { border-left-color: var(--error); }
+    .ed-toast.warning { border-left-color: var(--warning); }
+    @keyframes edToastIn {
+      from { opacity: 0; transform: translateX(20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* === 最近项目下拉 === */
+    .ed-recent-dropdown {
+      position: fixed;
+      min-width: 240px;
+      max-height: 340px;
+      overflow-y: auto;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      padding: 4px 0;
+      z-index: 1500;
+      display: none;
+    }
+    .ed-recent-dropdown.show { display: block; animation: edToastIn 0.15s ease; }
+    .ed-recent-item {
+      display: flex;
+      flex-direction: column;
+      padding: 7px 14px;
+      cursor: pointer;
+      font-size: 12px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .ed-recent-item:last-child { border-bottom: none; }
+    .ed-recent-item:hover { background: var(--primary-bg); }
+    .ed-recent-item .rp-name { font-weight: 500; color: var(--text-primary); }
+    .ed-recent-item .rp-time { font-size: 10px; color: var(--text-tertiary); margin-top: 2px; }
+    .ed-recent-empty { padding: 14px; font-size: 12px; color: var(--text-tertiary); text-align: center; }
+
+    /* 滚动条 */
+    .ed-library-list::-webkit-scrollbar,
+    .ed-comp-list::-webkit-scrollbar,
+    .ed-props-content::-webkit-scrollbar,
+    .ed-modal-body::-webkit-scrollbar { width: 6px; }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <script src="../frontend/crowl-ui.js"></script>
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <div class="ed-container">
+    <!-- ============ 工具栏 ============ -->
+    <div class="ed-toolbar">
+      <div class="ed-toolbar-title">电路设计工具</div>
+      <div class="ed-toolbar-divider"></div>
+      <button class="btn btn-secondary" id="btnNew" title="新建 (Ctrl+N)">新建</button>
+      <button class="btn btn-secondary" id="btnOpen" title="打开 (Ctrl+O)">打开</button>
+      <button class="btn btn-secondary" id="btnRecent" title="最近项目">最近 ▾</button>
+      <button class="btn btn-primary" id="btnSave" title="保存 (Ctrl+S)">保存</button>
+      <button class="btn btn-secondary" id="btnExport" title="导出 PNG">导出 PNG</button>
+      <div class="ed-toolbar-divider"></div>
+      <button class="btn btn-secondary" id="btnUndo" title="撤销 (Ctrl+Z)">撤销</button>
+      <button class="btn btn-secondary" id="btnRedo" title="重做 (Ctrl+Y)">重做</button>
+      <div class="ed-toolbar-divider"></div>
+      <button class="ed-tool-btn active" id="toolSelect" data-tool="select">选择</button>
+      <button class="ed-tool-btn" id="toolWire" data-tool="wire">连线</button>
+      <button class="ed-tool-btn" id="toolPan" data-tool="pan">平移</button>
+      <div class="ed-toolbar-divider"></div>
+      <button class="btn btn-primary" id="btnSim" title="运行 DC 仿真 (F5)">仿真</button>
+      <div class="ed-toolbar-spacer"></div>
+      <button class="ed-tool-btn" id="btnZoomOut" title="缩小">−</button>
+      <div class="ed-zoom-info" id="zoomInfo">100%</div>
+      <button class="ed-tool-btn" id="btnZoomIn" title="放大">+</button>
+      <button class="ed-tool-btn" id="btnZoomFit" title="适应">适应</button>
+      <input type="file" id="fileInput" accept=".json,.cir" style="display:none">
+    </div>
+
+    <!-- ============ 左侧元件库 ============ -->
+    <div class="ed-library">
+      <div class="ed-panel-header">元件库</div>
+      <div class="ed-library-search">
+        <input type="text" id="libSearch" placeholder="搜索元件...">
+      </div>
+      <div class="ed-library-list" id="libraryList"></div>
+    </div>
+
+    <!-- ============ 中间画布 ============ -->
+    <div class="ed-canvas-wrap">
+      <svg id="edCanvas" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="gridPattern" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" class="grid-line"/>
+          </pattern>
+          <pattern id="gridPatternMajor" width="100" height="100" patternUnits="userSpaceOnUse">
+            <path d="M 100 0 L 0 0 0 100" fill="none" class="grid-line-major"/>
+          </pattern>
+        </defs>
+        <rect id="gridBg" width="100%" height="100%" fill="url(#gridPattern)"/>
+        <g id="viewportGroup">
+          <rect id="gridFill" x="-10000" y="-10000" width="20000" height="20000" fill="url(#gridPatternMajor)"/>
+          <g id="wiresLayer"></g>
+          <g id="componentsLayer"></g>
+          <g id="overlayLayer"></g>
+        </g>
+      </svg>
+      <div class="ed-canvas-badge" id="canvasBadge">就绪 · 网格 20px</div>
+      <div class="ed-canvas-hint" id="canvasHint"></div>
+    </div>
+
+    <!-- ============ 右侧属性 + 元件列表 ============ -->
+    <div class="ed-properties">
+      <div class="ed-panel-header">属性</div>
+      <div class="ed-props-content" id="propsContent">
+        <div class="ed-prop-empty">选择元件查看属性<br>双击元件可编辑</div>
+      </div>
+      <div class="ed-comp-list-wrap">
+        <div class="ed-panel-header">元件列表</div>
+        <div class="ed-comp-list" id="compList"></div>
+      </div>
+    </div>
+
+    <!-- ============ 状态栏 ============ -->
+    <div class="ed-statusbar">
+      <div class="ed-status-item">
+        <span class="status-dot status-online"></span>
+        <span id="statusText">就绪</span>
+      </div>
+      <div class="ed-status-item">
+        <span>元件:</span><span id="statusCompCount">0</span>
+      </div>
+      <div class="ed-status-item">
+        <span>连线:</span><span id="statusWireCount">0</span>
+      </div>
+      <div class="ed-status-spacer"></div>
+      <div class="ed-status-item" id="statusMouse">x: 0, y: 0</div>
+      <div class="ed-status-item">工具: <span id="statusTool">选择</span></div>
+    </div>
+  </div>
+
+  <!-- ============ 仿真结果模态框 ============ -->
+  <div class="ed-modal-mask" id="simModal">
+    <div class="ed-modal">
+      <div class="ed-modal-header">
+        <div class="ed-modal-title">DC 电路仿真结果</div>
+        <button class="ed-modal-close" id="simClose">×</button>
+      </div>
+      <div class="ed-modal-body" id="simBody"></div>
+    </div>
+  </div>
+
+  <!-- ============ 最近项目下拉 ============ -->
+  <div class="ed-recent-dropdown" id="recentDropdown"></div>
+
+  <!-- ============ Toast 容器 ============ -->
+  <div class="ed-toast-wrap" id="toastWrap"></div>
+
+  <script>
+  /* ============================================================
+   * 电路设计工具 - 主程序
+   * ============================================================ */
+  'use strict';
+
+  // ====== 日志输出（统一日志功能） ======
+  const Log = {
+    level: 'info',
+    log(level, msg, ...args) {
+      const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      const prefix = `[${time}][ED][${level.toUpperCase()}]`;
+      try { console.log(prefix, msg, ...args); } catch (e) {}
+      // 同步到状态栏
+      const st = document.getElementById('statusText');
+      if (st && level !== 'debug') st.textContent = msg;
+    },
+    info(msg, ...args) { this.log('info', msg, ...args); },
+    warn(msg, ...args) { this.log('warn', msg, ...args); },
+    error(msg, ...args) { this.log('error', msg, ...args); },
+    debug(msg, ...args) { this.log('debug', msg, ...args); }
+  };
+
+  // ====== 元件定义 ======
+  // 每个元件包含: 名称、符号、引脚数、默认值、SVG 绘制函数、引脚偏移
+  // 引脚偏移是相对元件中心的坐标，正向 x 向右，y 向下
+  const COMPONENT_DEFS = {
+    // === 基础无源元件 ===
+    resistor: {
+      name: '电阻', symbol: 'R', pins: 2, defaultValue: '1k', category: '基础',
+      width: 60, height: 20,
+      pinOffsets: [{ x: -30, y: 0 }, { x: 30, y: 0 }],
+      draw: (g) => {
+        return `
+          <line class="comp-line" x1="-30" y1="0" x2="-18" y2="0"/>
+          <rect class="comp-body" x="-18" y="-7" width="36" height="14" rx="2"/>
+          <line class="comp-line" x1="18" y1="0" x2="30" y2="0"/>
+          <text class="comp-text" x="0" y="-12" text-anchor="middle">\${name}</text>
+          <text class="comp-value-text" x="0" y="22" text-anchor="middle">\${value}</text>
+        `;
+      }
+    },
+    capacitor: {
+      name: '电容', symbol: 'C', pins: 2, defaultValue: '100nF', category: '基础',
+      width: 40, height: 24,
+      pinOffsets: [{ x: -20, y: 0 }, { x: 20, y: 0 }],
+      draw: () => `
+        <line class="comp-line" x1="-20" y1="0" x2="-4" y2="0"/>
+        <line class="comp-line" x1="-4" y1="-10" x2="-4" y2="10"/>
+        <line class="comp-line" x1="4" y1="-10" x2="4" y2="10"/>
+        <line class="comp-line" x1="4" y1="0" x2="20" y2="0"/>
+        <text class="comp-text" x="0" y="-16" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="22" text-anchor="middle">\${value}</text>
+      `
+    },
+    inductor: {
+      name: '电感', symbol: 'L', pins: 2, defaultValue: '10mH', category: '基础',
+      width: 60, height: 20,
+      pinOffsets: [{ x: -30, y: 0 }, { x: 30, y: 0 }],
+      draw: () => `
+        <line class="comp-line" x1="-30" y1="0" x2="-18" y2="0"/>
+        <path class="comp-line" d="M -18 0 Q -12 -10 -6 0 Q 0 -10 6 0 Q 12 -10 18 0"/>
+        <line class="comp-line" x1="18" y1="0" x2="30" y2="0"/>
+        <text class="comp-text" x="0" y="-16" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="22" text-anchor="middle">\${value}</text>
+      `
+    },
+    diode: {
+      name: '二极管', symbol: 'D', pins: 2, defaultValue: '1N4148', category: '基础',
+      width: 50, height: 20,
+      pinOffsets: [{ x: -25, y: 0 }, { x: 25, y: 0 }],
+      draw: () => `
+        <line class="comp-line" x1="-25" y1="0" x2="-8" y2="0"/>
+        <path class="comp-body" d="M -8 -8 L 8 0 L -8 8 Z"/>
+        <line class="comp-line" x1="8" y1="-8" x2="8" y2="8"/>
+        <line class="comp-line" x1="8" y1="0" x2="25" y2="0"/>
+        <text class="comp-text" x="0" y="-14" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="22" text-anchor="middle">\${value}</text>
+      `
+    },
+    led: {
+      name: 'LED', symbol: 'LED', pins: 2, defaultValue: 'Red', category: '基础',
+      width: 50, height: 24,
+      pinOffsets: [{ x: -25, y: 0 }, { x: 25, y: 0 }],
+      draw: () => `
+        <line class="comp-line" x1="-25" y1="0" x2="-8" y2="0"/>
+        <path class="comp-body" d="M -8 -8 L 8 0 L -8 8 Z"/>
+        <line class="comp-line" x1="8" y1="-8" x2="8" y2="8"/>
+        <line class="comp-line" x1="8" y1="0" x2="25" y2="0"/>
+        <line class="comp-line" x1="2" y1="-12" x2="6" y2="-18" stroke="#EF4444"/>
+        <line class="comp-line" x1="6" y1="-12" x2="10" y2="-18" stroke="#EF4444"/>
+        <text class="comp-text" x="0" y="-22" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="22" text-anchor="middle">\${value}</text>
+      `
+    },
+    // === 三极管 ===
+    npn: {
+      name: 'NPN 三极管', symbol: 'Q', pins: 3, defaultValue: '2N3904', category: '三极管',
+      width: 50, height: 40,
+      pinOffsets: [{ x: -25, y: 0 }, { x: 25, y: -15 }, { x: 25, y: 15 }],
+      draw: () => `
+        <line class="comp-line" x1="-25" y1="0" x2="-8" y2="0"/>
+        <line class="comp-line" x1="-8" y1="0" x2="-8" y2="-10"/>
+        <line class="comp-line" x1="-8" y1="0" x2="-8" y2="10"/>
+        <line class="comp-line" x1="-8" y1="-10" x2="10" y2="-18"/>
+        <line class="comp-line" x1="-8" y1="10" x2="10" y2="18"/>
+        <line class="comp-line" x1="10" y1="-18" x2="25" y2="-15"/>
+        <line class="comp-line" x1="10" y1="18" x2="25" y2="15"/>
+        <path class="comp-line" d="M 5 -22 L 12 -18 L 8 -13 Z" fill="var(--text-primary)"/>
+        <circle class="comp-body" cx="0" cy="0" r="18" fill="none"/>
+        <text class="comp-text" x="0" y="-26" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="34" text-anchor="middle">\${value}</text>
+      `
+    },
+    pnp: {
+      name: 'PNP 三极管', symbol: 'Q', pins: 3, defaultValue: '2N3906', category: '三极管',
+      width: 50, height: 40,
+      pinOffsets: [{ x: -25, y: 0 }, { x: 25, y: -15 }, { x: 25, y: 15 }],
+      draw: () => `
+        <line class="comp-line" x1="-25" y1="0" x2="-8" y2="0"/>
+        <line class="comp-line" x1="-8" y1="0" x2="-8" y2="-10"/>
+        <line class="comp-line" x1="-8" y1="0" x2="-8" y2="10"/>
+        <line class="comp-line" x1="-8" y1="-10" x2="10" y2="-18"/>
+        <line class="comp-line" x1="-8" y1="10" x2="10" y2="18"/>
+        <line class="comp-line" x1="10" y1="-18" x2="25" y2="-15"/>
+        <line class="comp-line" x1="10" y1="18" x2="25" y2="15"/>
+        <path class="comp-line" d="M 8 -10 L 1 -6 L 5 -2 Z" fill="var(--text-primary)"/>
+        <circle class="comp-body" cx="0" cy="0" r="18" fill="none"/>
+        <text class="comp-text" x="0" y="-26" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="34" text-anchor="middle">\${value}</text>
+      `
+    },
+    // === 电源 ===
+    dc_source: {
+      name: '直流电源', symbol: 'V', pins: 2, defaultValue: '5V', category: '电源',
+      width: 40, height: 40,
+      pinOffsets: [{ x: 0, y: -20 }, { x: 0, y: 20 }],
+      draw: () => `
+        <line class="comp-line" x1="0" y1="-20" x2="0" y2="-15"/>
+        <circle class="comp-body" cx="0" cy="0" r="15" fill="none"/>
+        <line class="comp-line" x1="0" y1="15" x2="0" y2="20"/>
+        <text class="comp-text" x="0" y="-3" text-anchor="middle" font-weight="bold">+</text>
+        <text class="comp-text" x="0" y="10" text-anchor="middle" font-weight="bold">−</text>
+        <text class="comp-text" x="22" y="-2" text-anchor="start">\${name}</text>
+        <text class="comp-value-text" x="22" y="10" text-anchor="start">\${value}</text>
+      `
+    },
+    ac_source: {
+      name: '交流电源', symbol: 'V', pins: 2, defaultValue: '5V/50Hz', category: '电源',
+      width: 40, height: 40,
+      pinOffsets: [{ x: 0, y: -20 }, { x: 0, y: 20 }],
+      draw: () => `
+        <line class="comp-line" x1="0" y1="-20" x2="0" y2="-15"/>
+        <circle class="comp-body" cx="0" cy="0" r="15" fill="none"/>
+        <line class="comp-line" x1="0" y1="15" x2="0" y2="20"/>
+        <path class="comp-line" d="M -8 0 Q -4 -8 0 0 Q 4 8 8 0"/>
+        <text class="comp-text" x="22" y="-2" text-anchor="start">\${name}</text>
+        <text class="comp-value-text" x="22" y="10" text-anchor="start">\${value}</text>
+      `
+    },
+    ground: {
+      name: '地线', symbol: 'GND', pins: 1, defaultValue: '0V', category: '电源',
+      width: 30, height: 30,
+      pinOffsets: [{ x: 0, y: -15 }],
+      draw: () => `
+        <line class="comp-line" x1="0" y1="-15" x2="0" y2="0"/>
+        <line class="comp-line" x1="-12" y1="0" x2="12" y2="0"/>
+        <line class="comp-line" x1="-8" y1="4" x2="8" y2="4"/>
+        <line class="comp-line" x1="-4" y1="8" x2="4" y2="8"/>
+        <text class="comp-text" x="0" y="22" text-anchor="middle">\${name}</text>
+      `
+    },
+    // === 开关 ===
+    switch: {
+      name: '开关', symbol: 'SW', pins: 2, defaultValue: 'OFF', category: '基础',
+      width: 50, height: 20,
+      pinOffsets: [{ x: -25, y: 0 }, { x: 25, y: 0 }],
+      draw: () => `
+        <line class="comp-line" x1="-25" y1="0" x2="-10" y2="0"/>
+        <circle class="pin" cx="-10" cy="0" r="2" fill="var(--text-primary)"/>
+        <circle class="pin" cx="10" cy="0" r="2" fill="var(--text-primary)"/>
+        <line class="comp-line" x1="-10" y1="0" x2="9" y2="-12"/>
+        <line class="comp-line" x1="10" y1="0" x2="25" y2="0"/>
+        <text class="comp-text" x="0" y="-18" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="22" text-anchor="middle">\${value}</text>
+      `
+    },
+    // === 仪表 ===
+    voltmeter: {
+      name: '电压表', symbol: 'V', pins: 2, defaultValue: '0V', category: '仪表',
+      width: 36, height: 36,
+      pinOffsets: [{ x: 0, y: -18 }, { x: 0, y: 18 }],
+      draw: () => `
+        <line class="comp-line" x1="0" y1="-18" x2="0" y2="-14"/>
+        <circle class="comp-body" cx="0" cy="0" r="14" fill="none"/>
+        <line class="comp-line" x1="0" y1="14" x2="0" y2="18"/>
+        <text class="comp-text" x="0" y="4" text-anchor="middle" font-weight="bold">V</text>
+        <text class="comp-value-text" x="22" y="-2" text-anchor="start">\${name}</text>
+      `
+    },
+    ammeter: {
+      name: '电流表', symbol: 'A', pins: 2, defaultValue: '0A', category: '仪表',
+      width: 36, height: 36,
+      pinOffsets: [{ x: 0, y: -18 }, { x: 0, y: 18 }],
+      draw: () => `
+        <line class="comp-line" x1="0" y1="-18" x2="0" y2="-14"/>
+        <circle class="comp-body" cx="0" cy="0" r="14" fill="none"/>
+        <line class="comp-line" x1="0" y1="14" x2="0" y2="18"/>
+        <text class="comp-text" x="0" y="4" text-anchor="middle" font-weight="bold">A</text>
+        <text class="comp-value-text" x="22" y="-2" text-anchor="start">\${name}</text>
+      `
+    },
+    // === 逻辑门 ===
+    and_gate: {
+      name: 'AND 门', symbol: '&', pins: 3, defaultValue: 'AND', category: '逻辑门',
+      width: 50, height: 40,
+      pinOffsets: [{ x: -25, y: -10 }, { x: -25, y: 10 }, { x: 25, y: 0 }],
+      draw: () => `
+        <line class="comp-line" x1="-25" y1="-10" x2="-15" y2="-10"/>
+        <line class="comp-line" x1="-25" y1="10" x2="-15" y2="10"/>
+        <path class="comp-body" d="M -15 -15 L 0 -15 Q 20 -15 20 0 Q 20 15 0 15 L -15 15 Z" fill="var(--bg-main)"/>
+        <line class="comp-line" x1="20" y1="0" x2="25" y2="0"/>
+        <text class="comp-text" x="0" y="-20" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="28" text-anchor="middle">AND</text>
+      `
+    },
+    or_gate: {
+      name: 'OR 门', symbol: '≥1', pins: 3, defaultValue: 'OR', category: '逻辑门',
+      width: 50, height: 40,
+      pinOffsets: [{ x: -25, y: -10 }, { x: -25, y: 10 }, { x: 25, y: 0 }],
+      draw: () => `
+        <line class="comp-line" x1="-25" y1="-10" x2="-12" y2="-10"/>
+        <line class="comp-line" x1="-25" y1="10" x2="-12" y2="10"/>
+        <path class="comp-body" d="M -18 -15 Q -8 -15 5 -10 Q 20 0 5 10 Q -8 15 -18 15 Q -12 0 -18 -15 Z" fill="var(--bg-main)"/>
+        <line class="comp-line" x1="18" y1="0" x2="25" y2="0"/>
+        <text class="comp-text" x="0" y="-20" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="28" text-anchor="middle">OR</text>
+      `
+    },
+    not_gate: {
+      name: 'NOT 门', symbol: '!1', pins: 2, defaultValue: 'NOT', category: '逻辑门',
+      width: 50, height: 30,
+      pinOffsets: [{ x: -25, y: 0 }, { x: 25, y: 0 }],
+      draw: () => `
+        <line class="comp-line" x1="-25" y1="0" x2="-15" y2="0"/>
+        <path class="comp-body" d="M -15 -12 L 15 0 L -15 12 Z" fill="var(--bg-main)"/>
+        <circle class="comp-body" cx="20" cy="0" r="4" fill="var(--bg-main)"/>
+        <line class="comp-line" x1="24" y1="0" x2="25" y2="0"/>
+        <text class="comp-text" x="0" y="-18" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="22" text-anchor="middle">NOT</text>
+      `
+    },
+    nand_gate: {
+      name: 'NAND 门', symbol: '&', pins: 3, defaultValue: 'NAND', category: '逻辑门',
+      width: 50, height: 40,
+      pinOffsets: [{ x: -25, y: -10 }, { x: -25, y: 10 }, { x: 25, y: 0 }],
+      draw: () => `
+        <line class="comp-line" x1="-25" y1="-10" x2="-15" y2="-10"/>
+        <line class="comp-line" x1="-25" y1="10" x2="-15" y2="10"/>
+        <path class="comp-body" d="M -15 -15 L 0 -15 Q 18 -15 18 0 Q 18 15 0 15 L -15 15 Z" fill="var(--bg-main)"/>
+        <circle class="comp-body" cx="22" cy="0" r="3" fill="var(--bg-main)"/>
+        <line class="comp-line" x1="25" y1="0" x2="25" y2="0"/>
+        <text class="comp-text" x="0" y="-20" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="28" text-anchor="middle">NAND</text>
+      `
+    },
+    nor_gate: {
+      name: 'NOR 门', symbol: '≥1', pins: 3, defaultValue: 'NOR', category: '逻辑门',
+      width: 50, height: 40,
+      pinOffsets: [{ x: -25, y: -10 }, { x: -25, y: 10 }, { x: 25, y: 0 }],
+      draw: () => `
+        <line class="comp-line" x1="-25" y1="-10" x2="-12" y2="-10"/>
+        <line class="comp-line" x1="-25" y1="10" x2="-12" y2="10"/>
+        <path class="comp-body" d="M -18 -15 Q -8 -15 5 -10 Q 18 0 5 10 Q -8 15 -18 15 Q -12 0 -18 -15 Z" fill="var(--bg-main)"/>
+        <circle class="comp-body" cx="22" cy="0" r="3" fill="var(--bg-main)"/>
+        <text class="comp-text" x="0" y="-20" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="28" text-anchor="middle">NOR</text>
+      `
+    },
+    xor_gate: {
+      name: 'XOR 门', symbol: '=1', pins: 3, defaultValue: 'XOR', category: '逻辑门',
+      width: 50, height: 40,
+      pinOffsets: [{ x: -25, y: -10 }, { x: -25, y: 10 }, { x: 25, y: 0 }],
+      draw: () => `
+        <line class="comp-line" x1="-25" y1="-10" x2="-10" y2="-10"/>
+        <line class="comp-line" x1="-25" y1="10" x2="-10" y2="10"/>
+        <path class="comp-line" d="M -22 -15 Q -12 -15 5 -10 Q 20 0 5 10 Q -12 15 -22 15 Q -16 0 -22 -15 Z" fill="none"/>
+        <path class="comp-body" d="M -18 -15 Q -8 -15 5 -10 Q 20 0 5 10 Q -8 15 -18 15 Q -12 0 -18 -15 Z" fill="var(--bg-main)"/>
+        <line class="comp-line" x1="18" y1="0" x2="25" y2="0"/>
+        <text class="comp-text" x="0" y="-20" text-anchor="middle">\${name}</text>
+        <text class="comp-value-text" x="0" y="28" text-anchor="middle">XOR</text>
+      `
+    }
+  };
+
+  // ====== 全局状态 ======
+  const state = {
+    components: [],        // 元件列表
+    wires: [],             // 连线列表
+    selectedId: null,      // 当前选中的元件/连线 id
+    selectedKind: null,    // 'component' | 'wire'
+    tool: 'select',        // 'select' | 'wire' | 'pan'
+    pendingType: null,     // 待放置的元件类型
+    // 视口
+    viewX: 0, viewY: 0, viewScale: 1,
+    // 连线绘制中
+    wireStart: null,       // {compId, pin}
+    wirePreviewPos: null,
+    // 拖拽
+    draggingComp: null,
+    dragOffset: { x: 0, y: 0 },
+    // 平移
+    panning: false,
+    panStart: null,
+    // 撤销/重做
+    history: [],
+    historyIndex: -1,
+    // 命名计数
+    nameCounters: {},
+    // 当前文件
+    currentFile: null,
+    // 网格吸附
+    snapEnabled: true,
+    gridSize: 20,
+    // 最近项目
+    recentProjects: []
+  };
+
+  // ====== localStorage 键 ======
+  const RECENT_KEY = "password";
+
+  // ====== DOM 引用 ======
+  const svg = document.getElementById('edCanvas');
+  const viewportGroup = document.getElementById('viewportGroup');
+  const wiresLayer = document.getElementById('wiresLayer');
+  const componentsLayer = document.getElementById('componentsLayer');
+  const overlayLayer = document.getElementById('overlayLayer');
+  const libraryList = document.getElementById('libraryList');
+  const compList = document.getElementById('compList');
+  const propsContent = document.getElementById('propsContent');
+  const statusText = document.getElementById('statusText');
+  const statusCompCount = document.getElementById('statusCompCount');
+  const statusWireCount = document.getElementById('statusWireCount');
+  const statusTool = document.getElementById('statusTool');
+  const statusMouse = document.getElementById('statusMouse');
+  const zoomInfo = document.getElementById('zoomInfo');
+  const canvasBadge = document.getElementById('canvasBadge');
+  const canvasHint = document.getElementById('canvasHint');
+
+  // ====== 工具函数 ======
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs) {
+    const el = document.createElementNS(SVG_NS, tag);
+    if (attrs) for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+
+  function genId(prefix) {
+    return prefix + '_' + Math.random().toString(36).slice(2, 9);
+  }
+
+  // 显示 toast 提示
+  function showToast(msg, type) {
+    const wrap = document.getElementById('toastWrap');
+    const t = document.createElement('div');
+    t.className = 'ed-toast' + (type ? ' ' + type : '');
+    t.textContent = msg;
+    wrap.appendChild(t);
+    setTimeout(() => {
+      t.style.transition = 'opacity 0.3s';
+      t.style.opacity = '0';
+      setTimeout(() => t.remove(), 300);
+    }, 2200);
+  }
+
+  // 显示画布提示
+  function showHint(msg, duration) {
+    canvasHint.textContent = msg;
+    canvasHint.classList.add('show');
+    if (showHint._timer) clearTimeout(showHint._timer);
+    if (duration) {
+      showHint._timer = setTimeout(() => canvasHint.classList.remove('show'), duration);
+    }
+  }
+  function hideHint() {
+    canvasHint.classList.remove('show');
+    if (showHint._timer) clearTimeout(showHint._timer);
+  }
+
+  // 解析数值字符串为浮点（如 "1k" -> 1000, "100nF" -> 1e-7）
+  function parseValue(str) {
+    if (typeof str === 'number') return str;
+    if (!str) return 0;
+    const s = String(str).trim();
+    const m = s.match(/^([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)\s*([a-zA-Z]*)/);
+    if (!m) return parseFloat(s) || 0;
+    let v = parseFloat(m[1]);
+    const unit = m[2].toLowerCase();
+    const mult = {
+      '': 1,
+      'k': 1e3, 'kh': 1e3, 'kohm': 1e3, 'komega': 1e3,
+      'm': 1e6, 'meg': 1e6, 'mohm': 1e6,
+      'g': 1e9, 'gohm': 1e9,
+      'mv': 1e-3, 'ma': 1e-3, 'ms': 1e-3,
+      'uv': 1e-6, 'ua': 1e-6, 'us': 1e-6, 'uf': 1e-6, 'uh': 1e-6,
+      'uvf': 1e-6, 'uvh': 1e-6,
+      'nf': 1e-9, 'nh': 1e-9, 'ns': 1e-9,
+      'pf': 1e-12, 'ph': 1e-12, 'ps': 1e-12,
+      'hz': 1, 'khz': 1e3, 'mhz': 1e6, 'ghz': 1e9
+    };
+    if (mult[unit] !== undefined) v *= mult[unit];
+    else if (unit.startsWith('k')) v *= 1e3;
+    else if (unit.startsWith('m')) v *= 1e-3;
+    else if (unit.startsWith('u') || unit.startsWith('µ')) v *= 1e-6;
+    else if (unit.startsWith('n')) v *= 1e-9;
+    else if (unit.startsWith('p')) v *= 1e-12;
+    else if (unit.startsWith('g')) v *= 1e9;
+    return v;
+  }
+
+  // 网格吸附
+  function snap(v) {
+    if (!state.snapEnabled) return v;
+    return Math.round(v / state.gridSize) * state.gridSize;
+  }
+
+  // ====== 坐标转换 ======
+  // 屏幕坐标 -> SVG 世界坐标（考虑平移缩放）
+  function screenToWorld(clientX, clientY) {
+    const rect = svg.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    return {
+      x: (sx - state.viewX) / state.viewScale,
+      y: (sy - state.viewY) / state.viewScale
+    };
+  }
+
+  // ====== 视口更新 ======
+  function updateViewport() {
+    viewportGroup.setAttribute('transform',
+      `translate(${state.viewX},${state.viewY}) scale(${state.viewScale})`);
+    zoomInfo.textContent = Math.round(state.viewScale * 100) + '%';
+  }
+
+  function setZoom(newScale, centerX, centerY) {
+    newScale = Math.max(0.2, Math.min(5, newScale));
+    if (centerX === undefined) {
+      const rect = svg.getBoundingClientRect();
+      centerX = rect.width / 2;
+      centerY = rect.height / 2;
+    }
+    // 保持鼠标位置在世界坐标不变
+    const wx = (centerX - state.viewX) / state.viewScale;
+    const wy = (centerY - state.viewY) / state.viewScale;
+    state.viewScale = newScale;
+    state.viewX = centerX - wx * newScale;
+    state.viewY = centerY - wy * newScale;
+    updateViewport();
+    Log.debug('缩放: ' + Math.round(newScale * 100) + '%');
+  }
+
+  function zoomFit() {
+    if (state.components.length === 0) {
+      state.viewX = 0; state.viewY = 0; state.viewScale = 1;
+      updateViewport();
+      return;
+    }
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    state.components.forEach(c => {
+      const def = COMPONENT_DEFS[c.type];
+      const halfW = def.width / 2 + 20;
+      const halfH = def.height / 2 + 20;
+      minX = Math.min(minX, c.x - halfW);
+      minY = Math.min(minY, c.y - halfH);
+      maxX = Math.max(maxX, c.x + halfW);
+      maxY = Math.max(maxY, c.y + halfH);
+    });
+    const rect = svg.getBoundingClientRect();
+    const w = maxX - minX, h = maxY - minY;
+    const scale = Math.min(rect.width / (w + 80), rect.height / (h + 80), 2);
+    state.viewScale = Math.max(0.2, scale);
+    state.viewX = (rect.width - w * state.viewScale) / 2 - minX * state.viewScale;
+    state.viewY = (rect.height - h * state.viewScale) / 2 - minY * state.viewScale;
+    updateViewport();
+    Log.info('适应视图');
+  }
+
+  // ====== 元件命名 ======
+  function nextName(type) {
+    const def = COMPONENT_DEFS[type];
+    const prefix = def.symbol || type[0].toUpperCase();
+    if (!state.nameCounters[prefix]) state.nameCounters[prefix] = 0;
+    state.nameCounters[prefix]++;
+    return prefix + state.nameCounters[prefix];
+  }
+
+  // ====== 添加元件 ======
+  function addComponent(type, x, y, opts) {
+    const def = COMPONENT_DEFS[type];
+    if (!def) {
+      Log.error('未知元件类型: ' + type);
+      return null;
+    }
+    x = snap(x); y = snap(y);
+    const comp = {
+      id: genId('comp'),
+      type: type,
+      name: (opts && opts.name) || nextName(type),
+      x: x, y: y,
+      rotation: 0,
+      value: (opts && opts.value) || def.defaultValue
+    };
+    state.components.push(comp);
+    Log.info('添加元件: ' + comp.name + ' (' + def.name + ') @ (' + x + ',' + y + ')');
+    pushHistory();
+    render();
+    return comp;
+  }
+
+  // ====== 删除元件 ======
+  function deleteComponent(compId) {
+    const comp = state.components.find(c => c.id === compId);
+    if (!comp) return;
+    state.components = state.components.filter(c => c.id !== compId);
+    // 同时删除关联连线
+    state.wires = state.wires.filter(w =>
+      w.from.compId !== compId && w.to.compId !== compId);
+    if (state.selectedId === compId) {
+      state.selectedId = null;
+      state.selectedKind = null;
+    }
+    Log.info('删除元件: ' + comp.name);
+    pushHistory();
+    render();
+  }
+
+  // ====== 删除连线 ======
+  function deleteWire(wireId) {
+    const w = state.wires.find(x => x.id === wireId);
+    if (!w) return;
+    state.wires = state.wires.filter(x => x.id !== wireId);
+    if (state.selectedId === wireId) {
+      state.selectedId = null;
+      state.selectedKind = null;
+    }
+    Log.info('删除连线');
+    pushHistory();
+    render();
+  }
+
+  // ====== 旋转元件 ======
+  function rotateComponent(compId) {
+    const comp = state.components.find(c => c.id === compId);
+    if (!comp) return;
+    comp.rotation = (comp.rotation + 90) % 360;
+    Log.debug('旋转元件: ' + comp.name + ' -> ' + comp.rotation + '°');
+    pushHistory();
+    render();
+  }
+
+  // ====== 引脚位置计算 ======
+  function getPinPos(comp, pinIdx) {
+    const def = COMPONENT_DEFS[comp.type];
+    const off = def.pinOffsets[pinIdx];
+    if (!off) return { x: comp.x, y: comp.y };
+    // 应用旋转
+    const r = comp.rotation * Math.PI / 180;
+    const cos = Math.cos(r), sin = Math.sin(r);
+    return {
+      x: comp.x + off.x * cos - off.y * sin,
+      y: comp.y + off.x * sin + off.y * cos
+    };
+  }
+
+  // ====== 添加连线 ======
+  function addWire(fromCompId, fromPin, toCompId, toPin) {
+    if (fromCompId === toCompId) {
+      Log.warn('不能连接同一个元件');
+      return null;
+    }
+    // 避免重复
+    const exists = state.wires.find(w =>
+      (w.from.compId === fromCompId && w.from.pin === fromPin &&
+       w.to.compId === toCompId && w.to.pin === toPin) ||
+      (w.from.compId === toCompId && w.from.pin === toPin &&
+       w.to.compId === fromCompId && w.to.pin === fromPin));
+    if (exists) {
+      Log.warn('连线已存在');
+      return null;
+    }
+    const wire = {
+      id: genId('wire'),
+      from: { compId: fromCompId, pin: fromPin },
+      to: { compId: toCompId, pin: toPin }
+    };
+    state.wires.push(wire);
+    Log.info('添加连线: ' + wire.id);
+    pushHistory();
+    render();
+    return wire;
+  }
+
+  // ====== 历史栈 ======
+  function snapshot() {
+    return JSON.stringify({
+      components: state.components,
+      wires: state.wires,
+      nameCounters: state.nameCounters
+    });
+  }
+  function pushHistory() {
+    // 截断后续重做
+    state.history = state.history.slice(0, state.historyIndex + 1);
+    state.history.push(snapshot());
+    state.historyIndex = state.history.length - 1;
+    // 限制大小
+    if (state.history.length > 100) {
+      state.history.shift();
+      state.historyIndex--;
+    }
+    updateUndoRedoButtons();
+  }
+  function restoreSnapshot(snap_str) {
+    const s = JSON.parse(snap_str);
+    state.components = s.components || [];
+    state.wires = s.wires || [];
+    state.nameCounters = s.nameCounters || {};
+    state.selectedId = null;
+    state.selectedKind = null;
+    render();
+  }
+  function undo() {
+    if (state.historyIndex <= 0) {
+      Log.warn('无可撤销操作');
+      return;
+    }
+    state.historyIndex--;
+    restoreSnapshot(state.history[state.historyIndex]);
+    Log.info('撤销');
+    updateUndoRedoButtons();
+  }
+  function redo() {
+    if (state.historyIndex >= state.history.length - 1) {
+      Log.warn('无可重做操作');
+      return;
+    }
+    state.historyIndex++;
+    restoreSnapshot(state.history[state.historyIndex]);
+    Log.info('重做');
+    updateUndoRedoButtons();
+  }
+  function updateUndoRedoButtons() {
+    document.getElementById('btnUndo').disabled = state.historyIndex <= 0;
+    document.getElementById('btnRedo').disabled = state.historyIndex >= state.history.length - 1;
+  }
+
+  // ====== 渲染 ======
+  function render() {
+    // 清空层
+    while (componentsLayer.firstChild) componentsLayer.removeChild(componentsLayer.firstChild);
+    while (wiresLayer.firstChild) wiresLayer.removeChild(wiresLayer.firstChild);
+    while (overlayLayer.firstChild) overlayLayer.removeChild(overlayLayer.firstChild);
+
+    // 渲染连线
+    state.wires.forEach(w => renderWire(w));
+    // 渲染元件
+    state.components.forEach(c => renderComponent(c));
+    // 渲染连线预览
+    if (state.wireStart && state.wirePreviewPos) {
+      const fromComp = state.components.find(c => c.id === state.wireStart.compId);
+      if (fromComp) {
+        const p1 = getPinPos(fromComp, state.wireStart.pin);
+        const path = svgEl('path', {
+          class: 'wire-preview',
+          d: `M ${p1.x} ${p1.y} L ${state.wirePreviewPos.x} ${state.wirePreviewPos.y}`
+        });
+        overlayLayer.appendChild(path);
+      }
+    }
+
+    // 更新状态栏
+    statusCompCount.textContent = state.components.length;
+    statusWireCount.textContent = state.wires.length;
+    // 更新元件列表
+    renderCompList();
+    // 更新属性面板
+    renderProps();
+  }
+
+  function renderComponent(comp) {
+    const def = COMPONENT_DEFS[comp.type];
+    const g = svgEl('g', {
+      class: 'comp-group' + (state.selectedId === comp.id && state.selectedKind === 'component' ? ' selected' : ''),
+      transform: `translate(${comp.x},${comp.y}) rotate(${comp.rotation})`,
+      'data-comp-id': comp.id
+    });
+    // 绘制元件内容
+    const drawFn = def.draw;
+    const inner = (drawFn ? drawFn(comp) : '').replace(/\$\{name\}/g, escapeXml(comp.name))
+                                              .replace(/\$\{value\}/g, escapeXml(comp.value));
+    // 使用一个临时容器解析
+    const tmp = document.createElementNS(SVG_NS, 'g');
+    tmp.innerHTML = inner;
+    while (tmp.firstChild) g.appendChild(tmp.firstChild);
+
+    // 选择框
+    const halfW = def.width / 2 + 4;
+    const halfH = def.height / 2 + 4;
+    g.appendChild(svgEl('rect', {
+      class: 'select-rect',
+      x: -halfW, y: -halfH,
+      width: def.width + 8, height: def.height + 8,
+      rx: 4
+    }));
+
+    // 引脚
+    for (let i = 0; i < def.pinOffsets.length; i++) {
+      const off = def.pinOffsets[i];
+      let pinClass = 'pin';
+      // 连线起点高亮
+      if (state.wireStart && state.wireStart.compId === comp.id && state.wireStart.pin === i) {
+        pinClass += ' active';
+      }
+      const pin = svgEl('circle', {
+        class: pinClass,
+        cx: off.x, cy: off.y, r: 4,
+        'data-comp-id': comp.id,
+        'data-pin': i
+      });
+      // 反旋转，使引脚位置正确（已经被外层旋转处理）
+      g.appendChild(pin);
+    }
+
+    componentsLayer.appendChild(g);
+  }
+
+  function renderWire(wire) {
+    const fromComp = state.components.find(c => c.id === wire.from.compId);
+    const toComp = state.components.find(c => c.id === wire.to.compId);
+    if (!fromComp || !toComp) return;
+    const p1 = getPinPos(fromComp, wire.from.pin);
+    const p2 = getPinPos(toComp, wire.to.pin);
+    // 直角连线（L 形）
+    const midX = p1.x;
+    const d = `M ${p1.x} ${p1.y} L ${midX} ${p2.y} L ${p2.x} ${p2.y}`;
+    // 改用直线，简单清晰
+    const path = svgEl('path', {
+      class: 'wire-line' + (state.selectedId === wire.id && state.selectedKind === 'wire' ? ' selected' : ''),
+      d: `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`,
+      'data-wire-id': wire.id
+    });
+    wiresLayer.appendChild(path);
+  }
+
+  function escapeXml(s) {
+    return String(s).replace(/[<>&"']/g, ch => ({
+      '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;'
+    }[ch]));
+  }
+
+  // ====== 元件列表 ======
+  function renderCompList() {
+    compList.innerHTML = '';
+    if (state.components.length === 0) {
+      compList.innerHTML = '<div style="padding:12px;text-align:center;color:var(--text-tertiary);font-size:11px;">无元件</div>';
+      return;
+    }
+    state.components.forEach(c => {
+      const def = COMPONENT_DEFS[c.type];
+      const item = document.createElement('div');
+      item.className = 'ed-comp-list-item' +
+        (state.selectedId === c.id && state.selectedKind === 'component' ? ' selected' : '');
+      item.setAttribute('data-comp-id', c.id);
+      item.innerHTML = `
+        <span class="name">${escapeXml(c.name)}</span>
+        <span class="type">${escapeXml(def.name)}</span>
+        <span class="del" data-del="${c.id}" title="删除">×</span>
+      `;
+      compList.appendChild(item);
+    });
+  }
+
+  // ====== 属性面板 ======
+  function renderProps() {
+    if (!state.selectedId || state.selectedKind !== 'component') {
+      propsContent.innerHTML = '<div class="ed-prop-empty">选择元件查看属性<br>双击元件可编辑</div>';
+      return;
+    }
+    const comp = state.components.find(c => c.id === state.selectedId);
+    if (!comp) {
+      propsContent.innerHTML = '<div class="ed-prop-empty">元件不存在</div>';
+      return;
+    }
+    const def = COMPONENT_DEFS[comp.type];
+    propsContent.innerHTML = `
+      <div class="ed-prop-row">
+        <div class="ed-prop-label">名称</div>
+        <input class="ed-prop-input" id="propName" value="${escapeXml(comp.name)}">
+      </div>
+      <div class="ed-prop-row">
+        <div class="ed-prop-label">类型</div>
+        <div class="ed-prop-value">${escapeXml(def.name)}</div>
+      </div>
+      <div class="ed-prop-row">
+        <div class="ed-prop-label">符号</div>
+        <div class="ed-prop-value">${escapeXml(def.symbol)}</div>
+      </div>
+      <div class="ed-prop-row">
+        <div class="ed-prop-label">数值</div>
+        <input class="ed-prop-input" id="propValue" value="${escapeXml(comp.value)}">
+      </div>
+      <div class="ed-prop-row">
+        <div class="ed-prop-label">位置 X</div>
+        <div class="ed-prop-value">${comp.x}</div>
+      </div>
+      <div class="ed-prop-row">
+        <div class="ed-prop-label">位置 Y</div>
+        <div class="ed-prop-value">${comp.y}</div>
+      </div>
+      <div class="ed-prop-row">
+        <div class="ed-prop-label">旋转</div>
+        <div class="ed-prop-value">${comp.rotation}°</div>
+      </div>
+      <div class="ed-prop-row">
+        <div class="ed-prop-label">引脚数</div>
+        <div class="ed-prop-value">${def.pins}</div>
+      </div>
+      <div class="ed-prop-actions">
+        <button class="btn btn-secondary" id="propRotate">旋转 90°</button>
+        <button class="btn btn-danger" id="propDelete">删除</button>
+      </div>
+    `;
+    // 绑定事件
+    document.getElementById('propName').addEventListener('change', (e) => {
+      comp.name = e.target.value;
+      pushHistory();
+      render();
+    });
+    document.getElementById('propValue').addEventListener('change', (e) => {
+      comp.value = e.target.value;
+      pushHistory();
+      render();
+    });
+    document.getElementById('propRotate').addEventListener('click', () => rotateComponent(comp.id));
+    document.getElementById('propDelete').addEventListener('click', () => deleteComponent(comp.id));
+  }
+
+  // ====== 元件库面板 ======
+  function renderLibrary(filter) {
+    libraryList.innerHTML = '';
+    const categories = {};
+    for (const type in COMPONENT_DEFS) {
+      const def = COMPONENT_DEFS[type];
+      if (filter && !def.name.toLowerCase().includes(filter.toLowerCase()) &&
+          !type.toLowerCase().includes(filter.toLowerCase())) continue;
+      if (!categories[def.category]) categories[def.category] = [];
+      categories[def.category].push({ type, def });
+    }
+    for (const cat in categories) {
+      const catDiv = document.createElement('div');
+      catDiv.className = 'ed-lib-category';
+      catDiv.innerHTML = `<div class="ed-lib-category-title">${escapeXml(cat)}</div>`;
+      categories[cat].forEach(({ type, def }) => {
+        const item = document.createElement('div');
+        item.className = 'ed-lib-item' + (state.pendingType === type ? ' selected' : '');
+        item.setAttribute('data-type', type);
+        // 用小 SVG 预览图
+        const previewSvg = `<svg viewBox="${-def.width/2-4} ${-def.height/2-4} ${def.width+8} ${def.height+8}" xmlns="http://www.w3.org/2000/svg">
+          ${def.draw(def).replace(/\$\{name\}/g, '').replace(/\$\{value\}/g, '')}
+        </svg>`;
+        item.innerHTML = `
+          <div class="ed-lib-icon">${previewSvg}</div>
+          <span class="ed-lib-name">${escapeXml(def.name)}</span>
+          <span class="ed-lib-symbol">${escapeXml(def.symbol)}</span>
+        `;
+        catDiv.appendChild(item);
+      });
+      libraryList.appendChild(catDiv);
+    }
+  }
+
+  // ====== 选中元件 ======
+  function selectComponent(compId) {
+    state.selectedId = compId;
+    state.selectedKind = 'component';
+    render();
+  }
+  function selectWire(wireId) {
+    state.selectedId = wireId;
+    state.selectedKind = 'wire';
+    render();
+  }
+  function clearSelection() {
+    state.selectedId = null;
+    state.selectedKind = null;
+    render();
+  }
+
+  // ====== 工具切换 ======
+  function setTool(tool) {
+    state.tool = tool;
+    state.pendingType = null;
+    state.wireStart = null;
+    state.wirePreviewPos = null;
+    document.querySelectorAll('.ed-tool-btn[data-tool]').forEach(b => {
+      b.classList.toggle('active', b.dataset.tool === tool);
+    });
+    svg.classList.remove('tool-wire', 'tool-pan', 'placing');
+    if (tool === 'wire') svg.classList.add('tool-wire');
+    else if (tool === 'pan') svg.classList.add('tool-pan');
+    statusTool.textContent = tool === 'select' ? '选择' :
+                              tool === 'wire' ? '连线' :
+                              tool === 'pan' ? '平移' : tool;
+    renderLibrary(document.getElementById('libSearch').value);
+    render();
+    Log.info('切换工具: ' + statusTool.textContent);
+  }
+
+  // ====== 事件：元件库点击 ======
+  libraryList.addEventListener('click', (e) => {
+    const item = e.target.closest('.ed-lib-item');
+    if (!item) return;
+    const type = item.dataset.type;
+    state.pendingType = type;
+    setTool('select');
+    state.tool = 'select';
+    document.querySelectorAll('.ed-tool-btn[data-tool]').forEach(b => {
+      b.classList.toggle('active', b.dataset.tool === 'select');
+    });
+    svg.classList.add('placing');
+    statusTool.textContent = '放置';
+    showHint('点击画布放置 ' + COMPONENT_DEFS[type].name, 3000);
+    renderLibrary(document.getElementById('libSearch').value);
+    Log.info('选中元件: ' + COMPONENT_DEFS[type].name + '，点击画布放置');
+  });
+
+  // ====== 事件：搜索 ======
+  document.getElementById('libSearch').addEventListener('input', (e) => {
+    renderLibrary(e.target.value);
+  });
+
+  // ====== 事件：画布鼠标 ======
+  svg.addEventListener('mousedown', (e) => {
+    if (e.button === 1 || (e.button === 0 && state.tool === 'pan')) {
+      // 中键或平移工具：开始平移
+      state.panning = true;
+      state.panStart = { x: e.clientX, y: e.clientY, vx: state.viewX, vy: state.viewY };
+      svg.classList.add('panning');
+      e.preventDefault();
+      return;
+    }
+    if (e.button !== 0) return;
+
+    const target = e.target;
+    const pinEl = target.closest('.pin');
+    const compEl = target.closest('.comp-group');
+    const wireEl = target.closest('.wire-line');
+
+    // 连线工具：点击引脚开始/结束连线
+    if (state.tool === 'wire') {
+      if (pinEl) {
+        const compId = pinEl.getAttribute('data-comp-id');
+        const pin = parseInt(pinEl.getAttribute('data-pin'));
+        if (!state.wireStart) {
+          state.wireStart = { compId, pin };
+          pinEl.classList.add('active');
+          showHint('点击另一个引脚完成连线', 5000);
+          Log.info('开始连线: 元件 ' + compId + ' 引脚 ' + pin);
+        } else {
+          if (state.wireStart.compId === compId && state.wireStart.pin === pin) {
+            // 同一引脚：取消
+            state.wireStart = null;
+            hideHint();
+            render();
+            return;
+          }
+          addWire(state.wireStart.compId, state.wireStart.pin, compId, pin);
+          state.wireStart = null;
+          hideHint();
+        }
+        return;
+      }
+      // 点击空白：取消连线起点
+      if (state.wireStart) {
+        state.wireStart = null;
+        hideHint();
+        render();
+      }
+      return;
+    }
+
+    // 放置元件
+    if (state.pendingType) {
+      if (!pinEl && !compEl && !wireEl) {
+        const pos = screenToWorld(e.clientX, e.clientY);
+        addComponent(state.pendingType, pos.x, pos.y);
+        // Shift 持续放置
+        if (!e.shiftKey) {
+          state.pendingType = null;
+          svg.classList.remove('placing');
+          hideHint();
+          renderLibrary(document.getElementById('libSearch').value);
+        }
+        return;
+      }
+    }
+
+    // 选中元件
+    if (compEl && !pinEl) {
+      const compId = compEl.getAttribute('data-comp-id');
+      selectComponent(compId);
+      // 开始拖拽
+      const comp = state.components.find(c => c.id === compId);
+      const pos = screenToWorld(e.clientX, e.clientY);
+      state.draggingComp = compId;
+      state.dragOffset = { x: pos.x - comp.x, y: pos.y - comp.y };
+      return;
+    }
+    // 选中连线
+    if (wireEl) {
+      const wireId = wireEl.getAttribute('data-wire-id');
+      selectWire(wireId);
+      return;
+    }
+    // 点击空白：取消选中
+    if (!pinEl && !compEl && !wireEl) {
+      clearSelection();
+    }
+  });
+
+  svg.addEventListener('mousemove', (e) => {
+    const pos = screenToWorld(e.clientX, e.clientY);
+    statusMouse.textContent = `x: ${Math.round(pos.x)}, y: ${Math.round(pos.y)}`;
+
+    // 平移
+    if (state.panning && state.panStart) {
+      state.viewX = state.panStart.vx + (e.clientX - state.panStart.x);
+      state.viewY = state.panStart.vy + (e.clientY - state.panStart.y);
+      updateViewport();
+      return;
+    }
+
+    // 拖拽元件
+    if (state.draggingComp) {
+      const comp = state.components.find(c => c.id === state.draggingComp);
+      if (comp) {
+        comp.x = snap(pos.x - state.dragOffset.x);
+        comp.y = snap(pos.y - state.dragOffset.y);
+        render();
+      }
+      return;
+    }
+
+    // 连线预览
+    if (state.wireStart) {
+      state.wirePreviewPos = pos;
+      render();
+    }
+  });
+
+  svg.addEventListener('mouseup', (e) => {
+    if (state.panning) {
+      state.panning = false;
+      state.panStart = null;
+      svg.classList.remove('panning');
+      return;
+    }
+    if (state.draggingComp) {
+      Log.debug('结束拖拽元件');
+      state.draggingComp = null;
+      pushHistory();
+    }
+  });
+
+  svg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = svg.getBoundingClientRect();
+    const cx = e.clientX - rect.left;
+    const cy = e.clientY - rect.top;
+    const delta = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    setZoom(state.viewScale * delta, cx, cy);
+  }, { passive: false });
+
+  // 双击编辑
+  svg.addEventListener('dblclick', (e) => {
+    const compEl = e.target.closest('.comp-group');
+    if (compEl) {
+      const compId = compEl.getAttribute('data-comp-id');
+      selectComponent(compId);
+      // 聚焦数值输入框
+      setTimeout(() => {
+        const v = document.getElementById('propValue');
+        if (v) { v.focus(); v.select(); }
+      }, 50);
+    }
+  });
+
+  // ====== 事件：元件列表点击 ======
+  compList.addEventListener('click', (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) {
+      e.stopPropagation();
+      deleteComponent(del.getAttribute('data-del'));
+      return;
+    }
+    const item = e.target.closest('.ed-comp-list-item');
+    if (item) selectComponent(item.getAttribute('data-comp-id'));
+  });
+
+  // ====== 事件：键盘 ======
+  document.addEventListener('keydown', (e) => {
+    // 不在输入框中
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); undo(); return; }
+      if (e.key === 'y' || e.key === 'Y') { e.preventDefault(); redo(); return; }
+      if (e.key === 's' || e.key === 'S') { e.preventDefault(); saveFile(); return; }
+      if (e.key === 'o' || e.key === 'O') { e.preventDefault(); openFile(); return; }
+      if (e.key === 'n' || e.key === 'N') { e.preventDefault(); newFile(); return; }
+    }
+    if (e.key === 'F5') { e.preventDefault(); runSimulation(); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (state.selectedId) {
+        e.preventDefault();
+        if (state.selectedKind === 'component') deleteComponent(state.selectedId);
+        else if (state.selectedKind === 'wire') deleteWire(state.selectedId);
+      }
+      return;
+    }
+    if (e.key === 'r' || e.key === 'R') {
+      if (state.selectedId && state.selectedKind === 'component') {
+        rotateComponent(state.selectedId);
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      state.pendingType = null;
+      state.wireStart = null;
+      svg.classList.remove('placing');
+      hideHint();
+      clearSelection();
+      setTool('select');
+      return;
+    }
+    if (e.key === 'v' || e.key === 'V') { setTool('select'); return; }
+    if (e.key === 'w' || e.key === 'W') { setTool('wire'); return; }
+    if (e.key === 'h' || e.key === 'H') { setTool('pan'); return; }
+  });
+
+  // ====== 工具栏按钮 ======
+  document.getElementById('toolSelect').addEventListener('click', () => setTool('select'));
+  document.getElementById('toolWire').addEventListener('click', () => setTool('wire'));
+  document.getElementById('toolPan').addEventListener('click', () => setTool('pan'));
+  document.getElementById('btnUndo').addEventListener('click', undo);
+  document.getElementById('btnRedo').addEventListener('click', redo);
+  document.getElementById('btnZoomIn').addEventListener('click', () => setZoom(state.viewScale * 1.2));
+  document.getElementById('btnZoomOut').addEventListener('click', () => setZoom(state.viewScale / 1.2));
+  document.getElementById('btnZoomFit').addEventListener('click', zoomFit);
+
+  // ====== 文件操作 ======
+  function newFile() {
+    state.components = [];
+    state.wires = [];
+    state.nameCounters = {};
+    state.selectedId = null;
+    state.selectedKind = null;
+    state.currentFile = null;
+    state.history = [];
+    state.historyIndex = -1;
+    pushHistory();
+    render();
+    Log.info('新建电路图');
+    showToast('已新建', 'success');
+  }
+
+  function saveFile() {
+    const data = {
+      version: '1.0',
+      components: state.components,
+      wires: state.wires,
+      nameCounters: state.nameCounters
+    };
+    const json = JSON.stringify(data, null, 2);
+    // Electron 环境：使用对话框
+    try {
+      if (typeof require === 'function') {
+        const { dialog } = require('electron').remote || {};
+        if (dialog) {
+          const fs = require('fs');
+          const path = state.currentFile ||
+            (dialog.showSaveDialogSync({
+              title: '保存电路图',
+              defaultPath: 'circuit.json',
+              filters: [{ name: 'Circuit JSON', extensions: ['json'] }, { name: 'All Files', extensions: ['*'] }]
+            }));
+          if (path) {
+            fs.writeFileSync(path, json, 'utf8');
+            state.currentFile = path;
+            Log.info('已保存到: ' + path);
+            showToast('已保存: ' + path.split(/[\\/]/).pop(), 'success');
+            addRecentProject(path, path.split(/[\\/]/).pop(), json);
+          }
+          return;
+        }
+      }
+    } catch (err) {
+      Log.warn('Electron 保存失败，回退到下载: ' + err.message);
+    }
+    // 浏览器降级：下载
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'circuit.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    Log.info('已下载 circuit.json');
+    showToast('已下载 circuit.json', 'success');
+    addRecentProject(null, 'circuit.json', json);
+  }
+
+  function openFile() {
+    document.getElementById('fileInput').click();
+  }
+
+  // ====== 电路数据加载（统一入口） ======
+  function loadCircuitData(data, filePath, fileName) {
+    state.components = data.components || [];
+    state.wires = data.wires || [];
+    state.nameCounters = data.nameCounters || {};
+    state.selectedId = null;
+    state.selectedKind = null;
+    state.currentFile = filePath || null;
+    state.history = [];
+    state.historyIndex = -1;
+    pushHistory();
+    render();
+    zoomFit();
+    Log.info('已打开: ' + fileName);
+    showToast('已打开: ' + fileName, 'success');
+  }
+
+  document.getElementById('fileInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        const filePath = (typeof file.path === 'string') ? file.path : null;
+        loadCircuitData(data, filePath, file.name);
+        addRecentProject(filePath, file.name, ev.target.result);
+      } catch (err) {
+        Log.error('打开失败: ' + err.message);
+        showToast('打开失败: ' + err.message, 'error');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  // ====== 最近项目管理（localStorage 保存最近 5 个） ======
+  function loadRecentProjects() {
+    try {
+      const raw = localStorage.getItem(RECENT_KEY);
+      state.recentProjects = raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      state.recentProjects = [];
+      Log.warn('读取最近项目失败: ' + e.message);
+    }
+  }
+
+  function saveRecentProjects() {
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(state.recentProjects));
+    } catch (e) {
+      Log.warn('保存最近项目失败: ' + e.message);
+    }
+  }
+
+  function addRecentProject(path, name, jsonData) {
+    // 去重（按 path 或 name）
+    state.recentProjects = state.recentProjects.filter(function (p) {
+      if (path && p.path === path) return false;
+      if (!path && p.name === name) return false;
+      return true;
+    });
+    state.recentProjects.unshift({
+      path: path || null,
+      name: name || '未命名',
+      data: jsonData || '',
+      savedAt: Date.now()
+    });
+    if (state.recentProjects.length > 5) {
+      state.recentProjects = state.recentProjects.slice(0, 5);
+    }
+    saveRecentProjects();
+    renderRecentDropdown();
+    Log.info('记录最近项目: ' + name);
+  }
+
+  function renderRecentDropdown() {
+    const dd = document.getElementById('recentDropdown');
+    if (!dd) return;
+    dd.innerHTML = '';
+    if (state.recentProjects.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'ed-recent-empty';
+      empty.textContent = '暂无最近项目';
+      dd.appendChild(empty);
+      return;
+    }
+    state.recentProjects.forEach(function (p) {
+      const item = document.createElement('div');
+      item.className = 'ed-recent-item';
+      const timeStr = new Date(p.savedAt).toLocaleString('zh-CN', { hour12: false });
+      item.innerHTML =
+        '<span class="rp-name"></span>' +
+        '<span class="rp-time"></span>';
+      item.querySelector('.rp-name').textContent = p.name;
+      item.querySelector('.rp-time').textContent = timeStr;
+      item.addEventListener('click', function () {
+        dd.classList.remove('show');
+        openRecentProject(p);
+      });
+      dd.appendChild(item);
+    });
+  }
+
+  function openRecentProject(entry) {
+    // 优先按路径读取（Electron）
+    if (entry.path && typeof require === 'function') {
+      try {
+        const fsMod = require('fs');
+        if (fsMod.existsSync(entry.path)) {
+          const content = fsMod.readFileSync(entry.path, 'utf8');
+          loadCircuitData(JSON.parse(content), entry.path, entry.name);
+          return;
+        }
+        showToast('文件已不存在: ' + entry.name, 'warning');
+      } catch (e) {
+        Log.error('按路径打开最近项目失败: ' + e.message);
+      }
+    }
+    // 回退：从 localStorage 中存储的数据加载
+    if (entry.data) {
+      try {
+        loadCircuitData(JSON.parse(entry.data), entry.path, entry.name);
+        return;
+      } catch (e) {
+        Log.error('解析存储的项目数据失败: ' + e.message);
+        showToast('打开失败: ' + e.message, 'error');
+      }
+    } else {
+      showToast('无法打开此项目', 'warning');
+    }
+  }
+
+  // 最近项目下拉按钮
+  document.getElementById('btnRecent').addEventListener('click', function (e) {
+    e.stopPropagation();
+    const dd = document.getElementById('recentDropdown');
+    const rect = e.currentTarget.getBoundingClientRect();
+    dd.style.left = rect.left + 'px';
+    dd.style.top = (rect.bottom + 4) + 'px';
+    dd.classList.toggle('show');
+  });
+  document.addEventListener('click', function () {
+    const dd = document.getElementById('recentDropdown');
+    if (dd) dd.classList.remove('show');
+  });
+
+  document.getElementById('btnNew').addEventListener('click', newFile);
+  document.getElementById('btnOpen').addEventListener('click', openFile);
+  document.getElementById('btnSave').addEventListener('click', saveFile);
+
+  // ====== 导出 PNG ======
+  document.getElementById('btnExport').addEventListener('click', () => {
+    const closeLoading = (typeof window.crowlLoading === 'function')
+      ? window.crowlLoading('导出 PNG 中...', '正在生成高清图像')
+      : function () {};
+    Log.info('开始导出 PNG');
+    // 序列化 SVG
+    const rect = svg.getBoundingClientRect();
+    // 计算包围盒
+    let minX = 0, minY = 0, maxX = rect.width, maxY = rect.height;
+    if (state.components.length > 0) {
+      minX = Infinity; minY = Infinity; maxX = -Infinity; maxY = -Infinity;
+      state.components.forEach(c => {
+        const def = COMPONENT_DEFS[c.type];
+        const hw = def.width / 2 + 30;
+        const hh = def.height / 2 + 30;
+        minX = Math.min(minX, c.x - hw);
+        minY = Math.min(minY, c.y - hh);
+        maxX = Math.max(maxX, c.x + hw);
+        maxY = Math.max(maxY, c.y + hh);
+      });
+      state.wires.forEach(w => {
+        const fc = state.components.find(c => c.id === w.from.compId);
+        const tc = state.components.find(c => c.id === w.to.compId);
+        if (fc && tc) {
+          const p1 = getPinPos(fc, w.from.pin);
+          const p2 = getPinPos(tc, w.to.pin);
+          minX = Math.min(minX, p1.x, p2.x);
+          minY = Math.min(minY, p1.y, p2.y);
+          maxX = Math.max(maxX, p1.x, p2.x);
+          maxY = Math.max(maxY, p1.y, p2.y);
+        }
+      });
+    }
+    const pad = 40;
+    const w = Math.max(100, maxX - minX + pad * 2);
+    const h = Math.max(100, maxY - minY + pad * 2);
+    // 克隆 SVG，重设 viewBox
+    const clone = svg.cloneNode(true);
+    clone.setAttribute('width', w);
+    clone.setAttribute('height', h);
+    clone.setAttribute('viewBox', `${minX - pad} ${minY - pad} ${w} ${h}`);
+    // 重置视口 transform
+    const vg = clone.querySelector('#viewportGroup');
+    if (vg) vg.setAttribute('transform', 'translate(0,0) scale(1)');
+    // 移除网格背景
+    const gridBg = clone.querySelector('#gridBg');
+    if (gridBg) gridBg.setAttribute('fill', '#FFFFFF');
+    const gridFill = clone.querySelector('#gridFill');
+    if (gridFill) gridFill.setAttribute('fill', 'none');
+    // 内联样式（防止样式丢失）
+    const styleEl = document.createElementNS(SVG_NS, 'style');
+    styleEl.textContent = `
+      .comp-body { fill: #FFFFFF; stroke: #1E293B; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+      .comp-line { fill: none; stroke: #1E293B; stroke-width: 1.6; stroke-linecap: round; }
+      .comp-text { font-family: Consolas, monospace; font-size: 10px; fill: #1E293B; }
+      .comp-value-text { font-family: Consolas, monospace; font-size: 9px; fill: #2563EB; }
+      .select-rect { stroke: transparent; fill: none; }
+      .pin { fill: #FFFFFF; stroke: #64748B; stroke-width: 1.2; }
+      .wire-line { fill: none; stroke: #1E293B; stroke-width: 1.6; stroke-linecap: round; }
+      .wire-preview { display: none; }
+    `;
+    clone.insertBefore(styleEl, clone.firstChild);
+
+    const svgStr = new XMLSerializer().serializeToString(clone);
+    const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const scale = 2; // 2x 高清
+      canvas.width = w * scale;
+      canvas.height = h * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob((blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'circuit_' + Date.now() + '.png';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        Log.info('已导出 PNG: ' + canvas.width + 'x' + canvas.height);
+        showToast('已导出 PNG', 'success');
+        closeLoading();
+      });
+    };
+    img.onerror = (err) => {
+      Log.error('导出 PNG 失败');
+      showToast('导出失败', 'error');
+      closeLoading();
+    };
+    img.src = url;
+  });
+
+  // ====== 仿真按钮 ======
+  document.getElementById('btnSim').addEventListener('click', runSimulation);
+  document.getElementById('simClose').addEventListener('click', () => {
+    document.getElementById('simModal').classList.remove('show');
+  });
+  document.getElementById('simModal').addEventListener('click', (e) => {
+    if (e.target.id === 'simModal') {
+      document.getElementById('simModal').classList.remove('show');
+    }
+  });
+
+  // ====== DC 仿真 ======
+  function runSimulation() {
+    Log.info('开始 DC 仿真');
+    const comps = state.components;
+    if (comps.length === 0) {
+      showToast('电路图为空', 'warning');
+      return;
+    }
+    // 收集元件分类
+    const resistors = comps.filter(c => c.type === 'resistor');
+    const capacitors = comps.filter(c => c.type === 'capacitor');
+    const inductors = comps.filter(c => c.type === 'inductor');
+    const dcSources = comps.filter(c => c.type === 'dc_source');
+    const acSources = comps.filter(c => c.type === 'ac_source');
+    const grounds = comps.filter(c => c.type === 'ground');
+    const diodes = comps.filter(c => c.type === 'diode' || c.type === 'led');
+    const meters = comps.filter(c => c.type === 'voltmeter' || c.type === 'ammeter');
+
+    // 构建节点网络（使用并查集）
+    // 每个引脚是一个节点，连线合并节点
+    const parent = {};
+    function find(x) {
+      if (parent[x] === undefined) { parent[x] = x; return x; }
+      if (parent[x] !== x) parent[x] = find(parent[x]);
+      return parent[x];
+    }
+    function union(a, b) {
+      const ra = find(a), rb = find(b);
+      if (ra !== rb) parent[ra] = rb;
+    }
+    // 引脚节点 ID
+    function pinNodeId(compId, pin) { return compId + '#' + pin; }
+    // 地线全部连接到 GND 节点
+    const GND = 'GND_NODE';
+    parent[GND] = GND;
+    grounds.forEach(g => {
+      union(pinNodeId(g.id, 0), GND);
+    });
+    // 处理连线
+    state.wires.forEach(w => {
+      union(pinNodeId(w.from.compId, w.from.pin), pinNodeId(w.to.compId, w.to.pin));
+    });
+
+    // 简单 DC 串联电路分析：
+    // 找到电源、串联电阻、地线形成的回路
+    // 计算总电阻、电流、各电阻电压
+    let resultText = '';
+    let summary = '';
+
+    resultText += '═══════════════════════════════════\n';
+    resultText += '       DC 电路仿真报告\n';
+    resultText += '═══════════════════════════════════\n\n';
+    resultText += `元件统计:\n`;
+    resultText += `  - 电阻: ${resistors.length} 个\n`;
+    resultText += `  - 电容: ${capacitors.length} 个\n`;
+    resultText += `  - 电感: ${inductors.length} 个\n`;
+    resultText += `  - 二极管/LED: ${diodes.length} 个\n`;
+    resultText += `  - 直流电源: ${dcSources.length} 个\n`;
+    resultText += `  - 交流电源: ${acSources.length} 个\n`;
+    resultText += `  - 接地: ${grounds.length} 个\n`;
+    resultText += `  - 仪表: ${meters.length} 个\n`;
+    resultText += `  - 连线: ${state.wires.length} 条\n\n`;
+
+    if (dcSources.length === 0) {
+      resultText += '⚠ 未检测到直流电源，无法进行 DC 分析。\n';
+      resultText += '请添加直流电源 (V) 并连接到电路。\n';
+      showSimResult(resultText, 'DC 仿真结果');
+      return;
+    }
+
+    // === 串联电路分析 ===
+    // 简化模型：把所有电阻按"是否在同一支路"分组
+    // 这里实现一个简化的串并联识别：
+    // 1. 计算所有电阻的值
+    // 2. 尝试识别串联（两个电阻共享一个独立节点）
+    // 3. 尝试识别并联（两个电阻的端节点相同）
+    const rValues = resistors.map(r => ({ id: r.id, name: r.name, value: parseValue(r.value), raw: r.value }));
+    const totalSimpleR = rValues.reduce((s, r) => s + r.value, 0);
+
+    // 总电压（多个电源串联相加，并联取相同）
+    const totalV = dcSources.reduce((s, v) => s + parseValue(v.value), 0);
+
+    resultText += '─── 电压源 ───\n';
+    dcSources.forEach((v, i) => {
+      resultText += `  ${v.name}: ${v.value}\n`;
+    });
+    resultText += `  总电压 V = ${totalV} V\n\n`;
+
+    resultText += '─── 电阻 ───\n';
+    if (resistors.length === 0) {
+      resultText += '  无电阻元件\n\n';
+    } else {
+      rValues.forEach(r => {
+        resultText += `  ${r.name}: ${r.raw} (${r.value} Ω)\n`;
+      });
+      // 串联假设（简化）
+      const seriesR = rValues.reduce((s, r) => s + r.value, 0);
+      // 并联假设（简化）：1/(1/R1+1/R2+...)
+      let invSum = 0;
+      rValues.forEach(r => { if (r.value > 0) invSum += 1 / r.value; });
+      const parallelR = invSum > 0 ? 1 / invSum : 0;
+
+      resultText += `\n  串联总电阻: ${seriesR} Ω\n`;
+      resultText += `  并联总电阻: ${parallelR.toFixed(4)} Ω\n`;
+
+      // 默认按串联计算
+      const R = seriesR;
+      const I = R > 0 ? totalV / R : 0;
+      resultText += `\n─── 串联回路分析 (欧姆定律) ───\n`;
+      resultText += `  V = ${totalV} V,  R = ${R} Ω\n`;
+      resultText += `  电流 I = V / R = ${I.toFixed(6)} A\n`;
+      resultText += `         = ${(I * 1000).toFixed(4)} mA\n`;
+      resultText += `\n  各电阻电压:\n`;
+      rValues.forEach(r => {
+        const vR = I * r.value;
+        const pR = vR * I;
+        resultText += `    ${r.name} (${r.value} Ω): V = ${vR.toFixed(6)} V,  P = ${pR.toFixed(6)} W\n`;
+      });
+      const totalP = totalV * I;
+      resultText += `\n  总功率 P = V × I = ${totalP.toFixed(6)} W\n`;
+      summary = `电流 I = ${(I * 1000).toFixed(4)} mA, 总功率 P = ${totalP.toFixed(4)} W`;
+    }
+
+    // === 仪表读数（简化） ===
+    if (meters.length > 0) {
+      resultText += `\n─── 仪表读数 ───\n`;
+      const I = resistors.length > 0 ? totalV / rValues.reduce((s, r) => s + r.value, 0) : 0;
+      meters.forEach(m => {
+        if (m.type === 'voltmeter') {
+          resultText += `  ${m.name} (电压表): ≈ ${totalV.toFixed(4)} V\n`;
+        } else if (m.type === 'ammeter') {
+          resultText += `  ${m.name} (电流表): ≈ ${(I * 1000).toFixed(4)} mA\n`;
+        }
+      });
+    }
+
+    // === 节点数统计 ===
+    const nodeSet = new Set();
+    for (const k in parent) {
+      if (k !== GND) nodeSet.add(find(k));
+    }
+    resultText += `\n─── 网络分析 ───\n`;
+    resultText += `  独立节点数: ${nodeSet.size}\n`;
+    resultText += `  接地节点: ${grounds.length > 0 ? '存在' : '未找到'}\n`;
+
+    // === 提示 ===
+    resultText += `\n─── 说明 ───\n`;
+    resultText += `※ 本仿真为简化 DC 分析，基于欧姆定律。\n`;
+    resultText += `※ 默认按串联模型计算。如需并联分析请参考并联总电阻值。\n`;
+    resultText += `※ 含电容按开路处理（DC 稳态），含电感按短路处理（DC 稳态）。\n`;
+    resultText += `※ 二极管按 0.7V 正向压降近似（未参与计算）。\n`;
+
+    showSimResult(resultText, 'DC 仿真结果' + (summary ? ' · ' + summary : ''));
+    Log.info('DC 仿真完成');
+  }
+
+  function showSimResult(text, title) {
+    const modal = document.getElementById('simModal');
+    const body = document.getElementById('simBody');
+    const titleEl = modal.querySelector('.ed-modal-title');
+    titleEl.textContent = title || 'DC 仿真结果';
+    body.innerHTML = `<div class="ed-sim-result">${escapeXml(text)}</div>`;
+    modal.classList.add('show');
+  }
+
+  // ====== 帮助注册（typeof 重试机制） ======
+  function registerHelp(opts) {
+    if (typeof window.crowlRegisterHelp === 'function') {
+      window.crowlRegisterHelp(opts);
+      Log.info('帮助内容已注册');
+    } else {
+      Log.debug('crowlRegisterHelp 未就绪，120ms 后重试...');
+      setTimeout(function () { registerHelp(opts); }, 120);
+    }
+  }
+
+  // ====== 窗口大小变化适配 ======
+  let edResizeTimer = null;
+  window.addEventListener('resize', function () {
+    if (edResizeTimer) clearTimeout(edResizeTimer);
+    edResizeTimer = setTimeout(function () {
+      updateViewport();
+      Log.debug('窗口大小已改变，视口已刷新');
+    }, 150);
+  });
+
+  // ====== 初始化 ======
+  function init() {
+    Log.info('电路设计工具启动');
+    loadRecentProjects();
+    renderRecentDropdown();
+    renderLibrary('');
+    pushHistory(); // 初始空状态
+    render();
+    updateViewport();
+    // 状态栏更新
+    statusText.textContent = '就绪';
+    canvasBadge.textContent = '就绪 · 网格 ' + state.gridSize + 'px';
+    // 注册帮助内容
+    registerHelp({
+      title: '帮助 · 电路设计工具',
+      about: {
+        name: '电路设计工具',
+        version: '1.0',
+        description: '可视化电路设计与 DC 仿真工具，支持元件拖放、连线、属性编辑与仿真分析。'
+      },
+      sections: [
+        {
+          title: '快捷键',
+          shortcuts: [
+            { action: '帮助', keys: 'F1' },
+            { action: '保存', keys: 'Ctrl+S' },
+            { action: '撤销', keys: 'Ctrl+Z' },
+            { action: '重做', keys: 'Ctrl+Y' },
+            { action: '取消操作', keys: 'Esc' },
+            { action: '新建', keys: 'Ctrl+N' },
+            { action: '打开', keys: 'Ctrl+O' },
+            { action: '运行仿真', keys: 'F5' },
+            { action: '删除选中', keys: 'Delete' },
+            { action: '旋转元件', keys: 'R' }
+          ]
+        }
+      ]
+    });
+    // 提示
+    showHint('从左侧元件库选择元件，点击画布放置', 5000);
+    Log.info('元件库已加载: ' + Object.keys(COMPONENT_DEFS).length + ' 种元件');
+  }
+
+  // 启动
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+  </script>
+</body>
+</html>

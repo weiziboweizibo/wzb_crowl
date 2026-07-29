@@ -1,0 +1,3159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SENTINEL · 情报检索系统</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <script src="../frontend/titlebar.js"></script>
+  <script src="../frontend/click-sound.js"></script>
+  <script src="../frontend/crowl-ui.js"></script>
+  <style>
+    /* ============================================================
+     * SENTINEL-OSINT 情报检索系统专用样式
+     * 设计风格：浅蓝白配色 · 浅色极简风 · 科技感
+     * 主色调：#3B82F6（科技蓝） · 辅色：#06B6D4（青）
+     * ============================================================ */
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    body {
+      padding-top: 36px;
+      font-family: var(--font-family);
+    }
+
+    /* === 主容器 === */
+    .os-container {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 16px;
+      height: calc(100vh - 36px);
+    }
+
+    /* === 顶部状态栏 === */
+    .top-bar {
+      display: grid;
+      grid-template-columns: 280px 1fr 320px;
+      gap: 10px;
+      align-items: stretch;
+      flex-shrink: 0;
+    }
+
+    /* 案例绑定卡片 */
+    .case-card {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      backdrop-filter: blur(8px);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      min-width: 0;
+    }
+    .case-card:hover {
+      border-color: var(--primary-light);
+      box-shadow: var(--shadow-md);
+    }
+    .case-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, var(--primary-bg), var(--accent-bg));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--primary-dark);
+      flex-shrink: 0;
+    }
+    .case-info { flex: 1; min-width: 0; overflow: hidden; }
+    .case-label {
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .case-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .case-meta {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      margin-top: 1px;
+    }
+    .case-empty {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      font-style: italic;
+    }
+
+    /* 标题与系统状态 */
+    .system-title-card {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      backdrop-filter: blur(8px);
+    }
+    .system-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(59, 130, 246, 0.4);
+      flex-shrink: 0;
+    }
+    .system-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: 0.3px;
+    }
+    .system-subtitle {
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+      margin-top: 1px;
+    }
+
+    /* 服务连接状态 */
+    .services-card {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+    }
+    .service-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      transition: all var(--transition-fast);
+      white-space: nowrap;
+    }
+    .service-pill .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-tertiary);
+      flex-shrink: 0;
+    }
+    .service-pill.online .dot {
+      background: var(--success);
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+      animation: pulse-green 2s infinite;
+    }
+    .service-pill.offline .dot { background: var(--error); }
+    .service-pill.warn .dot { background: var(--warning); }
+    @keyframes pulse-green {
+      0%, 100% { box-shadow: 0 0 4px rgba(16, 185, 129, 0.4); }
+      50% { box-shadow: 0 0 10px rgba(16, 185, 129, 0.8); }
+    }
+
+    /* === 标签页导航 === */
+    .tab-nav {
+      display: flex;
+      gap: 2px;
+      background: var(--bg-tertiary);
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-light);
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    .tab-nav::-webkit-scrollbar { height: 4px; }
+
+    .tab-nav-btn {
+      padding: 7px 14px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      transition: all 0.15s;
+      white-space: nowrap;
+      position: relative;
+    }
+    .tab-nav-btn:hover {
+      color: var(--primary-dark);
+      background: rgba(59, 130, 246, 0.08);
+    }
+    .tab-nav-btn.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+    }
+    .tab-nav-btn .tab-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.25);
+      margin-left: 4px;
+    }
+    .tab-nav-btn:not(.active) .tab-badge {
+      background: var(--bg-main);
+      color: var(--text-secondary);
+    }
+    .tab-nav-btn .tab-badge.danger { background: var(--error); color: #fff; }
+    .tab-nav-btn .tab-badge.warning { background: var(--warning); color: #fff; }
+
+    /* === 标签页内容区 === */
+    .tab-content {
+      flex: 1;
+      min-height: 0;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .tab-panel {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .tab-panel.active {
+      display: flex;
+    }
+    .panel-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border-light);
+      background: var(--bg-secondary);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .panel-toolbar-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .panel-toolbar-title::before {
+      content: '';
+      width: 4px;
+      height: 12px;
+      background: linear-gradient(180deg, var(--primary-light), var(--accent));
+      border-radius: 2px;
+    }
+    .panel-spacer { flex: 1; }
+    .panel-count {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+
+    /* === 通用按钮 === */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      font-family: inherit;
+      transition: all var(--transition-fast);
+      white-space: nowrap;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn svg { width: 13px; height: 13px; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+    }
+    .btn-primary:hover {
+      box-shadow: var(--shadow-glow);
+      transform: translateY(-1px);
+    }
+    .btn-secondary {
+      background: var(--bg-main);
+      color: var(--text-primary);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover {
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+      background: var(--primary-bg);
+    }
+    .btn-danger {
+      background: linear-gradient(135deg, var(--error) 0%, #DC2626 100%);
+      color: #fff;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+    }
+    .btn-ghost:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* === 输入框 === */
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-family: inherit;
+      color: var(--text-primary);
+      background: var(--bg-main);
+      transition: all var(--transition-fast);
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+    .textarea { resize: vertical; min-height: 60px; }
+    .field-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .field-label .required { color: var(--error); }
+
+    /* ============================================================
+     * 调查台 - 主面板布局
+     * ============================================================ */
+    .invest-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 10px;
+      padding: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* 左侧：目标输入与情报线 */
+    .invest-left {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .invest-left::-webkit-scrollbar { width: 6px; }
+
+    .target-card {
+      background: var(--bg-main);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .card-title::before {
+      content: '';
+      width: 3px;
+      height: 12px;
+      background: linear-gradient(180deg, var(--primary), var(--accent));
+      border-radius: 2px;
+    }
+
+    /* 目标类型选择 */
+    .target-type-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+    .target-type-btn {
+      padding: 6px 4px;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      transition: all var(--transition-fast);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-family: inherit;
+    }
+    .target-type-btn svg { width: 14px; height: 14px; }
+    .target-type-btn:hover {
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+    }
+    .target-type-btn.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+    }
+
+    /* 情报线选择 */
+    .intel-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .intel-line-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      background: var(--bg-secondary);
+    }
+    .intel-line-item:hover {
+      border-color: var(--primary-light);
+      background: var(--primary-bg);
+    }
+    .intel-line-item.active {
+      border-color: var(--primary);
+      background: var(--primary-bg);
+    }
+    .intel-line-checkbox {
+      width: 14px;
+      height: 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all var(--transition-fast);
+    }
+    .intel-line-item.active .intel-line-checkbox {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+    .intel-line-item.active .intel-line-checkbox::after {
+      content: '✓';
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .intel-line-info { flex: 1; min-width: 0; }
+    .intel-line-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .intel-line-desc {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      margin-top: 1px;
+    }
+    .intel-line-tag {
+      font-size: 9.5px;
+      padding: 1px 5px;
+      border-radius: 8px;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    /* 调查参数 */
+    .param-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .param-row label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      min-width: 70px;
+    }
+    .param-row .input, .param-row .select {
+      flex: 1;
+      padding: 5px 8px;
+      font-size: 11.5px;
+    }
+
+    /* 右侧：调查进度与发现流 */
+    .invest-right {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* 5 个 sub-agent 进度卡 */
+    .agents-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .agent-card {
+      background: var(--bg-main);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      transition: all var(--transition-fast);
+      position: relative;
+      overflow: hidden;
+    }
+    .agent-card.idle { opacity: 0.7; }
+    .agent-card.running {
+      border-color: var(--primary);
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.25);
+    }
+    .agent-card.running::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--primary), transparent);
+      animation: scan 1.5s linear infinite;
+    }
+    @keyframes scan {
+      to { left: 100%; }
+    }
+    .agent-card.done {
+      border-color: var(--success);
+    }
+    .agent-card.error {
+      border-color: var(--error);
+    }
+    .agent-head {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 4px;
+    }
+    .agent-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .agent-icon svg { width: 12px; height: 12px; }
+    .agent-name {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-primary);
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .agent-status {
+      font-size: 9.5px;
+      padding: 1px 5px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .agent-status.idle { background: var(--bg-tertiary); color: var(--text-tertiary); }
+    .agent-status.running { background: var(--primary-bg); color: var(--primary-dark); }
+    .agent-status.done { background: var(--success-light); color: var(--success); }
+    .agent-status.error { background: var(--error-light); color: var(--error); }
+    .agent-meta {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+      line-height: 1.4;
+    }
+    .agent-progress-bar {
+      height: 3px;
+      background: var(--bg-tertiary);
+      border-radius: 2px;
+      margin-top: 5px;
+      overflow: hidden;
+    }
+    .agent-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      border-radius: 2px;
+      transition: width 0.3s ease;
+      width: 0%;
+    }
+
+    /* 发现流 */
+    .findings-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg-main);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    .findings-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .findings-list::-webkit-scrollbar { width: 6px; }
+    .finding-item {
+      padding: 8px 10px;
+      border-left: 3px solid var(--primary);
+      background: var(--bg-secondary);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      margin-bottom: 6px;
+      font-size: 11.5px;
+      animation: slide-in 0.3s ease;
+    }
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateX(-8px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .finding-item.finding-success { border-color: var(--success); }
+    .finding-item.finding-warning { border-color: var(--warning); }
+    .finding-item.finding-error { border-color: var(--error); }
+    .finding-item.finding-info { border-color: var(--info); }
+    .finding-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+    .finding-source {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 8px;
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+      font-family: var(--font-mono);
+    }
+    .finding-time {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+      margin-left: auto;
+    }
+    .finding-content {
+      color: var(--text-primary);
+      line-height: 1.5;
+    }
+    .finding-content code {
+      background: var(--bg-tertiary);
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--primary-dark);
+    }
+    .finding-empty {
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      padding: 40px 20px;
+      font-style: italic;
+    }
+
+    /* ============================================================
+     * 实体库
+     * ============================================================ */
+    .entities-layout {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 10px;
+      gap: 8px;
+    }
+    .entities-toolbar {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .entities-toolbar .input {
+      max-width: 200px;
+    }
+    .entities-grid {
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 8px;
+      align-content: start;
+      padding: 2px;
+    }
+    .entities-grid::-webkit-scrollbar { width: 6px; }
+    .entity-card {
+      background: var(--bg-main);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      transition: all var(--transition-fast);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+    .entity-card:hover {
+      border-color: var(--primary-light);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+    .entity-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+    }
+    .entity-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .entity-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary-bg), var(--accent-bg));
+      color: var(--primary-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .entity-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .entity-type {
+      font-size: 9.5px;
+      padding: 1px 5px;
+      border-radius: 8px;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      flex-shrink: 0;
+    }
+    .entity-fields {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      font-family: var(--font-mono);
+    }
+    .entity-fields div {
+      display: flex;
+      gap: 4px;
+    }
+    .entity-fields .k {
+      color: var(--text-tertiary);
+      min-width: 50px;
+    }
+    .entity-confidence {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      color: var(--text-tertiary);
+    }
+    .confidence-bar {
+      flex: 1;
+      height: 3px;
+      background: var(--bg-tertiary);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .confidence-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--warning), var(--success));
+      border-radius: 2px;
+    }
+
+    /* ============================================================
+     * 知识图谱
+     * ============================================================ */
+    .graph-layout {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .graph-canvas {
+      width: 100%;
+      height: 100%;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.05), transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(6, 182, 212, 0.05), transparent 50%),
+        var(--bg-secondary);
+      background-image:
+        linear-gradient(rgba(59, 130, 246, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59, 130, 246, 0.06) 1px, transparent 1px);
+      background-size: 24px 24px;
+      cursor: grab;
+    }
+    .graph-canvas:active { cursor: grabbing; }
+    .graph-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+      font-size: 11px;
+      color: var(--text-secondary);
+      max-width: 240px;
+    }
+    .graph-overlay .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 2px 0;
+    }
+    .graph-overlay .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .graph-controls {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      display: flex;
+      gap: 4px;
+    }
+    .graph-controls .btn {
+      padding: 5px 8px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+    }
+    .graph-empty {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 13px;
+      font-style: italic;
+    }
+
+    /* ============================================================
+     * 报告中心
+     * ============================================================ */
+    .reports-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 10px;
+      min-height: 0;
+      padding: 10px;
+    }
+    .reports-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      min-height: 0;
+    }
+    .reports-list::-webkit-scrollbar { width: 6px; }
+    .report-item {
+      background: var(--bg-main);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+    .report-item:hover {
+      border-color: var(--primary-light);
+      background: var(--primary-bg);
+    }
+    .report-item.active {
+      border-color: var(--primary);
+      background: var(--primary-bg);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+    .report-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 3px;
+      line-height: 1.4;
+    }
+    .report-meta {
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+      display: flex;
+      gap: 8px;
+    }
+    .report-status {
+      font-size: 9.5px;
+      padding: 1px 5px;
+      border-radius: 8px;
+      margin-top: 4px;
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+    .report-status.done { background: var(--success-light); color: var(--success); }
+    .report-status.draft { background: var(--warning-light); color: var(--warning); }
+
+    .report-viewer {
+      background: var(--bg-main);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      overflow-y: auto;
+      min-height: 0;
+    }
+    .report-viewer::-webkit-scrollbar { width: 6px; }
+    .report-viewer h2 {
+      font-size: 16px;
+      color: var(--text-primary);
+      margin: 0 0 8px 0;
+    }
+    .report-viewer .report-info {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .report-viewer .report-section {
+      margin-bottom: 14px;
+    }
+    .report-viewer .report-section h3 {
+      font-size: 13px;
+      color: var(--primary-dark);
+      margin: 0 0 6px 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .report-viewer .report-section h3::before {
+      content: '';
+      width: 3px;
+      height: 12px;
+      background: var(--primary);
+      border-radius: 2px;
+    }
+    .report-viewer .report-section p {
+      font-size: 12px;
+      color: var(--text-primary);
+      line-height: 1.7;
+      margin: 4px 0;
+    }
+    .report-viewer .citation {
+      font-size: 10.5px;
+      color: var(--primary);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .report-viewer .citation:hover {
+      text-decoration: underline;
+    }
+    .report-viewer .empty {
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      padding: 60px 20px;
+      font-style: italic;
+    }
+
+    /* ============================================================
+     * 审计日志
+     * ============================================================ */
+    .audit-layout {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 10px;
+      gap: 8px;
+    }
+    .audit-table {
+      flex: 1;
+      overflow: auto;
+      background: var(--bg-main);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      min-height: 0;
+    }
+    .audit-table::-webkit-scrollbar { width: 6px; height: 6px; }
+    .audit-table table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    .audit-table thead {
+      position: sticky;
+      top: 0;
+      background: var(--bg-tertiary);
+      z-index: 1;
+    }
+    .audit-table th {
+      padding: 8px 10px;
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-size: 11px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .audit-table td {
+      padding: 6px 10px;
+      color: var(--text-primary);
+      border-bottom: 1px solid var(--border-light);
+      font-family: var(--font-mono);
+    }
+    .audit-table tr:hover td {
+      background: var(--primary-bg);
+    }
+    .audit-table .level-cell {
+      font-weight: 600;
+    }
+    .audit-table .level-INFO { color: var(--info); }
+    .audit-table .level-WARN { color: var(--warning); }
+    .audit-table .level-ERROR { color: var(--error); }
+    .audit-table .level-AUDIT { color: var(--primary-dark); }
+
+    /* ============================================================
+     * 设置
+     * ============================================================ */
+    .settings-layout {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+    .settings-layout::-webkit-scrollbar { width: 6px; }
+    .settings-section {
+      background: var(--bg-main);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .settings-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .settings-section-title::before {
+      content: '';
+      width: 3px;
+      height: 14px;
+      background: linear-gradient(180deg, var(--primary), var(--accent));
+      border-radius: 2px;
+    }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .setting-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .setting-item .field-label {
+      font-size: 11px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0;
+    }
+    .toggle-row .toggle-label {
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+    .toggle-row .toggle-desc {
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      margin-top: 1px;
+    }
+    .toggle {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      background: var(--bg-tertiary);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .toggle::after {
+      content: '';
+      position: absolute;
+      top: 1px;
+      left: 1px;
+      width: 16px;
+      height: 16px;
+      background: var(--bg-main);
+      border-radius: 50%;
+      transition: all var(--transition-fast);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+    .toggle.on {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+      border-color: transparent;
+    }
+    .toggle.on::after {
+      left: 17px;
+      background: #fff;
+    }
+
+    /* ============================================================
+     * 模态框：新建案例 / 目标详情
+     * ============================================================ */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.4);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      animation: fade-in 0.2s ease;
+    }
+    @keyframes fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .modal {
+      background: var(--bg-main);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      width: 480px;
+      max-width: 90vw;
+      max-height: 90vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      animation: scale-in 0.2s ease;
+    }
+    @keyframes scale-in {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-header {
+      padding: 12px 16px;
+      background: linear-gradient(135deg, var(--primary-bg) 0%, var(--accent-bg) 100%);
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-header h3 {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-primary);
+      flex: 1;
+    }
+    .modal-close {
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-close:hover {
+      background: rgba(239, 68, 68, 0.1);
+      color: var(--error);
+    }
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .modal-footer {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border-light);
+      background: var(--bg-secondary);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* 滚动条通用样式 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--primary-light);
+    }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <!-- 自定义标题栏 -->
+  <div class="titlebar">
+    <div class="titlebar-drag"></div>
+    <div class="titlebar-title">SENTINEL · 情报检索系统</div>
+    <div class="titlebar-actions">
+      <button class="titlebar-btn titlebar-minimize" title="最小化">
+        <svg viewBox="0 0 12 12"><rect x="2" y="5" width="8" height="2"/></svg>
+      </button>
+      <button class="titlebar-btn titlebar-maximize" title="最大化/还原">
+        <svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" fill="none" stroke="currentColor"/></svg>
+      </button>
+      <button class="titlebar-btn titlebar-close" title="关闭">
+        <svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="os-container">
+    <!-- ============ 顶部状态栏 ============ -->
+    <div class="top-bar">
+      <!-- 案例绑定卡片 -->
+      <div class="case-card" id="case-card" title="点击管理调查案例">
+        <div class="case-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 7l-8-4-8 4 8 4 8-4z"/>
+            <path d="M4 12l8 4 8-4"/>
+            <path d="M4 17l8 4 8-4"/>
+          </svg>
+        </div>
+        <div class="case-info">
+          <div class="case-label">当前案例</div>
+          <div class="case-name" id="case-name">未绑定案例</div>
+          <div class="case-meta" id="case-meta">点击选择或新建</div>
+        </div>
+      </div>
+
+      <!-- 系统标题 -->
+      <div class="system-title-card">
+        <div class="system-logo">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            <line x1="11" y1="8" x2="11" y2="14"/>
+            <line x1="8" y1="11" x2="14" y2="11"/>
+          </svg>
+        </div>
+        <div>
+          <div class="system-title">SENTINEL-OSINT</div>
+          <div class="system-subtitle">本地化深度情报检索引擎 v0.1</div>
+        </div>
+      </div>
+
+      <!-- 服务连接状态 -->
+      <div class="services-card" id="services-card">
+        <span class="service-pill offline" data-service="supervisor" title="LangGraph Supervisor :8000">
+          <span class="dot"></span>SUP
+        </span>
+        <span class="service-pill offline" data-service="mcp" title="MCP Tool Server :8003">
+          <span class="dot"></span>MCP
+        </span>
+        <span class="service-pill offline" data-service="resolver" title="PersonResolver :8004">
+          <span class="dot"></span>RES
+        </span>
+        <span class="service-pill offline" data-service="searxng" title="SearXNG :8080">
+          <span class="dot"></span>SX
+        </span>
+        <span class="service-pill offline" data-service="neo4j" title="Neo4j :7474">
+          <span class="dot"></span>N4J
+        </span>
+        <span class="service-pill offline" data-service="llm" title="LLM Qwen3 :8005">
+          <span class="dot"></span>LLM
+        </span>
+      </div>
+    </div>
+
+    <!-- ============ 标签页导航 ============ -->
+    <div class="tab-nav" id="tab-nav">
+      <button class="tab-nav-btn active" data-tab="investigate">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>调查台
+      </button>
+      <button class="tab-nav-btn" data-tab="entities">
+        实体库 <span class="tab-badge" id="entities-badge">0</span>
+      </button>
+      <button class="tab-nav-btn" data-tab="graph">
+        知识图谱
+      </button>
+      <button class="tab-nav-btn" data-tab="reports">
+        报告中心 <span class="tab-badge" id="reports-badge">0</span>
+      </button>
+      <button class="tab-nav-btn" data-tab="audit">
+        审计日志
+      </button>
+      <button class="tab-nav-btn" data-tab="settings">
+        设置
+      </button>
+    </div>
+
+    <!-- ============ 标签页内容区 ============ -->
+    <div class="tab-content">
+
+      <!-- ===== 调查台 ===== -->
+      <div class="tab-panel active" data-panel="investigate">
+        <div class="invest-layout">
+          <!-- 左侧：目标输入 -->
+          <div class="invest-left">
+            <!-- 目标类型 + 输入 -->
+            <div class="target-card">
+              <div class="card-title">调查目标</div>
+              <div class="target-type-grid" id="target-type-grid">
+                <button class="target-type-btn active" data-type="username">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                    <circle cx="12" cy="7" r="4"/>
+                  </svg>
+                  用户名
+                </button>
+                <button class="target-type-btn" data-type="email">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                    <polyline points="22,6 12,13 2,6"/>
+                  </svg>
+                  邮箱
+                </button>
+                <button class="target-type-btn" data-type="domain">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="2" y1="12" x2="22" y2="12"/>
+                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                  </svg>
+                  域名
+                </button>
+                <button class="target-type-btn" data-type="phone">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                  </svg>
+                  电话
+                </button>
+                <button class="target-type-btn" data-type="face">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                  人脸
+                </button>
+                <button class="target-type-btn" data-type="keyword">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 9V5a3 3 0 0 0-6 0v4"/>
+                    <rect x="2" y="9" width="20" height="12" rx="2"/>
+                  </svg>
+                  关键词
+                </button>
+              </div>
+              <div class="field-label">
+                目标值 <span class="required">*</span>
+              </div>
+              <input type="text" class="input" id="target-value" placeholder="输入用户名 / 邮箱 / 域名..." />
+              <div id="target-file-row" style="display:none; margin-top: 6px;">
+                <input type="file" id="target-file" accept="image/*" style="font-size: 11px; width: 100%;" />
+              </div>
+            </div>
+
+            <!-- 情报线选择 -->
+            <div class="target-card">
+              <div class="card-title">情报线 · Sub-Agents</div>
+              <div class="intel-lines" id="intel-lines">
+                <div class="intel-line-item active" data-line="username">
+                  <div class="intel-line-checkbox"></div>
+                  <div class="intel-line-info">
+                    <div class="intel-line-name">用户名专家</div>
+                    <div class="intel-line-desc">Maigret + Sherlock + Blackbird</div>
+                  </div>
+                  <span class="intel-line-tag">3000+站</span>
+                </div>
+                <div class="intel-line-item active" data-line="email">
+                  <div class="intel-line-checkbox"></div>
+                  <div class="intel-line-info">
+                    <div class="intel-line-name">邮箱专家</div>
+                    <div class="intel-line-desc">Holehe + GHunt + Tracy</div>
+                  </div>
+                  <span class="intel-line-tag">注册检测</span>
+                </div>
+                <div class="intel-line-item active" data-line="domain">
+                  <div class="intel-line-checkbox"></div>
+                  <div class="intel-line-info">
+                    <div class="intel-line-name">域名专家</div>
+                    <div class="intel-line-desc">TheHarvester + SpiderFoot</div>
+                  </div>
+                  <span class="intel-line-tag">子域+邮箱</span>
+                </div>
+                <div class="intel-line-item" data-line="face">
+                  <div class="intel-line-checkbox"></div>
+                  <div class="intel-line-info">
+                    <div class="intel-line-name">人脸专家</div>
+                    <div class="intel-line-desc">CompreFace + 反向搜索</div>
+                  </div>
+                  <span class="intel-line-tag">GPU</span>
+                </div>
+                <div class="intel-line-item active" data-line="clearweb">
+                  <div class="intel-line-checkbox"></div>
+                  <div class="intel-line-info">
+                    <div class="intel-line-name">ClearWeb 专家</div>
+                    <div class="intel-line-desc">SearXNG + FlareSolverr</div>
+                  </div>
+                  <span class="intel-line-tag">80/min</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 调查参数 -->
+            <div class="target-card">
+              <div class="card-title">调查参数</div>
+              <div class="param-row">
+                <label>深度</label>
+                <select class="select" id="invest-depth">
+                  <option value="quick">快速（仅ClearWeb）</option>
+                  <option value="standard" selected>标准（3线并发）</option>
+                  <option value="deep">深度（5线+泄露库）</option>
+                  <option value="full">完整（+多模态）</option>
+                </select>
+              </div>
+              <div class="param-row">
+                <label>超时(分)</label>
+                <input type="number" class="input" id="invest-timeout" value="15" min="1" max="120" />
+              </div>
+              <div class="param-row">
+                <label>限速(req/m)</label>
+                <input type="number" class="input" id="invest-ratelimit" value="80" min="10" max="200" />
+              </div>
+              <div class="param-row">
+                <label>合规辖区</label>
+                <select class="select" id="invest-jurisdiction">
+                  <option value="CN" selected>CN · 中国大陆</option>
+                  <option value="US">US · 美国</option>
+                  <option value="EU">EU · 欧盟</option>
+                  <option value="GLOBAL">GLOBAL · 全球</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" id="start-invest-btn" style="width: 100%; margin-top: 8px; justify-content: center;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="5 3 19 12 5 21 5 3"/>
+                </svg>
+                启动调查
+              </button>
+              <button class="btn btn-danger" id="stop-invest-btn" style="width: 100%; margin-top: 4px; justify-content: center; display: none;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="6" y="6" width="12" height="12" rx="1"/>
+                </svg>
+                终止调查
+              </button>
+            </div>
+          </div>
+
+          <!-- 右侧：进度与发现流 -->
+          <div class="invest-right">
+            <!-- Sub-Agent 进度 -->
+            <div class="agents-grid" id="agents-grid">
+              <div class="agent-card idle" data-agent="username">
+                <div class="agent-head">
+                  <div class="agent-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                      <circle cx="12" cy="7" r="4"/>
+                    </svg>
+                  </div>
+                  <div class="agent-name">用户名</div>
+                  <span class="agent-status idle">空闲</span>
+                </div>
+                <div class="agent-meta">等待启动</div>
+                <div class="agent-progress-bar"><div class="agent-progress-fill"></div></div>
+              </div>
+              <div class="agent-card idle" data-agent="email">
+                <div class="agent-head">
+                  <div class="agent-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                      <polyline points="22,6 12,13 2,6"/>
+                    </svg>
+                  </div>
+                  <div class="agent-name">邮箱</div>
+                  <span class="agent-status idle">空闲</span>
+                </div>
+                <div class="agent-meta">等待启动</div>
+                <div class="agent-progress-bar"><div class="agent-progress-fill"></div></div>
+              </div>
+              <div class="agent-card idle" data-agent="domain">
+                <div class="agent-head">
+                  <div class="agent-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"/>
+                      <line x1="2" y1="12" x2="22" y2="12"/>
+                    </svg>
+                  </div>
+                  <div class="agent-name">域名</div>
+                  <span class="agent-status idle">空闲</span>
+                </div>
+                <div class="agent-meta">等待启动</div>
+                <div class="agent-progress-bar"><div class="agent-progress-fill"></div></div>
+              </div>
+              <div class="agent-card idle" data-agent="face">
+                <div class="agent-head">
+                  <div class="agent-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                      <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                  </div>
+                  <div class="agent-name">人脸</div>
+                  <span class="agent-status idle">空闲</span>
+                </div>
+                <div class="agent-meta">等待启动</div>
+                <div class="agent-progress-bar"><div class="agent-progress-fill"></div></div>
+              </div>
+              <div class="agent-card idle" data-agent="clearweb">
+                <div class="agent-head">
+                  <div class="agent-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"/>
+                      <path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>
+                    </svg>
+                  </div>
+                  <div class="agent-name">ClearWeb</div>
+                  <span class="agent-status idle">空闲</span>
+                </div>
+                <div class="agent-meta">等待启动</div>
+                <div class="agent-progress-bar"><div class="agent-progress-fill"></div></div>
+              </div>
+            </div>
+
+            <!-- 发现流 -->
+            <div class="findings-panel">
+              <div class="panel-toolbar">
+                <div class="panel-toolbar-title">实时发现</div>
+                <div class="panel-spacer"></div>
+                <span class="panel-count" id="findings-count">0 条</span>
+                <button class="btn btn-ghost" id="clear-findings-btn" title="清空">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6"/>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="findings-list" id="findings-list">
+                <div class="finding-empty">
+                  尚无调查发现。<br>
+                  在左侧输入目标并点击"启动调查"开始。
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 实体库 ===== -->
+      <div class="tab-panel" data-panel="entities">
+        <div class="panel-toolbar">
+          <div class="panel-toolbar-title">已解析实体</div>
+          <div class="panel-spacer"></div>
+          <input type="text" class="input" id="entity-search" placeholder="搜索实体..." style="max-width: 220px;" />
+          <button class="btn btn-secondary" id="refresh-entities-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+            刷新
+          </button>
+        </div>
+        <div class="entities-layout">
+          <div class="entities-grid" id="entities-grid">
+            <div class="finding-empty" style="grid-column: 1 / -1;">
+              暂无实体。完成调查后，PersonResolver 将自动归并跨源实体并显示在此。
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 知识图谱 ===== -->
+      <div class="tab-panel" data-panel="graph">
+        <div class="panel-toolbar">
+          <div class="panel-toolbar-title">实体关系图谱</div>
+          <div class="panel-spacer"></div>
+          <button class="btn btn-secondary" id="graph-refresh-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+            重新布局
+          </button>
+          <button class="btn btn-secondary" id="graph-export-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            导出 PNG
+          </button>
+        </div>
+        <div class="graph-layout">
+          <canvas class="graph-canvas" id="graph-canvas"></canvas>
+          <div class="graph-overlay">
+            <div style="font-weight: 700; margin-bottom: 4px; color: var(--text-primary);">图例</div>
+            <div class="legend-item">
+              <span class="legend-dot" style="background: var(--primary);"></span>
+              <span>Person · 人物</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot" style="background: var(--accent);"></span>
+              <span>Email · 邮箱</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot" style="background: var(--success);"></span>
+              <span>Username · 账号</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot" style="background: var(--warning);"></span>
+              <span>Domain · 域名</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot" style="background: var(--error);"></span>
+              <span>Phone · 电话</span>
+            </div>
+            <div style="margin-top: 6px; font-size: 10px; color: var(--text-tertiary); border-top: 1px solid var(--border-light); padding-top: 4px;">
+              滚轮缩放 · 拖拽平移 · 点击节点查看详情
+            </div>
+          </div>
+          <div class="graph-controls">
+            <button class="btn btn-secondary" id="graph-zoom-in" title="放大">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                <line x1="11" y1="8" x2="11" y2="14"/>
+                <line x1="8" y1="11" x2="14" y2="11"/>
+              </svg>
+            </button>
+            <button class="btn btn-secondary" id="graph-zoom-out" title="缩小">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                <line x1="8" y1="11" x2="14" y2="11"/>
+              </svg>
+            </button>
+            <button class="btn btn-secondary" id="graph-fit" title="适应窗口">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7V3h4M21 7V3h-4M3 17v4h4M21 17v4h-4"/>
+              </svg>
+            </button>
+          </div>
+          <div class="graph-empty" id="graph-empty">
+            知识图谱为空。<br>
+            完成调查后实体关系将自动渲染。
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 报告中心 ===== -->
+      <div class="tab-panel" data-panel="reports">
+        <div class="reports-layout">
+          <div>
+            <div class="panel-toolbar" style="margin-bottom: 8px;">
+              <div class="panel-toolbar-title">调查报告</div>
+              <div class="panel-spacer"></div>
+              <button class="btn btn-primary" id="new-report-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                生成报告
+              </button>
+            </div>
+            <div class="reports-list" id="reports-list">
+              <div class="finding-empty">暂无报告</div>
+            </div>
+          </div>
+          <div class="report-viewer" id="report-viewer">
+            <div class="empty">从左侧选择一份报告查看详情</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 审计日志 ===== -->
+      <div class="tab-panel" data-panel="audit">
+        <div class="panel-toolbar">
+          <div class="panel-toolbar-title">合规审计日志</div>
+          <div class="panel-spacer"></div>
+          <select class="select" id="audit-level-filter" style="max-width: 120px;">
+            <option value="">全部级别</option>
+            <option value="INFO">INFO</option>
+            <option value="WARN">WARN</option>
+            <option value="ERROR">ERROR</option>
+            <option value="AUDIT">AUDIT</option>
+          </select>
+          <button class="btn btn-secondary" id="audit-refresh-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+            刷新
+          </button>
+          <button class="btn btn-secondary" id="audit-export-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            导出 CSV
+          </button>
+        </div>
+        <div class="audit-layout">
+          <div class="audit-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>级别</th>
+                  <th>案例ID</th>
+                  <th>操作者</th>
+                  <th>目标类型</th>
+                  <th>目标值</th>
+                  <th>使用工具</th>
+                  <th>命中源</th>
+                  <th>置信度</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody">
+                <tr><td colspan="9" style="text-align: center; padding: 40px; color: var(--text-tertiary); font-style: italic;">暂无审计记录</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 设置 ===== -->
+      <div class="tab-panel" data-panel="settings">
+        <div class="settings-layout">
+          <!-- 后端连接 -->
+          <div class="settings-section">
+            <div class="settings-section-title">后端服务连接</div>
+            <div class="settings-grid">
+              <div class="setting-item">
+                <label class="field-label">Supervisor API</label>
+                <input type="text" class="input" id="cfg-supervisor-url" value="http://XXX.XX.XX.XX:8000" />
+              </div>
+              <div class="setting-item">
+                <label class="field-label">MCP Tool Server</label>
+                <input type="text" class="input" id="cfg-mcp-url" value="http://XXX.XX.XX.XX:8003" />
+              </div>
+              <div class="setting-item">
+                <label class="field-label">PersonResolver</label>
+                <input type="text" class="input" id="cfg-resolver-url" value="http://XXX.XX.XX.XX:8004" />
+              </div>
+              <div class="setting-item">
+                <label class="field-label">SearXNG</label>
+                <input type="text" class="input" id="cfg-searxng-url" value="http://XXX.XX.XX.XX:8080" />
+              </div>
+              <div class="setting-item">
+                <label class="field-label">Neo4j</label>
+                <input type="text" class="input" id="cfg-neo4j-url" value="bolt://XXX.XX.XX.XX:7687" />
+              </div>
+              <div class="setting-item">
+                <label class="field-label">LLM Service</label>
+                <input type="text" class="input" id="cfg-llm-url" value="http://XXX.XX.XX.XX:8005" />
+              </div>
+            </div>
+            <div style="margin-top: 10px; display: flex; gap: 8px;">
+              <button class="btn btn-primary" id="test-conn-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                </svg>
+                测试连接
+              </button>
+              <button class="btn btn-secondary" id="save-conn-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                  <polyline points="17 21 17 13 7 13 7 21"/>
+                </svg>
+                保存配置
+              </button>
+            </div>
+          </div>
+
+          <!-- OSINT 工具开关 -->
+          <div class="settings-section">
+            <div class="settings-section-title">OSINT 工具启用</div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Maigret · 用户名枚举（3000+站）</div>
+                <div class="toggle-desc">Celery CLI 任务，高 IO 并发</div>
+              </div>
+              <div class="toggle on" data-tool="maigret"></div>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Sherlock · 用户名快速筛查</div>
+                <div class="toggle-desc">400+ 站点</div>
+              </div>
+              <div class="toggle on" data-tool="sherlock"></div>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Holehe · 邮箱注册检测</div>
+                <div class="toggle-desc">查询邮箱在各平台的注册情况</div>
+              </div>
+              <div class="toggle on" data-tool="holehe"></div>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">GHunt · Google 账号画像</div>
+                <div class="toggle-desc">需要 Google cookies</div>
+              </div>
+              <div class="toggle" data-tool="ghunt"></div>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">TheHarvester · 域名情报</div>
+                <div class="toggle-desc">子域、邮箱、IP 收集</div>
+              </div>
+              <div class="toggle on" data-tool="harvester"></div>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">SpiderFoot · 自动化扫描</div>
+                <div class="toggle-desc">200+ 模块</div>
+              </div>
+              <div class="toggle on" data-tool="spiderfoot"></div>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">dump-hub · 泄露库检索</div>
+                <div class="toggle-desc">自托管 Elasticsearch</div>
+              </div>
+              <div class="toggle" data-tool="dumphub"></div>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">CompreFace · 人脸识别</div>
+                <div class="toggle-desc">GPU 任务，互斥执行</div>
+              </div>
+              <div class="toggle" data-tool="compreface"></div>
+            </div>
+          </div>
+
+          <!-- 合规与安全 -->
+          <div class="settings-section">
+            <div class="settings-section-title">合规与安全</div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">强制案例绑定</div>
+                <div class="toggle-desc">未绑定案例时禁止启动调查</div>
+              </div>
+              <div class="toggle on" data-compliance="force-case"></div>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">司法辖区过滤</div>
+                <div class="toggle-desc">按辖区屏蔽受限数据源</div>
+              </div>
+              <div class="toggle on" data-compliance="jurisdiction"></div>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">90 天自动清理</div>
+                <div class="toggle-desc">案例到期后自动 purge 数据</div>
+              </div>
+              <div class="toggle on" data-compliance="auto-purge"></div>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">审计日志全量记录</div>
+                <div class="toggle-desc">记录所有工具调用与命中</div>
+              </div>
+              <div class="toggle on" data-compliance="full-audit"></div>
+            </div>
+          </div>
+
+          <!-- 关于 -->
+          <div class="settings-section">
+            <div class="settings-section-title">关于 SENTINEL-OSINT</div>
+            <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.8;">
+              <strong style="color: var(--text-primary);">SENTINEL-OSINT v0.1.0</strong><br>
+              本地化全开源深度情报检索引擎<br>
+              <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-tertiary);">
+                LangGraph Supervisor + 5 sub-Agents · Qwen3 LLM · Neo4j 图谱
+              </span><br><br>
+              <strong style="color: var(--text-primary);">架构组件：</strong><br>
+              · Clear Web 检索（SearXNG + FlareSolverr）<br>
+              · 用户名枚举（Maigret + Sherlock + Blackbird）<br>
+              · 邮箱情报（Holehe + GHunt + Tracy）<br>
+              · 域名情报（TheHarvester + SpiderFoot）<br>
+              · 泄露库（dump-hub + Leaky）<br>
+              · 多模态（CompreFace + Whisper + CLIP）<br>
+              · 实体归并（PersonResolver + Neo4j）<br>
+              · 报告合成（Qwen3-32B 带引用）<br><br>
+              <span style="color: var(--warning); font-size: 11px;">
+                ⚠ 本系统仅供合法授权的尽职调查、新闻调查与个人信息核实使用。
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ 案例选择模态框 ============ -->
+  <div class="modal-overlay" id="case-modal" style="display: none;">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>调查案例管理</h3>
+        <button class="modal-close" id="case-modal-close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom: 10px; display: flex; gap: 6px;">
+          <input type="text" class="input" id="new-case-name" placeholder="新案例名称（如：竞品调查-XX公司）" style="flex: 1;" />
+          <select class="select" id="new-case-type" style="max-width: 140px;">
+            <option value="self">self · 个人</option>
+            <option value="due_diligence">due_diligence · 尽职调查</option>
+            <option value="journalist">journalist · 新闻调查</option>
+          </select>
+          <button class="btn btn-primary" id="create-case-btn">创建</button>
+        </div>
+        <div id="case-list" style="display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto;">
+          <!-- 案例列表动态渲染 -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="case-modal-cancel">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // SENTINEL-OSINT 前端逻辑
+    // ============================================================
+    (function() {
+      'use strict';
+
+      // === 全局状态 ===
+      const state = {
+        currentCase: null,           // {id, name, type, expires_at, jurisdiction}
+        cases: [],                    // 所有案例
+        activeTab: 'investigate',
+        targetType: 'username',
+        activeLines: new Set(['username', 'email', 'domain', 'clearweb']),
+        investigation: {
+          running: false,
+          agents: {
+            username: { status: 'idle', progress: 0, meta: '等待启动', findings: 0 },
+            email:    { status: 'idle', progress: 0, meta: '等待启动', findings: 0 },
+            domain:   { status: 'idle', progress: 0, meta: '等待启动', findings: 0 },
+            face:     { status: 'idle', progress: 0, meta: '等待启动', findings: 0 },
+            clearweb: { status: 'idle', progress: 0, meta: '等待启动', findings: 0 }
+          }
+        },
+        findings: [],
+        entities: [],
+        reports: [],
+        auditLogs: [],
+        graph: { nodes: [], edges: [], scale: 1, offsetX: 0, offsetY: 0 },
+        config: {
+          supervisorUrl: 'http://XXX.XX.XX.XX:8000',
+          mcpUrl: 'http://XXX.XX.XX.XX:8003',
+          resolverUrl: 'http://XXX.XX.XX.XX:8004',
+          searxngUrl: 'http://XXX.XX.XX.XX:8080',
+          neo4jUrl: 'bolt://XXX.XX.XX.XX:7687',
+          llmUrl: 'http://XXX.XX.XX.XX:8005'
+        }
+      };
+
+      // === 工具函数 ===
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => document.querySelectorAll(sel);
+      const now = () => {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      };
+      const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = Math.random() * 16 | 0;
+        const v = c === 'x' ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
+      });
+
+      // Toast 通知（使用 crowl-ui）
+      function toast(msg, type = 'info', duration = 3000) {
+        if (window.crowlToast) {
+          return window.crowlToast(msg, type, { duration });
+        }
+        // 降级到 console
+        console.log(`[${type}] ${msg}`);
+      }
+
+      // === 加载/保存配置到 localStorage ===
+      function loadConfig() {
+        try {
+          const saved = localStorage.getItem('sentinel_config');
+          if (saved) {
+            Object.assign(state.config, JSON.parse(saved));
+          }
+          const savedCase = localStorage.getItem('sentinel_current_case');
+          if (savedCase) {
+            state.currentCase = JSON.parse(savedCase);
+          }
+        } catch (e) {
+          console.warn('[sentinel] 加载配置失败:', e);
+        }
+      }
+      function saveConfig() {
+        try {
+          localStorage.setItem('sentinel_config', JSON.stringify(state.config));
+          if (state.currentCase) {
+            localStorage.setItem('sentinel_current_case', JSON.stringify(state.currentCase));
+          } else {
+            localStorage.removeItem('sentinel_current_case');
+          }
+        } catch (e) {
+          console.warn('[sentinel] 保存配置失败:', e);
+        }
+      }
+
+      // === 渲染当前案例 ===
+      function renderCurrentCase() {
+        const nameEl = $('#case-name');
+        const metaEl = $('#case-meta');
+        if (state.currentCase) {
+          nameEl.textContent = state.currentCase.name;
+          const exp = state.currentCase.expires_at ? state.currentCase.expires_at.split('T')[0] : '永久';
+          metaEl.textContent = `${state.currentCase.type} · ${state.currentCase.jurisdiction || 'CN'} · 到期 ${exp}`;
+        } else {
+          nameEl.textContent = '未绑定案例';
+          metaEl.textContent = '点击选择或新建';
+        }
+      }
+
+      // === 标签页切换 ===
+      $$('.tab-nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.tab;
+          $$('.tab-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+          $$('.tab-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tab));
+          state.activeTab = tab;
+          if (tab === 'graph') setTimeout(renderGraph, 50);
+          if (tab === 'entities') renderEntities();
+          if (tab === 'reports') renderReports();
+          if (tab === 'audit') renderAudit();
+        });
+      });
+
+      // === 目标类型切换 ===
+      $$('.target-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          $$('.target-type-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.targetType = btn.dataset.type;
+          // 人脸类型显示文件上传
+          const fileRow = $('#target-file-row');
+          const valueInput = $('#target-value');
+          if (state.targetType === 'face') {
+            fileRow.style.display = 'block';
+            valueInput.placeholder = '上传人脸图片（自动提取 embedding）';
+            valueInput.disabled = true;
+          } else {
+            fileRow.style.display = 'none';
+            valueInput.disabled = false;
+            const placeholders = {
+              username: '输入用户名（如：johndoe）',
+              email: '输入邮箱（如：user@example.com）',
+              domain: '输入域名（如：example.com）',
+              phone: '输入电话（如：+8613800138000）',
+              keyword: '输入关键词（如：公司名、人名、事件）'
+            };
+            valueInput.placeholder = placeholders[state.targetType] || '';
+          }
+          // 自动选择对应的情报线
+          if (state.targetType === 'face') {
+            toggleLine('face', true);
+          }
+        });
+      });
+
+      // === 情报线切换 ===
+      function toggleLine(line, forceOn) {
+        const item = document.querySelector(`.intel-line-item[data-line="${line}"]`);
+        if (!item) return;
+        const shouldOn = forceOn !== undefined ? forceOn : !item.classList.contains('active');
+        if (shouldOn) {
+          item.classList.add('active');
+          state.activeLines.add(line);
+        } else {
+          item.classList.remove('active');
+          state.activeLines.delete(line);
+        }
+      }
+      $$('.intel-line-item').forEach(item => {
+        item.addEventListener('click', () => toggleLine(item.dataset.line));
+      });
+
+      // === Agent 进度卡片渲染 ===
+      function renderAgents() {
+        Object.entries(state.investigation.agents).forEach(([name, ag]) => {
+          const card = document.querySelector(`.agent-card[data-agent="${name}"]`);
+          if (!card) return;
+          card.classList.remove('idle', 'running', 'done', 'error');
+          card.classList.add(ag.status);
+          const statusEl = card.querySelector('.agent-status');
+          const metaEl = card.querySelector('.agent-meta');
+          const fillEl = card.querySelector('.agent-progress-fill');
+          const statusMap = {
+            idle: '空闲',
+            running: '运行中',
+            done: '已完成',
+            error: '错误'
+          };
+          statusEl.textContent = statusMap[ag.status] || ag.status;
+          statusEl.className = `agent-status ${ag.status}`;
+          metaEl.textContent = ag.meta || '';
+          fillEl.style.width = `${ag.progress}%`;
+        });
+      }
+
+      // === 发现流渲染 ===
+      function renderFindings() {
+        const list = $('#findings-list');
+        const countEl = $('#findings-count');
+        countEl.textContent = `${state.findings.length} 条`;
+        if (state.findings.length === 0) {
+          list.innerHTML = `
+            <div class="finding-empty">
+              尚无调查发现。<br>
+              在左侧输入目标并点击"启动调查"开始。
+            </div>
+          `;
+          return;
+        }
+        list.innerHTML = state.findings.slice().reverse().map(f => `
+          <div class="finding-item finding-${f.level}">
+            <div class="finding-head">
+              <span class="finding-source">${f.source}</span>
+              <span class="finding-time">${f.time}</span>
+            </div>
+            <div class="finding-content">${f.content}</div>
+          </div>
+        `).join('');
+        // 自动滚动到底部
+        list.scrollTop = list.scrollHeight;
+      }
+
+      function addFinding(source, content, level = 'info') {
+        const finding = { source, content, level, time: now() };
+        state.findings.push(finding);
+        // 同时增加对应 agent 的发现计数
+        const lineMap = {
+          maigret: 'username', sherlock: 'username', blackbird: 'username',
+          holehe: 'email', ghunt: 'email', tracy: 'email',
+          harvester: 'domain', spiderfoot: 'domain',
+          compreface: 'face',
+          searxng: 'clearweb', flaresolverr: 'clearweb'
+        };
+        const agentName = lineMap[source.toLowerCase()];
+        if (agentName && state.investigation.agents[agentName]) {
+          state.investigation.agents[agentName].findings++;
+        }
+        renderFindings();
+        renderAgents();
+      }
+
+      // === 启动调查 ===
+      $('#start-invest-btn').addEventListener('click', async () => {
+        const targetValue = $('#target-value').value.trim();
+        if (state.targetType !== 'face' && !targetValue) {
+          toast('请输入目标值', 'warning');
+          return;
+        }
+        if (state.activeLines.size === 0) {
+          toast('请至少选择一条情报线', 'warning');
+          return;
+        }
+        if (!state.currentCase) {
+          toast('请先绑定调查案例（点击顶部案例卡片）', 'warning');
+          $('#case-card').click();
+          return;
+        }
+
+        // 调用后端启动调查
+        try {
+          $('#start-invest-btn').disabled = true;
+          const ok = await startInvestigation(targetValue);
+          if (ok) {
+            state.investigation.running = true;
+            $('#start-invest-btn').style.display = 'none';
+            $('#stop-invest-btn').style.display = 'inline-flex';
+            // 重置 agents
+            Object.keys(state.investigation.agents).forEach(name => {
+              if (state.activeLines.has(name)) {
+                state.investigation.agents[name] = { status: 'running', progress: 0, meta: '正在调度...', findings: 0 };
+              } else {
+                state.investigation.agents[name] = { status: 'idle', progress: 0, meta: '未启用', findings: 0 };
+              }
+            });
+            renderAgents();
+            addFinding('SYSTEM', `调查已启动 · 目标 <code>${state.targetType}:${targetValue || 'image'}</code> · 情报线 [${Array.from(state.activeLines).join(', ')}]`, 'info');
+            toast('调查已启动', 'success');
+            // 启动模拟进度（后端未实现时）
+            simulateInvestigation(targetValue);
+          }
+        } catch (e) {
+          toast(`启动失败: ${e.message}`, 'error');
+        } finally {
+          $('#start-invest-btn').disabled = false;
+        }
+      });
+
+      // === 终止调查 ===
+      $('#stop-invest-btn').addEventListener('click', async () => {
+        try {
+          await stopInvestigation();
+        } catch (e) {
+          console.warn('[sentinel] 终止调查失败:', e);
+        }
+        state.investigation.running = false;
+        $('#start-invest-btn').style.display = 'inline-flex';
+        $('#stop-invest-btn').style.display = 'none';
+        Object.keys(state.investigation.agents).forEach(name => {
+          const ag = state.investigation.agents[name];
+          if (ag.status === 'running') {
+            ag.status = 'idle';
+            ag.meta = '已终止';
+          }
+        });
+        renderAgents();
+        addFinding('SYSTEM', '调查已手动终止', 'warning');
+        toast('调查已终止', 'info');
+      });
+
+      // === 清空发现 ===
+      $('#clear-findings-btn').addEventListener('click', () => {
+        if (state.findings.length === 0) return;
+        if (window.crowlConfirm) {
+          window.crowlConfirm({
+            title: '清空发现流',
+            message: `确定要清空 ${state.findings.length} 条发现吗？此操作不可撤销。`,
+            tone: 'warning'
+          }).then(ok => {
+            if (ok) {
+              state.findings = [];
+              renderFindings();
+              toast('已清空发现流', 'success');
+            }
+          });
+        } else {
+          if (confirm('确定要清空发现流吗？')) {
+            state.findings = [];
+            renderFindings();
+          }
+        }
+      });
+
+      // === 后端 API 调用（带降级） ===
+      async function apiCall(url, options = {}, timeoutMs = 10000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const resp = await fetch(url, {
+            ...options,
+            signal: controller.signal,
+            headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+          });
+          clearTimeout(timer);
+          if (!resp.ok) {
+            throw new Error(`HTTP ${resp.status}: ${await resp.text().catch(() => '')}`);
+          }
+          return await resp.json();
+        } catch (e) {
+          clearTimeout(timer);
+          throw e;
+        }
+      }
+
+      async function startInvestigation(target) {
+        const payload = {
+          case_id: state.currentCase?.id,
+          target_type: state.targetType,
+          target_value: target,
+          intel_lines: Array.from(state.activeLines),
+          depth: $('#invest-depth').value,
+          timeout_minutes: parseInt($('#invest-timeout').value, 10),
+          rate_limit: parseInt($('#invest-ratelimit').value, 10),
+          jurisdiction: $('#invest-jurisdiction').value
+        };
+        try {
+          const data = await apiCall(`${state.config.supervisorUrl}/api/investigate/start`, {
+            method: 'POST',
+            body: JSON.stringify(payload)
+          }, 15000);
+          if (data && data.investigation_id) {
+            state.investigation.id = data.investigation_id;
+            toast(`后端已受理调查 ID: ${data.investigation_id}`, 'success');
+            return true;
+          }
+          return false;
+        } catch (e) {
+          console.warn('[sentinel] 后端不可用，进入演示模式:', e.message);
+          toast('后端 Supervisor 不可达，进入演示模式', 'warning', 4000);
+          state.investigation.id = 'demo-' + Date.now();
+          return true;  // 演示模式
+        }
+      }
+
+      async function stopInvestigation() {
+        if (!state.investigation.id) return;
+        if (state.investigation.id.startsWith('demo-')) return;
+        try {
+          await apiCall(`${state.config.supervisorUrl}/api/investigate/stop`, {
+            method: 'POST',
+            body: JSON.stringify({ investigation_id: state.investigation.id })
+          }, 5000);
+        } catch (e) {
+          console.warn('[sentinel] 终止请求失败:', e.message);
+        }
+      }
+
+      // === 演示模式：模拟调查进度（后端未实现时使用） ===
+      let simulateTimer = null;
+      function simulateInvestigation(target) {
+        if (simulateTimer) clearInterval(simulateTimer);
+        const demoFindings = generateDemoFindings(target);
+        let fi = 0;
+        let progressTick = 0;
+        simulateTimer = setInterval(() => {
+          if (!state.investigation.running) {
+            clearInterval(simulateTimer);
+            simulateTimer = null;
+            return;
+          }
+          progressTick++;
+          // 更新进度
+          Object.keys(state.investigation.agents).forEach(name => {
+            const ag = state.investigation.agents[name];
+            if (ag.status === 'running') {
+              ag.progress = Math.min(100, ag.progress + Math.random() * 8 + 2);
+              if (ag.progress >= 100) {
+                ag.status = 'done';
+                ag.meta = `完成 · ${ag.findings} 条发现`;
+              } else {
+                ag.meta = `进度 ${Math.floor(ag.progress)}% · ${ag.findings} 条发现`;
+              }
+            }
+          });
+          renderAgents();
+          // 周期性添加发现
+          if (fi < demoFindings.length && Math.random() > 0.4) {
+            const f = demoFindings[fi++];
+            setTimeout(() => addFinding(f.source, f.content, f.level), Math.random() * 200);
+          }
+          // 全部完成
+          const allDone = Object.values(state.investigation.agents)
+            .every(ag => ag.status !== 'running');
+          if (allDone || progressTick > 60) {
+            clearInterval(simulateTimer);
+            simulateTimer = null;
+            state.investigation.running = false;
+            $('#start-invest-btn').style.display = 'inline-flex';
+            $('#stop-invest-btn').style.display = 'none';
+            addFinding('SYSTEM', '调查完成，已生成实体与图谱节点', 'success');
+            // 生成模拟实体
+            generateDemoEntities(target);
+            toast('调查完成', 'success');
+          }
+        }, 800);
+      }
+
+      function generateDemoFindings(target) {
+        const t = target || 'demo_target';
+        return [
+          { source: 'Maigret', level: 'success', content: `在 <code>github.com/${t}</code> 找到用户档案 · 4 个公开仓库` },
+          { source: 'Sherlock', level: 'success', content: `在 <code>twitter.com/${t}</code> 找到账号 · 关注 234 · 粉丝 1.2K` },
+          { source: 'Sherlock', level: 'info', content: `在 <code>reddit.com/u/${t}</code> 找到账号 · 帖子 56 条` },
+          { source: 'Holehe', level: 'success', content: `邮箱 <code>${t}@gmail.com</code> 在 Spotify/Adobe/LinkedIn 有注册` },
+          { source: 'GHunt', level: 'info', content: `Google ID: 1234567890123 · 最近活动: 2025-12-04` },
+          { source: 'TheHarvester', level: 'success', content: `发现子域 <code>mail.${t}</code> · <code>api.${t}</code> · <code>dev.${t}</code>` },
+          { source: 'SpiderFoot', level: 'warning', content: `检测到 <code>${t}</code> 在 Pastebin 出现 3 次（疑似泄露）` },
+          { source: 'SearXNG', level: 'info', content: `ClearWeb 搜索 <code>${t}</code> 返回 47 条结果 · 已提取 12 条关键信息` },
+          { source: 'dump-hub', level: 'error', content: `在泄露库 combo 中命中 <code>${t}@gmail.com:password123</code>（来源: 2023 LinkedIn 泄露）` },
+          { source: 'FlareSolverr', level: 'info', content: `绕过 Cloudflare 挑战 · 抓取 <code>https://${t}.com/about</code> 成功` }
+        ];
+      }
+
+      function generateDemoEntities(target) {
+        const t = target || 'demo_target';
+        state.entities = [
+          {
+            id: uuid(),
+            type: 'Person',
+            name: t,
+            fields: { username: t, email: `${t}@gmail.com`, location: 'Beijing, CN' },
+            confidence: 0.92
+          },
+          {
+            id: uuid(),
+            type: 'Email',
+            name: `${t}@gmail.com`,
+            fields: { platform: 'Spotify, Adobe, LinkedIn', leaked: '2023 LinkedIn' },
+            confidence: 0.88
+          },
+          {
+            id: uuid(),
+            type: 'Username',
+            name: t,
+            fields: { github: '✓', twitter: '✓', reddit: '✓', telegram: '✗' },
+            confidence: 0.95
+          },
+          {
+            id: uuid(),
+            type: 'Domain',
+            name: `${t}.com`,
+            fields: { subdomains: 'mail, api, dev', registrar: 'Cloudflare' },
+            confidence: 0.78
+          }
+        ];
+        renderEntities();
+        // 同步生成图谱节点
+        state.graph.nodes = state.entities.map((e, i) => ({
+          id: e.id,
+          label: e.name,
+          type: e.type,
+          x: 300 + Math.cos(i * 2 * Math.PI / state.entities.length) * 150,
+          y: 200 + Math.sin(i * 2 * Math.PI / state.entities.length) * 100
+        }));
+        state.graph.edges = state.entities.slice(1).map(e => ({
+          from: state.entities[0].id,
+          to: e.id,
+          label: e.type.toLowerCase()
+        }));
+        renderGraph();
+      }
+
+      // === 实体库渲染 ===
+      function renderEntities() {
+        const grid = $('#entities-grid');
+        const badge = $('#entities-badge');
+        const search = ($('#entity-search')?.value || '').toLowerCase().trim();
+        badge.textContent = state.entities.length;
+        let list = state.entities;
+        if (search) {
+          list = state.entities.filter(e =>
+            e.name.toLowerCase().includes(search) ||
+            e.type.toLowerCase().includes(search) ||
+            JSON.stringify(e.fields).toLowerCase().includes(search)
+          );
+        }
+        if (list.length === 0) {
+          grid.innerHTML = `
+            <div class="finding-empty" style="grid-column: 1 / -1;">
+              ${search ? '未找到匹配的实体' : '暂无实体。完成调查后，PersonResolver 将自动归并跨源实体并显示在此。'}
+            </div>
+          `;
+          return;
+        }
+        const typeColors = {
+          Person: 'var(--primary)',
+          Email: 'var(--accent)',
+          Username: 'var(--success)',
+          Domain: 'var(--warning)',
+          Phone: 'var(--error)'
+        };
+        const typeIcon = {
+          Person: '👤', Email: '✉', Username: '@', Domain: '🌐', Phone: '☎'
+        };
+        grid.innerHTML = list.map(e => `
+          <div class="entity-card" data-entity-id="${e.id}">
+            <div class="entity-head">
+              <div class="entity-avatar" style="background: ${(typeColors[e.type] || 'var(--primary)')}20; color: ${typeColors[e.type] || 'var(--primary)'};">
+                ${typeIcon[e.type] || '?'}
+              </div>
+              <div class="entity-name">${escapeHtml(e.name)}</div>
+              <span class="entity-type">${e.type}</span>
+            </div>
+            <div class="entity-fields">
+              ${Object.entries(e.fields).map(([k, v]) => `
+                <div><span class="k">${k}:</span><span>${escapeHtml(String(v))}</span></div>
+              `).join('')}
+            </div>
+            <div class="entity-confidence">
+              <span>置信度</span>
+              <div class="confidence-bar"><div class="confidence-fill" style="width: ${Math.floor((e.confidence || 0) * 100)}%"></div></div>
+              <span>${Math.floor((e.confidence || 0) * 100)}%</span>
+            </div>
+          </div>
+        `).join('');
+        // 点击实体
+        $$('.entity-card').forEach(card => {
+          card.addEventListener('click', () => {
+            const id = card.dataset.entityId;
+            const ent = state.entities.find(x => x.id === id);
+            if (ent) {
+              toast(`实体: ${ent.name} (${ent.type})`, 'info');
+              // 切换到图谱并高亮
+              $$('.tab-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'graph'));
+              $$('.tab-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === 'graph'));
+              state.activeTab = 'graph';
+              setTimeout(() => renderGraph(), 50);
+            }
+          });
+        });
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      $('#entity-search')?.addEventListener('input', renderEntities);
+      $('#refresh-entities-btn')?.addEventListener('click', () => {
+        toast('已刷新实体列表', 'info');
+        renderEntities();
+      });
+
+      // === 知识图谱渲染 ===
+      const graphCanvas = $('#graph-canvas');
+      const graphCtx = graphCanvas.getContext('2d');
+      let graphDragging = false;
+      let graphLastX = 0, graphLastY = 0;
+      let graphSelectedNode = null;
+
+      function resizeGraphCanvas() {
+        const rect = graphCanvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        graphCanvas.width = rect.width * dpr;
+        graphCanvas.height = rect.height * dpr;
+        graphCtx.scale(dpr, dpr);
+      }
+
+      function renderGraph() {
+        resizeGraphCanvas();
+        const rect = graphCanvas.getBoundingClientRect();
+        const w = rect.width, h = rect.height;
+        graphCtx.clearRect(0, 0, w, h);
+
+        $('#graph-empty').style.display = state.graph.nodes.length === 0 ? 'block' : 'none';
+
+        graphCtx.save();
+        graphCtx.translate(state.graph.offsetX, state.graph.offsetY);
+        graphCtx.scale(state.graph.scale, state.graph.scale);
+
+        const typeColors = {
+          Person: '#3B82F6',
+          Email: '#06B6D4',
+          Username: '#10B981',
+          Domain: '#F59E0B',
+          Phone: '#EF4444'
+        };
+
+        // 绘制边
+        state.graph.edges.forEach(edge => {
+          const from = state.graph.nodes.find(n => n.id === edge.from);
+          const to = state.graph.nodes.find(n => n.id === edge.to);
+          if (!from || !to) return;
+          graphCtx.beginPath();
+          graphCtx.moveTo(from.x, from.y);
+          graphCtx.lineTo(to.x, to.y);
+          graphCtx.strokeStyle = 'rgba(59, 130, 246, 0.3)';
+          graphCtx.lineWidth = 1.5;
+          graphCtx.stroke();
+          // 边标签
+          const midX = (from.x + to.x) / 2;
+          const midY = (from.y + to.y) / 2;
+          graphCtx.fillStyle = 'rgba(100, 116, 139, 0.8)';
+          graphCtx.font = '10px monospace';
+          graphCtx.textAlign = 'center';
+          graphCtx.fillText(edge.label || '', midX, midY - 4);
+        });
+
+        // 绘制节点
+        state.graph.nodes.forEach(node => {
+          const color = typeColors[node.type] || '#3B82F6';
+          const isSelected = graphSelectedNode === node.id;
+          // 外圈光晕
+          graphCtx.beginPath();
+          graphCtx.arc(node.x, node.y, isSelected ? 22 : 18, 0, 2 * Math.PI);
+          graphCtx.fillStyle = color + '20';
+          graphCtx.fill();
+          // 主圈
+          graphCtx.beginPath();
+          graphCtx.arc(node.x, node.y, isSelected ? 16 : 14, 0, 2 * Math.PI);
+          graphCtx.fillStyle = color;
+          graphCtx.fill();
+          graphCtx.strokeStyle = '#fff';
+          graphCtx.lineWidth = 2;
+          graphCtx.stroke();
+          // 标签
+          graphCtx.fillStyle = '#1E293B';
+          graphCtx.font = 'bold 11px sans-serif';
+          graphCtx.textAlign = 'center';
+          graphCtx.fillText(node.label, node.x, node.y + 32);
+          graphCtx.fillStyle = '#64748B';
+          graphCtx.font = '9px monospace';
+          graphCtx.fillText(node.type, node.x, node.y + 44);
+        });
+
+        graphCtx.restore();
+      }
+
+      // 图谱交互
+      graphCanvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY > 0 ? 0.9 : 1.1;
+        state.graph.scale = Math.max(0.3, Math.min(3, state.graph.scale * delta));
+        renderGraph();
+      });
+      graphCanvas.addEventListener('mousedown', (e) => {
+        const rect = graphCanvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left - state.graph.offsetX) / state.graph.scale;
+        const y = (e.clientY - rect.top - state.graph.offsetY) / state.graph.scale;
+        // 检测是否点击节点
+        const hit = state.graph.nodes.find(n => Math.hypot(n.x - x, n.y - y) < 18);
+        if (hit) {
+          graphSelectedNode = hit.id;
+          renderGraph();
+          toast(`选中: ${hit.label} (${hit.type})`, 'info', 2000);
+        } else {
+          graphDragging = true;
+          graphLastX = e.clientX;
+          graphLastY = e.clientY;
+        }
+      });
+      graphCanvas.addEventListener('mousemove', (e) => {
+        if (graphDragging) {
+          state.graph.offsetX += e.clientX - graphLastX;
+          state.graph.offsetY += e.clientY - graphLastY;
+          graphLastX = e.clientX;
+          graphLastY = e.clientY;
+          renderGraph();
+        }
+      });
+      window.addEventListener('mouseup', () => { graphDragging = false; });
+
+      $('#graph-zoom-in')?.addEventListener('click', () => {
+        state.graph.scale = Math.min(3, state.graph.scale * 1.2);
+        renderGraph();
+      });
+      $('#graph-zoom-out')?.addEventListener('click', () => {
+        state.graph.scale = Math.max(0.3, state.graph.scale * 0.83);
+        renderGraph();
+      });
+      $('#graph-fit')?.addEventListener('click', () => {
+        state.graph.scale = 1;
+        state.graph.offsetX = 0;
+        state.graph.offsetY = 0;
+        renderGraph();
+      });
+      $('#graph-refresh-btn')?.addEventListener('click', () => {
+        // 重新布局
+        const cx = 300, cy = 200;
+        state.graph.nodes.forEach((n, i) => {
+          const angle = (i * 2 * Math.PI) / state.graph.nodes.length;
+          n.x = cx + Math.cos(angle) * 180;
+          n.y = cy + Math.sin(angle) * 130;
+        });
+        renderGraph();
+        toast('已重新布局', 'info');
+      });
+      $('#graph-export-btn')?.addEventListener('click', () => {
+        try {
+          const link = document.createElement('a');
+          link.download = `sentinel-graph-${Date.now()}.png`;
+          link.href = graphCanvas.toDataURL('image/png');
+          link.click();
+          toast('图谱已导出', 'success');
+        } catch (e) {
+          toast(`导出失败: ${e.message}`, 'error');
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.activeTab === 'graph') renderGraph();
+      });
+
+      // === 报告中心 ===
+      function renderReports() {
+        const list = $('#reports-list');
+        const viewer = $('#report-viewer');
+        const badge = $('#reports-badge');
+        badge.textContent = state.reports.length;
+        if (state.reports.length === 0) {
+          list.innerHTML = '<div class="finding-empty">暂无报告</div>';
+          viewer.innerHTML = '<div class="empty">从左侧选择一份报告查看详情</div>';
+          return;
+        }
+        list.innerHTML = state.reports.map(r => `
+          <div class="report-item ${r.active ? 'active' : ''}" data-report-id="${r.id}">
+            <div class="report-title">${escapeHtml(r.title)}</div>
+            <div class="report-meta">
+              <span>${r.created_at}</span>
+              <span>· ${r.entities_count || 0} 实体</span>
+            </div>
+            <span class="report-status ${r.status}">${r.status === 'done' ? '已完成' : '草稿'}</span>
+          </div>
+        `).join('');
+        $$('.report-item').forEach(item => {
+          item.addEventListener('click', () => {
+            const id = item.dataset.reportId;
+            state.reports.forEach(r => r.active = (r.id === id));
+            renderReports();
+          });
+        });
+        const active = state.reports.find(r => r.active);
+        if (active) {
+          viewer.innerHTML = `
+            <h2>${escapeHtml(active.title)}</h2>
+            <div class="report-info">
+              生成时间: ${active.created_at} · 案例: ${active.case_name || '-'} · 置信度: ${Math.floor((active.confidence || 0) * 100)}%
+            </div>
+            ${active.sections.map(s => `
+              <div class="report-section">
+                <h3>${escapeHtml(s.title)}</h3>
+                <p>${s.content}</p>
+                ${s.citations && s.citations.length > 0 ? `
+                  <div style="margin-top: 6px; font-size: 10.5px; color: var(--text-tertiary);">
+                    引用来源:
+                    ${s.citations.map(c => `<span class="citation">[${c}]</span> `).join(' ')}
+                  </div>
+                ` : ''}
+              </div>
+            `).join('')}
+          `;
+        }
+      }
+
+      $('#new-report-btn')?.addEventListener('click', async () => {
+        if (state.entities.length === 0) {
+          toast('请先完成调查生成实体后再生成报告', 'warning');
+          return;
+        }
+        toast('正在生成调查报告...', 'info', 2000);
+        // 模拟报告生成
+        setTimeout(() => {
+          const report = {
+            id: uuid(),
+            title: `调查报告 · ${state.currentCase?.name || '未命名'} · ${now()}`,
+            created_at: now(),
+            case_name: state.currentCase?.name,
+            status: 'done',
+            confidence: 0.85,
+            entities_count: state.entities.length,
+            active: true,
+            sections: [
+              {
+                title: '目标概况',
+                content: `本次调查针对目标 <strong>${state.entities[0]?.name || '-'}</strong>，通过 ${state.activeLines.size} 条情报线并发收集，共归并 ${state.entities.length} 个实体。`,
+                citations: ['Maigret', 'Sherlock', 'Holehe']
+              },
+              {
+                title: '关键发现',
+                content: `目标在 GitHub/Twitter/Reddit 等主流平台均有活跃账号；邮箱在 Spotify、Adobe、LinkedIn 等平台有注册记录；域名子域结构完整，含 mail/api/dev 三个子域。`,
+                citations: ['Holehe', 'TheHarvester', 'SpiderFoot']
+              },
+              {
+                title: '风险提示',
+                content: `目标邮箱 <code>${state.entities[0]?.name}@gmail.com</code> 在 2023 年 LinkedIn 泄露库中出现，建议立即更改相关平台密码并启用 MFA。`,
+                citations: ['dump-hub']
+              },
+              {
+                title: '建议措施',
+                content: `1. 启用所有相关账号的 MFA；2. 检查域名 DNS 配置是否存在信息泄露；3. 持续监控相关账号的异常活动。`,
+                citations: []
+              }
+            ]
+          };
+          state.reports.unshift(report);
+          renderReports();
+          toast('报告已生成', 'success');
+        }, 1500);
+      });
+
+      // === 审计日志 ===
+      function renderAudit() {
+        const tbody = $('#audit-tbody');
+        const filter = $('#audit-level-filter').value;
+        let logs = state.auditLogs;
+        if (filter) {
+          logs = logs.filter(l => l.level === filter);
+        }
+        if (logs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 40px; color: var(--text-tertiary); font-style: italic;">暂无审计记录</td></tr>';
+          return;
+        }
+        tbody.innerHTML = logs.map(l => `
+          <tr>
+            <td>${l.time}</td>
+            <td class="level-cell level-${l.level}">${l.level}</td>
+            <td>${l.case_id ? l.case_id.substring(0, 8) : '-'}</td>
+            <td>${escapeHtml(l.actor || '-')}</td>
+            <td>${escapeHtml(l.target_type || '-')}</td>
+            <td>${escapeHtml(l.target_val || '-')}</td>
+            <td>${escapeHtml(l.tools_used || '-')}</td>
+            <td>${escapeHtml(l.sources_hit || '-')}</td>
+            <td>${l.confidence != null ? Math.floor(l.confidence * 100) + '%' : '-'}</td>
+          </tr>
+        `).join('');
+      }
+
+      $('#audit-level-filter')?.addEventListener('change', renderAudit);
+      $('#audit-refresh-btn')?.addEventListener('click', () => {
+        toast('已刷新审计日志', 'info');
+        renderAudit();
+      });
+      $('#audit-export-btn')?.addEventListener('click', () => {
+        if (state.auditLogs.length === 0) {
+          toast('暂无日志可导出', 'warning');
+          return;
+        }
+        const headers = ['时间', '级别', '案例ID', '操作者', '目标类型', '目标值', '使用工具', '命中源', '置信度'];
+        const rows = state.auditLogs.map(l => [
+          l.time, l.level, l.case_id, l.actor, l.target_type, l.target_val, l.tools_used, l.sources_hit, l.confidence
+        ]);
+        const csv = [headers, ...rows].map(r => r.map(c => `"${String(c || '').replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+        const link = document.createElement('a');
+        link.download = `sentinel-audit-${Date.now()}.csv`;
+        link.href = URL.createObjectURL(blob);
+        link.click();
+        toast('审计日志已导出', 'success');
+      });
+
+      // === 案例管理模态框 ===
+      $('#case-card').addEventListener('click', () => {
+        $('#case-modal').style.display = 'flex';
+        renderCaseList();
+      });
+      $('#case-modal-close').addEventListener('click', () => {
+        $('#case-modal').style.display = 'none';
+      });
+      $('#case-modal-cancel').addEventListener('click', () => {
+        $('#case-modal').style.display = 'none';
+      });
+      $('#case-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'case-modal') {
+          $('#case-modal').style.display = 'none';
+        }
+      });
+
+      function renderCaseList() {
+        const list = $('#case-list');
+        if (state.cases.length === 0) {
+          list.innerHTML = '<div class="finding-empty">暂无案例 · 在上方创建一个新案例</div>';
+          return;
+        }
+        list.innerHTML = state.cases.map(c => `
+          <div class="intel-line-item ${state.currentCase?.id === c.id ? 'active' : ''}" data-case-id="${c.id}" style="cursor: pointer;">
+            <div class="intel-line-checkbox"></div>
+            <div class="intel-line-info">
+              <div class="intel-line-name">${escapeHtml(c.name)}</div>
+              <div class="intel-line-desc">${c.type} · ${c.jurisdiction || 'CN'} · 创建 ${c.created_at}</div>
+            </div>
+            <span class="intel-line-tag">${c.expires_at ? c.expires_at.split('T')[0] : '永久'}</span>
+          </div>
+        `).join('');
+        $$('.intel-line-item[data-case-id]').forEach(item => {
+          item.addEventListener('click', () => {
+            const id = item.dataset.caseId;
+            state.currentCase = state.cases.find(c => c.id === id);
+            renderCurrentCase();
+            saveConfig();
+            $('#case-modal').style.display = 'none';
+            toast(`已绑定案例: ${state.currentCase.name}`, 'success');
+          });
+        });
+      }
+
+      $('#create-case-btn').addEventListener('click', () => {
+        const name = $('#new-case-name').value.trim();
+        const type = $('#new-case-type').value;
+        if (!name) {
+          toast('请输入案例名称', 'warning');
+          return;
+        }
+        const expiresAt = new Date();
+        expiresAt.setDate(expiresAt.getDate() + 90);
+        const newCase = {
+          id: uuid(),
+          name,
+          type,
+          jurisdiction: $('#invest-jurisdiction').value || 'CN',
+          created_at: now(),
+          expires_at: expiresAt.toISOString()
+        };
+        state.cases.unshift(newCase);
+        state.currentCase = newCase;
+        $('#new-case-name').value = '';
+        renderCurrentCase();
+        saveConfig();
+        renderCaseList();
+        toast(`案例已创建并绑定: ${name}`, 'success');
+        addAuditLog('AUDIT', `创建案例 ${name}`, type);
+      });
+
+      // === 审计日志记录 ===
+      function addAuditLog(level, action, targetType = '', targetVal = '') {
+        state.auditLogs.unshift({
+          time: now(),
+          level,
+          case_id: state.currentCase?.id,
+          actor: 'local-user',
+          target_type: targetType,
+          target_val: targetVal || action,
+          tools_used: '',
+          sources_hit: action,
+          confidence: null
+        });
+        if (state.activeTab === 'audit') renderAudit();
+      }
+
+      // === 设置：保存与测试 ===
+      function loadSettingsUI() {
+        $('#cfg-supervisor-url').value = state.config.supervisorUrl;
+        $('#cfg-mcp-url').value = state.config.mcpUrl;
+        $('#cfg-resolver-url').value = state.config.resolverUrl;
+        $('#cfg-searxng-url').value = state.config.searxngUrl;
+        $('#cfg-neo4j-url').value = state.config.neo4jUrl;
+        $('#cfg-llm-url').value = state.config.llmUrl;
+      }
+
+      $('#save-conn-btn')?.addEventListener('click', () => {
+        state.config.supervisorUrl = $('#cfg-supervisor-url').value.replace(/\/$/, '');
+        state.config.mcpUrl = $('#cfg-mcp-url').value.replace(/\/$/, '');
+        state.config.resolverUrl = $('#cfg-resolver-url').value.replace(/\/$/, '');
+        state.config.searxngUrl = $('#cfg-searxng-url').value.replace(/\/$/, '');
+        state.config.neo4jUrl = $('#cfg-neo4j-url').value;
+        state.config.llmUrl = $('#cfg-llm-url').value.replace(/\/$/, '');
+        saveConfig();
+        toast('配置已保存', 'success');
+      });
+
+      $('#test-conn-btn')?.addEventListener('click', async () => {
+        const btn = $('#test-conn-btn');
+        btn.disabled = true;
+        const original = btn.innerHTML;
+        btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>测试中...';
+        const services = [
+          { name: 'supervisor', url: state.config.supervisorUrl + '/health', label: 'SUP' },
+          { name: 'mcp', url: state.config.mcpUrl + '/health', label: 'MCP' },
+          { name: 'resolver', url: state.config.resolverUrl + '/health', label: 'RES' },
+          { name: 'searxng', url: state.config.searxngUrl + '/healthz', label: 'SX' },
+          { name: 'llm', url: state.config.llmUrl + '/health', label: 'LLM' }
+        ];
+        const results = await Promise.all(services.map(async s => {
+          try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 2000);
+            const resp = await fetch(s.url, { signal: controller.signal, mode: 'no-cors' });
+            clearTimeout(timer);
+            return { ...s, ok: true };
+          } catch (e) {
+            return { ...s, ok: false };
+          }
+        }));
+        // 更新服务状态指示器
+        results.forEach(r => {
+          const pill = document.querySelector(`.service-pill[data-service="${r.name}"]`);
+          if (pill) {
+            pill.classList.remove('online', 'offline', 'warn');
+            pill.classList.add(r.ok ? 'online' : 'offline');
+          }
+        });
+        const okCount = results.filter(r => r.ok).length;
+        toast(`服务连接测试完成: ${okCount}/${results.length} 在线`, okCount > 0 ? 'success' : 'error', 4000);
+        btn.disabled = false;
+        btn.innerHTML = original;
+      });
+
+      // === Toggle 开关 ===
+      $$('.toggle').forEach(t => {
+        t.addEventListener('click', () => {
+          t.classList.toggle('on');
+          const tool = t.dataset.tool;
+          const comp = t.dataset.compliance;
+          if (tool) {
+            toast(`工具 ${tool} 已${t.classList.contains('on') ? '启用' : '禁用'}`, 'info', 1500);
+          } else if (comp) {
+            toast(`合规选项 ${comp} 已${t.classList.contains('on') ? '启用' : '禁用'}`, 'info', 1500);
+          }
+        });
+      });
+
+      // === 键盘快捷键 ===
+      document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.key === 'f') {
+          e.preventDefault();
+          // 聚焦当前 tab 的搜索框
+          if (state.activeTab === 'entities') $('#entity-search')?.focus();
+        }
+        if (e.key === 'Escape') {
+          $('#case-modal').style.display = 'none';
+        }
+      });
+
+      // === 注册帮助（crowl-ui） ===
+      if (window.crowlRegisterHelp) {
+        window.crowlRegisterHelp({
+          title: 'SENTINEL-OSINT 情报检索系统',
+          about: '本地化全开源深度情报检索引擎 · v0.1.0\nLangGraph Supervisor + 5 sub-Agents 架构',
+          sections: [
+            {
+              title: '使用流程',
+              items: [
+                '1. 点击顶部"当前案例"卡片，创建或绑定调查案例',
+                '2. 在调查台选择目标类型并输入目标值',
+                '3. 勾选需要启用的情报线（用户名/邮箱/域名/人脸/ClearWeb）',
+                '4. 点击"启动调查"按钮，5 个 sub-Agent 将并发工作',
+                '5. 实时发现流显示每条情报线的命中结果',
+                '6. 调查完成后，在实体库查看归并后的实体',
+                '7. 在知识图谱查看实体关系',
+                '8. 在报告中心生成带引用的调查报告'
+              ]
+            }
+          ],
+          shortcuts: [
+            { action: '聚焦搜索', key: 'Ctrl + F' },
+            { action: '关闭模态框', key: 'Esc' },
+            { action: '图谱缩放', key: '鼠标滚轮' },
+            { action: '图谱平移', key: '拖拽空白处' },
+            { action: '节点详情', key: '点击节点' }
+          ]
+        });
+      }
+
+      // === 初始化 ===
+      loadConfig();
+      loadSettingsUI();
+      renderCurrentCase();
+      renderAgents();
+      renderFindings();
+      renderEntities();
+      renderReports();
+      renderAudit();
+
+      // 初始审计日志
+      if (state.auditLogs.length === 0) {
+        addAuditLog('INFO', 'SENTINEL-OSINT 前端已启动', 'system', 'init');
+      }
+
+      console.log('[sentinel] 情报检索系统前端已就绪');
+    })();
+  </script>
+</body>
+</html>

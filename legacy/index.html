@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Crowl</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="frontend/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="frontend/click-sound.js"></script>
+  <style>
+    /* 覆盖 styles.css 的背景样式
+       Crowl 角色窗口必须完全透明，否则 Electron 透明窗口会透出白色/浅色背景 */
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: transparent !important;
+      user-select: none;
+      font-family: var(--font-family);
+    }
+
+    /* 禁用 styles.css 中 body::before 的科技感背景网格/渐变，
+       该伪元素会覆盖透明窗口导致不透明 */
+    body::before {
+      display: none !important;
+      content: none !important;
+      background: none !important;
+    }
+    #canvas-container {
+      width: 400px;
+      height: 500px;
+      position: relative;
+    }
+    canvas {
+      display: block;
+    }
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: var(--text-secondary);
+      font-family: var(--font-family);
+      font-size: 14px;
+    }
+
+    /* 聊天界面 - 浅蓝白极简风 */
+    #chat-container {
+      position: absolute;
+      top: 10px;
+      left: 420px;
+      width: 320px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      display: none;
+      flex-direction: column;
+      max-height: 400px;
+      transition: all 0.3s ease;
+    }
+
+    #chat-container.visible {
+      display: flex;
+    }
+
+    #chat-container.minimized {
+      max-height: 40px;
+      overflow: hidden;
+    }
+
+    #chat-header {
+      padding: 10px 15px;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    #chat-close {
+      background: none;
+      border: none;
+      color: var(--text-inverse);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 0 4px;
+      line-height: 1;
+      opacity: 0.85;
+      transition: opacity 0.2s;
+    }
+
+    #chat-close:hover {
+      opacity: 1;
+    }
+
+    #chat-header:hover {
+      background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%);
+    }
+
+    #chat-toggle {
+      font-size: 18px;
+      transition: transform 0.3s ease;
+    }
+
+    #chat-container.minimized #chat-toggle {
+      transform: rotate(180deg);
+    }
+
+    #chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 15px;
+      max-height: 200px;
+      min-height: 100px;
+    }
+
+    .message {
+      margin: 8px 0;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      max-width: 85%;
+      word-wrap: break-word;
+      font-size: 13px;
+      line-height: 1.4;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .message.user {
+      background: var(--primary);
+      color: var(--text-inverse);
+      margin-left: auto;
+      border-bottom-right-radius: 3px;
+    }
+
+    .message.assistant {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-light);
+      margin-right: auto;
+      border-bottom-left-radius: 3px;
+    }
+
+    .thinking-section {
+      margin-top: 8px;
+      padding: 8px;
+      background: var(--primary-bg);
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .thinking-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+    }
+
+    .thinking-content {
+      margin-top: 6px;
+      display: none;
+      white-space: pre-wrap;
+      font-size: 11px;
+      line-height: 1.3;
+    }
+
+    .thinking-content.show {
+      display: block;
+    }
+
+    .thinking-toggle {
+      font-size: 14px;
+      transition: transform 0.2s ease;
+    }
+
+    .thinking-section.expanded .thinking-toggle {
+      transform: rotate(180deg);
+    }
+
+    #chat-input-container {
+      padding: 10px 15px;
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      gap: 8px;
+      background: var(--bg-main);
+    }
+
+    #chat-input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      background: var(--bg-main);
+      color: var(--text-primary);
+      font-family: inherit;
+    }
+
+    #chat-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(74, 144, 217, 0.12);
+    }
+
+    #send-btn {
+      padding: 8px 16px;
+      background: var(--primary);
+      color: var(--text-inverse);
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background 0.2s ease;
+      font-family: inherit;
+    }
+
+    #send-btn:hover {
+      background: var(--primary-dark);
+    }
+
+    #send-btn:disabled {
+      background: var(--text-tertiary);
+      cursor: not-allowed;
+    }
+
+    .typing-indicator {
+      display: inline-block;
+      padding: 8px 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      margin: 8px 0;
+    }
+
+    .typing-indicator span {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-tertiary);
+      margin: 0 2px;
+      animation: typing 1.4s infinite;
+    }
+
+    .typing-indicator span:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    .typing-indicator span:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    @keyframes typing {
+      0%, 60%, 100% {
+        transform: translateY(0);
+      }
+      30% {
+        transform: translateY(-8px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container">
+    <div id="loading">加载中...</div>
+  </div>
+  
+  <!-- 聊天界面（移到外面避免被canvas-container限制） -->
+  <div id="chat-container">
+    <div id="chat-header">
+      <span>💬 和助手聊天</span>
+      <div>
+        <span id="chat-toggle">▼</span>
+        <button id="chat-close">×</button>
+      </div>
+    </div>
+    <div id="chat-messages"></div>
+    <div id="chat-input-container">
+      <input type="text" id="chat-input" placeholder="输入消息..." />
+      <button id="send-btn">发送</button>
+    </div>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>

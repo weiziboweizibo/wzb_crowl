@@ -1,0 +1,2784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>硬件检测器</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <script src="../frontend/titlebar.js"></script>
+  <script src="../frontend/click-sound.js"></script>
+  <style>
+    /* ============================================================
+     * 硬件检测器专用样式
+     * 设计风格：浅蓝白配色 · 浅色极简风 · 科技感
+     * ============================================================ */
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    body {
+      padding-top: 36px;
+      font-family: var(--font-family);
+    }
+
+    /* === 主容器 === */
+    .hw-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 18px;
+      height: calc(100vh - 36px);
+    }
+
+    /* === 工具栏 === */
+    .toolbar-panel {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      backdrop-filter: blur(8px);
+    }
+
+    .toolbar-panel .toolbar-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-right: 8px;
+    }
+
+    .toolbar-panel .toolbar-title::before {
+      content: '';
+      display: inline-block;
+      width: 4px;
+      height: 16px;
+      background: linear-gradient(180deg, var(--primary-light) 0%, var(--accent) 100%);
+      border-radius: 2px;
+      box-shadow: 0 0 6px var(--primary-glow);
+    }
+
+    .toolbar-spacer { flex: 1; }
+
+    .toolbar-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .auto-refresh-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* === 卡片网格 === */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 12px;
+      overflow-y: auto;
+      padding-right: 4px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* === 硬件信息卡片 === */
+    .hw-card {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 14px 16px;
+      backdrop-filter: blur(8px);
+      transition: box-shadow var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hw-card:hover {
+      box-shadow: var(--shadow-md);
+      border-color: rgba(59, 130, 246, 0.25);
+      transform: translateY(-1px);
+    }
+
+    .hw-card-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .hw-card-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, var(--primary-bg) 0%, var(--accent-bg) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+      box-shadow: 0 0 8px rgba(59, 130, 246, 0.15);
+    }
+
+    .hw-card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      flex: 1;
+      letter-spacing: 0.3px;
+    }
+
+    .hw-card-badge {
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: var(--bg-tertiary);
+      color: var(--text-tertiary);
+      font-weight: 600;
+    }
+
+    .hw-card-badge.live {
+      background: var(--success-light);
+      color: var(--success);
+    }
+
+    .hw-card-badge.live::before {
+      content: '';
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--success);
+      margin-right: 4px;
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+      animation: crowl-status-pulse 1.5s infinite ease-in-out;
+      vertical-align: middle;
+    }
+
+    /* === 信息行 === */
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      padding: 2px 0;
+    }
+
+    .info-label {
+      color: var(--text-tertiary);
+      flex-shrink: 0;
+      min-width: 80px;
+    }
+
+    .info-value {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+
+    .info-value.mono {
+      font-family: var(--font-mono);
+    }
+
+    .info-value.empty {
+      color: var(--text-tertiary);
+      font-style: italic;
+    }
+
+    /* === 使用率进度条 === */
+    .usage-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .usage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .usage-header .usage-percent {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--primary-dark);
+    }
+
+    .usage-track {
+      height: 8px;
+      background: var(--bg-tertiary);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .usage-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary-light) 0%, var(--primary) 50%, var(--accent) 100%);
+      border-radius: 4px;
+      transition: width 0.4s ease;
+      box-shadow: 0 0 8px var(--primary-glow);
+    }
+
+    .usage-fill.warning {
+      background: linear-gradient(90deg, #FCD34D 0%, var(--warning) 50%, #F59E0B 100%);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+    }
+
+    .usage-fill.danger {
+      background: linear-gradient(90deg, #FCA5A5 0%, var(--error) 50%, #DC2626 100%);
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
+    }
+
+    /* === 磁盘分区列表 === */
+    .partition-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .partition-item {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+
+    .partition-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .partition-drive {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--primary-dark);
+    }
+
+    .partition-fs {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      background: var(--bg-tertiary);
+      padding: 1px 6px;
+      border-radius: 8px;
+    }
+
+    .partition-detail {
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      margin-bottom: 4px;
+    }
+
+    /* === 网络接口列表 === */
+    .net-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .net-item {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+
+    .net-item .net-name {
+      font-weight: 600;
+      color: var(--primary-dark);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .net-item .net-name .status-dot {
+      width: 8px;
+      height: 8px;
+    }
+
+    /* === 进程面板 === */
+    .process-panel {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 240px;
+      flex-shrink: 0;
+    }
+
+    .process-header {
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border-light);
+      background: linear-gradient(180deg, var(--bg-main) 0%, var(--bg-secondary) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .process-header h3 {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .process-toolbar {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .process-toolbar .btn {
+      padding: 4px 10px;
+      font-size: 11px;
+    }
+
+    .seg-group.compact label {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .process-table-wrapper {
+      flex: 1;
+      overflow: auto;
+      min-height: 0;
+    }
+
+    table.process-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    table.process-table thead th {
+      position: sticky;
+      top: 0;
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-weight: 600;
+      text-align: left;
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      z-index: 2;
+    }
+
+    table.process-table tbody td {
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border-light);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+
+    table.process-table tbody tr:nth-child(even) {
+      background: var(--bg-secondary);
+    }
+
+    table.process-table tbody tr:hover {
+      background: var(--primary-bg);
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    .rank-badge.top1 { background: linear-gradient(135deg, #FCD34D, #F59E0B); color: #FFFFFF; }
+    .rank-badge.top2 { background: linear-gradient(135deg, #E5E7EB, #9CA3AF); color: #FFFFFF; }
+    .rank-badge.top3 { background: linear-gradient(135deg, #FED7AA, #FB923C); color: #FFFFFF; }
+
+    /* === 日志面板 === */
+    .log-panel {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 120px;
+      flex-shrink: 0;
+    }
+
+    .log-header {
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border-light);
+      background: var(--bg-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .log-header-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .log-clear-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-main);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+
+    .log-clear-btn:hover {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+    }
+
+    #log-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .log-line {
+      padding: 1px 0;
+    }
+
+    .log-line.info { color: var(--text-secondary); }
+    .log-line.success { color: var(--success); }
+    .log-line.warn { color: var(--warning); }
+    .log-line.error { color: var(--error); }
+
+    /* === 加载指示器 === */
+    .detecting-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+      animation: crowl-status-pulse 1.5s infinite ease-in-out;
+    }
+
+    .idle-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-tertiary);
+    }
+
+    /* === 空状态 === */
+    .card-empty-hint {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-style: italic;
+      text-align: center;
+      padding: 8px 0;
+    }
+
+    /* === 响应式 === */
+    @media (max-width: 900px) {
+      .cards-grid {
+        grid-template-columns: 1fr;
+      }
+      .process-panel { height: 200px; }
+    }
+
+    @media (max-width: 600px) {
+      .hw-container { padding: 10px 12px; }
+      .toolbar-status { display: none; }
+    }
+
+    /* ---------- 右键菜单 ---------- */
+    .cg-ctx-menu {
+      position: fixed;
+      z-index: 10002;
+      min-width: 190px;
+      background: var(--bg-main, #FFFFFF);
+      border: 1px solid var(--border, #E2E8F0);
+      border-radius: 6px;
+      box-shadow: 0 10px 32px rgba(15, 23, 42, 0.18);
+      padding: 4px 0;
+      font-size: 12.5px;
+      color: var(--text-primary, #1E293B);
+      animation: cg-ctx-in 0.12s ease;
+      user-select: none;
+    }
+    @keyframes cg-ctx-in {
+      from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .cg-ctx-item {
+      padding: 7px 14px;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+      white-space: nowrap;
+    }
+    .cg-ctx-item:hover { background: var(--primary-bg, #EFF6FF); color: var(--primary-dark, #1D4ED8); }
+    .cg-ctx-item.disabled { opacity: 0.4; cursor: not-allowed; }
+    .cg-ctx-item.disabled:hover { background: transparent; color: var(--text-primary, #1E293B); }
+    .cg-ctx-sep { height: 1px; background: var(--border-light, #F1F5F9); margin: 4px 8px; }
+
+    /* ---------- 状态栏圆点 ---------- */
+    .status-dot.status-idle { background: #94A3B8; }
+    .status-dot.status-online { background: #10B981; box-shadow: 0 0 6px rgba(16, 185, 129, 0.5); }
+    .status-dot.status-warning { background: #F59E0B; box-shadow: 0 0 6px rgba(245, 158, 11, 0.5); }
+    .status-dot.status-error { background: #EF4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.5); }
+    #cg-sb-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #94A3B8; }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+  <script src="../frontend/crowl-ui.js"></script>
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <div class="hw-container">
+    <!-- ===== 工具栏 ===== -->
+    <section class="toolbar-panel">
+      <div class="toolbar-title">硬件检测器</div>
+      <button class="btn btn-primary" id="detect-btn" title="执行完整硬件检测">🔍 检测硬件</button>
+      <button class="btn btn-secondary" id="refresh-btn" title="立即刷新实时数据">🔄 刷新实时</button>
+      <button class="btn btn-ghost" id="export-txt-btn" title="导出 TXT 报告">📄 导出 TXT</button>
+      <button class="btn btn-ghost" id="export-json-btn" title="导出 JSON 报告">📦 导出 JSON</button>
+      <div class="toolbar-spacer"></div>
+      <label class="auto-refresh-label" title="每 2 秒自动刷新 CPU/内存/进程等实时数据">
+        <span class="switch">
+          <input type="checkbox" id="auto-refresh-toggle">
+          <span class="switch-slider"></span>
+        </span>
+        自动刷新
+      </label>
+      <div class="toolbar-status">
+        <span id="status-indicator" class="idle-indicator"></span>
+        <span id="status-text">就绪</span>
+      </div>
+    </section>
+
+    <!-- ===== 硬件信息卡片网格 ===== -->
+    <section class="cards-grid" id="cards-grid">
+      <!-- 操作系统 -->
+      <div class="hw-card" id="card-os">
+        <div class="hw-card-header">
+          <div class="hw-card-icon">🖥️</div>
+          <div class="hw-card-title">操作系统</div>
+          <span class="hw-card-badge">OS</span>
+        </div>
+        <div class="card-empty-hint">点击「检测硬件」获取信息</div>
+      </div>
+
+      <!-- CPU -->
+      <div class="hw-card" id="card-cpu">
+        <div class="hw-card-header">
+          <div class="hw-card-icon">⚡</div>
+          <div class="hw-card-title">CPU 处理器</div>
+          <span class="hw-card-badge live">实时</span>
+        </div>
+        <div class="card-empty-hint">点击「检测硬件」获取信息</div>
+      </div>
+
+      <!-- 内存 -->
+      <div class="hw-card" id="card-memory">
+        <div class="hw-card-header">
+          <div class="hw-card-icon">💾</div>
+          <div class="hw-card-title">内存</div>
+          <span class="hw-card-badge live">实时</span>
+        </div>
+        <div class="card-empty-hint">点击「检测硬件」获取信息</div>
+      </div>
+
+      <!-- GPU -->
+      <div class="hw-card" id="card-gpu">
+        <div class="hw-card-header">
+          <div class="hw-card-icon">🎮</div>
+          <div class="hw-card-title">GPU 显卡</div>
+          <span class="hw-card-badge">GPU</span>
+        </div>
+        <div class="card-empty-hint">点击「检测硬件」获取信息</div>
+      </div>
+
+      <!-- 主板 -->
+      <div class="hw-card" id="card-motherboard">
+        <div class="hw-card-header">
+          <div class="hw-card-icon">🔧</div>
+          <div class="hw-card-title">主板 / BIOS</div>
+          <span class="hw-card-badge">MB</span>
+        </div>
+        <div class="card-empty-hint">点击「检测硬件」获取信息</div>
+      </div>
+
+      <!-- 磁盘 -->
+      <div class="hw-card" id="card-disk">
+        <div class="hw-card-header">
+          <div class="hw-card-icon">💿</div>
+          <div class="hw-card-title">磁盘分区</div>
+          <span class="hw-card-badge">DISK</span>
+        </div>
+        <div class="card-empty-hint">点击「检测硬件」获取信息</div>
+      </div>
+
+      <!-- 网络 -->
+      <div class="hw-card" id="card-network">
+        <div class="hw-card-header">
+          <div class="hw-card-icon">🌐</div>
+          <div class="hw-card-title">网络</div>
+          <span class="hw-card-badge">NET</span>
+        </div>
+        <div class="card-empty-hint">点击「检测硬件」获取信息</div>
+      </div>
+
+      <!-- 温度 -->
+      <div class="hw-card" id="card-temperature">
+        <div class="hw-card-header">
+          <div class="hw-card-icon">🌡️</div>
+          <div class="hw-card-title">温度监控</div>
+          <span class="hw-card-badge live">实时</span>
+        </div>
+        <div class="card-empty-hint">点击「检测硬件」获取信息</div>
+      </div>
+
+      <!-- 电池 -->
+      <div class="hw-card" id="card-battery">
+        <div class="hw-card-header">
+          <div class="hw-card-icon">🔋</div>
+          <div class="hw-card-title">电池</div>
+          <span class="hw-card-badge">BAT</span>
+        </div>
+        <div class="card-empty-hint">点击「检测硬件」获取信息</div>
+      </div>
+    </section>
+
+    <!-- ===== 进程列表 ===== -->
+    <section class="process-panel">
+      <div class="process-header">
+        <h3><span class="status-dot status-online"></span>进程列表 · Top 10</h3>
+        <div class="process-toolbar">
+          <div class="seg-group compact" id="process-sort-seg">
+            <input type="radio" name="proc-sort" id="sort-mem" value="memory" checked>
+            <label for="sort-mem">按内存</label>
+            <input type="radio" name="proc-sort" id="sort-cpu" value="cpu">
+            <label for="sort-cpu">按 CPU</label>
+          </div>
+          <button class="btn btn-ghost" id="refresh-process-btn" title="刷新进程列表">🔄</button>
+        </div>
+      </div>
+      <div class="process-table-wrapper">
+        <table class="process-table">
+          <thead>
+            <tr>
+              <th style="width: 40px;">#</th>
+              <th style="width: 80px;">PID</th>
+              <th>进程名称</th>
+              <th style="width: 110px;">内存占用</th>
+              <th style="width: 90px;">CPU 时间</th>
+            </tr>
+          </thead>
+          <tbody id="process-tbody">
+            <tr><td colspan="5" style="text-align: center; color: var(--text-tertiary); padding: 20px;">暂无进程数据 · 点击「检测硬件」或「🔄」刷新</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===== 日志面板 ===== -->
+    <section class="log-panel">
+      <div class="log-header">
+        <div class="log-header-title"><span class="status-dot"></span>运行日志</div>
+        <button class="log-clear-btn" id="log-clear-btn">清空日志</button>
+      </div>
+      <div id="log-content"></div>
+    </section>
+
+    <!-- ===== 底部状态栏 ===== -->
+    <footer class="crowl-statusbar" id="cg-statusbar">
+      <span class="crowl-statusbar-item" id="cg-sb-status">
+        <span class="status-dot" id="cg-sb-dot"></span>
+        <span id="cg-sb-status-text">就绪</span>
+      </span>
+      <span class="crowl-statusbar-item" id="cg-sb-cpu">CPU: --</span>
+      <span class="crowl-statusbar-item" id="cg-sb-cputemp">CPU 温度: --</span>
+      <span class="crowl-statusbar-item" id="cg-sb-mem">内存: --</span>
+      <span class="crowl-statusbar-item" id="cg-sb-disk">磁盘: --</span>
+      <span class="crowl-statusbar-item" id="cg-sb-gpu">GPU: --</span>
+      <span class="crowl-statusbar-spacer"></span>
+      <span class="crowl-statusbar-item" id="cg-sb-time">--:--:--</span>
+    </footer>
+  </div>
+
+  <script>
+    'use strict';
+
+    /* ============================================================
+     * 硬件检测器 - 主逻辑
+     * 功能：CPU/内存/磁盘/GPU/主板/网络/OS/温度/电池 检测
+     *       实时刷新 · 导出报告 · 进程列表 Top 10
+     * 依赖：Electron nodeIntegration (os / child_process)
+     * 平台：Windows 优先 · Linux/macOS 兼容
+     * ============================================================ */
+
+    // ===== 状态 =====
+    let osModule = null;
+    let childProcess = null;
+    let isElectron = false;
+    let isWin = false;
+
+    let isDetecting = false;
+    let autoRefreshTimer = null;
+    let autoRefreshEnabled = false;
+    let lastCpuTimes = null;        // 上次采样的 CPU 时间（用于计算使用率）
+    let lastCpuSampleTime = 0;      // 上次采样时间戳（毫秒）
+
+    // 缓存的硬件信息（用于导出报告）
+    let cachedHardwareInfo = null;
+
+    // 实时数据
+    let realtimeData = {
+      cpuUsage: 0,
+      perCpuUsage: [],
+      cpuFreq: 0,
+      memTotal: 0,
+      memUsed: 0,
+      memFree: 0,
+      memPercent: 0,
+      cpuTemp: 0,
+      gpuTemp: 0,
+      battery: null
+    };
+
+    // ===== DOM 元素 =====
+    const detectBtn = document.getElementById('detect-btn');
+    const refreshBtn = document.getElementById('refresh-btn');
+    const exportTxtBtn = document.getElementById('export-txt-btn');
+    const exportJsonBtn = document.getElementById('export-json-btn');
+    const autoRefreshToggle = document.getElementById('auto-refresh-toggle');
+    const refreshProcessBtn = document.getElementById('refresh-process-btn');
+    const statusIndicator = document.getElementById('status-indicator');
+    const statusText = document.getElementById('status-text');
+    const logContent = document.getElementById('log-content');
+    const logClearBtn = document.getElementById('log-clear-btn');
+    const processTbody = document.getElementById('process-tbody');
+
+    // ===== 统一日志输出 =====
+    function log(message, level) {
+      level = level || 'info';
+      const prefix = '[硬件检测]';
+      const timestamp = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      const fullMessage = prefix + ' [' + timestamp + '] [' + level.toUpperCase() + '] ' + message;
+      const consoleMethod = level === 'error' ? 'error' : (level === 'warn' ? 'warn' : 'log');
+      if (typeof console !== 'undefined' && console[consoleMethod]) {
+        console[consoleMethod](fullMessage);
+      }
+      // 写入日志面板
+      const line = document.createElement('div');
+      line.className = 'log-line ' + level;
+      line.textContent = fullMessage;
+      logContent.appendChild(line);
+      logContent.scrollTop = logContent.scrollHeight;
+      // 限制日志行数
+      while (logContent.childElementCount > 500) {
+        logContent.removeChild(logContent.firstChild);
+      }
+      // 同步状态文本
+      if (statusText && level !== 'info') {
+        statusText.textContent = message;
+      }
+    }
+
+    // ===== 工具函数 =====
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatBytes(bytes) {
+      if (bytes === null || bytes === undefined || isNaN(bytes)) return '未知';
+      const b = Number(bytes);
+      if (b < 1024) return b + ' B';
+      if (b < 1024 * 1024) return (b / 1024).toFixed(2) + ' KB';
+      if (b < 1024 * 1024 * 1024) return (b / 1024 / 1024).toFixed(2) + ' MB';
+      return (b / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+    }
+
+    function formatGB(bytes) {
+      if (bytes === null || bytes === undefined || isNaN(bytes)) return '未知';
+      return (Number(bytes) / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+    }
+
+    // 解析 WMI 输出：第一行是表头，第二行起是数据
+    function parseWmiTable(output) {
+      if (!output) return [];
+      const lines = output.split(/\r?\n/).map(function(s) { return s.trim(); }).filter(Boolean);
+      if (lines.length < 2) return [];
+      // 第一行表头按多空格分割
+      const headers = lines[0].split(/\s{2,}/).map(function(s) { return s.trim(); }).filter(Boolean);
+      const rows = [];
+      for (let i = 1; i < lines.length; i++) {
+        const parts = lines[i].split(/\s{2,}/).map(function(s) { return s.trim(); }).filter(Boolean);
+        if (parts.length === 0) continue;
+        const row = {};
+        for (let j = 0; j < headers.length; j++) {
+          row[headers[j]] = parts[j] || '';
+        }
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    // 同步执行系统命令，返回 stdout 字符串；失败返回空字符串
+    function execSyncSafe(cmd, options) {
+      if (!isElectron || !childProcess) return '';
+      try {
+        const opt = Object.assign({ encoding: 'utf8', windowsHide: true, timeout: 10000 }, options || {});
+        const out = childProcess.execSync(cmd, opt);
+        return out ? String(out) : '';
+      } catch (e) {
+        // 静默失败，由调用方处理
+        return '';
+      }
+    }
+
+    // 同步执行系统命令（PowerShell），返回 stdout 字符串
+    function execPowerShell(script) {
+      if (!isElectron || !childProcess) return '';
+      try {
+        const out = childProcess.execSync('powershell -NoProfile -NonInteractive -Command "' + script.replace(/"/g, '\\"') + '"', {
+          encoding: 'utf8',
+          windowsHide: true,
+          timeout: 15000
+        });
+        return out ? String(out) : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    // 通用卡片内容渲染
+    function setCardContent(cardId, html) {
+      const card = document.getElementById(cardId);
+      if (!card) return;
+      // 保留 header，替换其余内容
+      const header = card.querySelector('.hw-card-header');
+      card.innerHTML = '';
+      if (header) card.appendChild(header);
+      const div = document.createElement('div');
+      div.innerHTML = html;
+      while (div.firstChild) {
+        card.appendChild(div.firstChild);
+      }
+    }
+
+    function infoRow(label, value, cls) {
+      return '<div class="info-row">' +
+        '<span class="info-label">' + escapeHtml(label) + '</span>' +
+        '<span class="info-value ' + (cls || '') + '" title="' + escapeHtml(value) + '">' + escapeHtml(value) + '</span>' +
+        '</div>';
+    }
+
+    function usageBlock(label, percent) {
+      const p = Math.max(0, Math.min(100, percent || 0));
+      let cls = '';
+      if (p >= 90) cls = 'danger';
+      else if (p >= 70) cls = 'warning';
+      return '<div class="usage-block">' +
+        '<div class="usage-header"><span>' + escapeHtml(label) + '</span><span class="usage-percent">' + p.toFixed(1) + '%</span></div>' +
+        '<div class="usage-track"><div class="usage-fill ' + cls + '" style="width: ' + p + '%;"></div></div>' +
+        '</div>';
+    }
+
+    // ===== 操作系统信息 =====
+    function detectOS() {
+      log('检测操作系统信息...');
+      try {
+        let osName = '未知', osVersion = '', osArch = '未知', installDate = '', hostname = '', uptime = '';
+
+        if (isElectron && osModule) {
+          hostname = osModule.hostname() || '';
+          osArch = osModule.arch() || '';
+          const platform = osModule.platform();
+          const release = osModule.release() || '';
+          // 启动时间
+          try {
+            const bootMs = osModule.uptime ? osModule.uptime() * 1000 : 0;
+            if (bootMs > 0) {
+              const bootDate = new Date(Date.now() - bootMs);
+              uptime = bootDate.toLocaleString('zh-CN', { hour12: false });
+            }
+          } catch (e) {}
+
+          if (platform === 'win32') {
+            osName = 'Windows';
+            // Windows 11 内核版本 >= 22000
+            const parts = release.split('.');
+            if (parts.length >= 3) {
+              const build = parseInt(parts[2], 10);
+              if (build >= 22000) {
+                osVersion = 'Windows 11 (Build ' + build + ')';
+              } else {
+                osVersion = 'Windows 10 (Build ' + build + ')';
+              }
+            } else {
+              osVersion = release;
+            }
+          } else if (platform === 'linux') {
+            osName = 'Linux';
+            osVersion = release;
+          } else if (platform === 'darwin') {
+            osName = 'macOS';
+            osVersion = release;
+          } else {
+            osName = platform;
+            osVersion = release;
+          }
+        }
+
+        // Windows 下用 WMI 补全
+        if (isWin) {
+          const osOut = execSyncSafe('wmic os get Caption,Version,OSArchitecture,InstallDate /format:list');
+          if (osOut) {
+            const lines = osOut.split(/\r?\n/);
+            const map = {};
+            lines.forEach(function(l) {
+              const idx = l.indexOf('=');
+              if (idx > 0) {
+                map[l.substring(0, idx).trim()] = l.substring(idx + 1).trim();
+              }
+            });
+            if (map.Caption) {
+              osName = map.Caption;
+            }
+            if (map.OSArchitecture) {
+              osArch = map.OSArchitecture;
+            }
+            if (map.InstallDate) {
+              // WMI 日期格式：YYYYMMDDHHMMSS.ffffff+时区
+              const m = map.InstallDate.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/);
+              if (m) {
+                installDate = m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5] + ':' + m[6];
+              }
+            }
+            if (map.Version) {
+              if (osVersion.indexOf('Build') < 0) {
+                osVersion = osVersion + (osVersion ? ' ' : '') + '(' + map.Version + ')';
+              }
+            }
+          }
+        }
+
+        const osInfo = {
+          name: osName,
+          version: osVersion,
+          arch: osArch,
+          hostname: hostname,
+          installDate: installDate,
+          bootTime: uptime
+        };
+
+        const html =
+          infoRow('系统名称', osName) +
+          infoRow('系统版本', osVersion) +
+          infoRow('平台架构', osArch) +
+          infoRow('主机名', hostname) +
+          (installDate ? infoRow('安装时间', installDate) : '') +
+          (uptime ? infoRow('启动时间', uptime) : '');
+
+        setCardContent('card-os', html);
+        log('操作系统检测完成: ' + osName + ' ' + osVersion, 'success');
+        return osInfo;
+      } catch (e) {
+        log('操作系统检测失败: ' + e.message, 'error');
+        setCardContent('card-os', '<div class="card-empty-hint">检测失败: ' + escapeHtml(e.message) + '</div>');
+        return null;
+      }
+    }
+
+    // ===== CPU 信息 =====
+    function detectCPU() {
+      log('检测 CPU 信息...');
+      try {
+        let cpuName = '未知', physicalCores = 0, logicalCores = 0, baseFreq = 0;
+        let l2Cache = '', l3Cache = '';
+
+        if (isElectron && osModule) {
+          const cpus = osModule.cpus();
+          if (cpus && cpus.length > 0) {
+            logicalCores = cpus.length;
+            cpuName = cpus[0].model || '未知';
+            if (cpus[0].speed) {
+              baseFreq = cpus[0].speed;
+            }
+          }
+        }
+
+        if (isWin) {
+          const wmicOut = execSyncSafe('wmic cpu get Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,L2CacheSize,L3CacheSize');
+          const rows = parseWmiTable(wmicOut);
+          if (rows.length > 0) {
+            const r = rows[0];
+            if (r.Name) cpuName = r.Name;
+            physicalCores = parseInt(r.NumberOfCores, 10) || physicalCores;
+            logicalCores = parseInt(r.NumberOfLogicalProcessors, 10) || logicalCores;
+            baseFreq = parseInt(r.MaxClockSpeed, 10) || baseFreq;
+            if (r.L2CacheSize) l2Cache = r.L2CacheSize + ' KB';
+            if (r.L3CacheSize) l3Cache = r.L3CacheSize + ' KB';
+          }
+        }
+
+        // Linux 兜底
+        if (!isWin && isElectron) {
+          try {
+            const lscpu = execSyncSafe('lscpu');
+            if (lscpu) {
+              const m = lscpu.match(/Model name:\s*(.+)/);
+              if (m) cpuName = m[1].trim();
+              const cm = lscpu.match(/CPU\(s\):\s*(\d+)/);
+              if (cm) logicalCores = parseInt(cm[1], 10);
+              const pm = lscpu.match(/Core\(s\) per socket:\s*(\d+)/);
+              const sm = lscpu.match(/Socket\(s\):\s*(\d+)/);
+              if (pm && sm) physicalCores = parseInt(pm[1], 10) * parseInt(sm[1], 10);
+              const fm = lscpu.match(/CPU max MHz:\s*([\d.]+)/);
+              if (fm) baseFreq = Math.round(parseFloat(fm[1]));
+            }
+          } catch (e) {}
+        }
+
+        const cpuInfo = {
+          name: cpuName,
+          physicalCores: physicalCores,
+          logicalCores: logicalCores,
+          baseFreq: baseFreq,
+          currentFreq: 0,
+          usage: 0,
+          perCpuUsage: [],
+          l2Cache: l2Cache,
+          l3Cache: l3Cache
+        };
+
+        cachedHardwareInfo = cachedHardwareInfo || {};
+        cachedHardwareInfo.cpu = cpuInfo;
+
+        // 首次渲染（实时部分待采样）
+        renderCpuCard(cpuInfo, 0, baseFreq, []);
+        log('CPU 检测完成: ' + cpuName + ' · ' + physicalCores + 'P/' + logicalCores + 'L · 基频 ' + baseFreq + ' MHz', 'success');
+        return cpuInfo;
+      } catch (e) {
+        log('CPU 检测失败: ' + e.message, 'error');
+        setCardContent('card-cpu', '<div class="card-empty-hint">检测失败: ' + escapeHtml(e.message) + '</div>');
+        return null;
+      }
+    }
+
+    function renderCpuCard(cpuInfo, usage, currentFreq, perCpuUsage) {
+      let html =
+        infoRow('型号', cpuInfo.name) +
+        infoRow('物理核心', cpuInfo.physicalCores + ' 核') +
+        infoRow('逻辑线程', cpuInfo.logicalCores + ' 线程') +
+        infoRow('基础频率', cpuInfo.baseFreq ? cpuInfo.baseFreq + ' MHz' : '未知') +
+        infoRow('当前频率', currentFreq ? currentFreq.toFixed(0) + ' MHz' : '采样中...');
+
+      if (cpuInfo.l2Cache) html += infoRow('L2 缓存', cpuInfo.l2Cache);
+      if (cpuInfo.l3Cache) html += infoRow('L3 缓存', cpuInfo.l3Cache);
+
+      html += usageBlock('CPU 总使用率', usage);
+
+      // 每核使用率（最多显示前 16 核）
+      if (perCpuUsage && perCpuUsage.length > 0) {
+        const showCount = Math.min(perCpuUsage.length, 16);
+        for (let i = 0; i < showCount; i++) {
+          html += usageBlock('核心 ' + (i + 1), perCpuUsage[i]);
+        }
+        if (perCpuUsage.length > 16) {
+          html += '<div class="card-empty-hint">还有 ' + (perCpuUsage.length - 16) + ' 个核心未显示</div>';
+        }
+      }
+
+      setCardContent('card-cpu', html);
+    }
+
+    // ===== 实时 CPU 使用率（基于 os.cpus() 差值） =====
+    function sampleCpuUsage() {
+      if (!isElectron || !osModule) return { usage: 0, perCpu: [], freq: 0 };
+
+      const cpus = osModule.cpus();
+      if (!cpus || cpus.length === 0) return { usage: 0, perCpu: [], freq: 0 };
+
+      const now = Date.now();
+      const current = cpus.map(function(c) {
+        const total = (c.times.user || 0) + (c.times.nice || 0) + (c.times.sys || 0) + (c.times.idle || 0) + (c.times.irq || 0);
+        const idle = c.times.idle || 0;
+        return { total: total, idle: idle, speed: c.speed || 0 };
+      });
+
+      let totalUsage = 0;
+      let perCpu = [];
+      let avgFreq = 0;
+      let freqCount = 0;
+
+      if (lastCpuTimes && lastCpuTimes.length === current.length) {
+        for (let i = 0; i < current.length; i++) {
+          const totalDiff = current[i].total - lastCpuTimes[i].total;
+          const idleDiff = current[i].idle - lastCpuTimes[i].idle;
+          let usage = 0;
+          if (totalDiff > 0) {
+            usage = (1 - idleDiff / totalDiff) * 100;
+          }
+          perCpu.push(usage);
+          totalUsage += usage;
+          if (current[i].speed > 0) {
+            avgFreq += current[i].speed;
+            freqCount++;
+          }
+        }
+        totalUsage = totalUsage / current.length;
+      } else {
+        // 首次采样无法计算差值，返回 0
+        perCpu = new Array(current.length).fill(0);
+      }
+
+      lastCpuTimes = current;
+      lastCpuSampleTime = now;
+
+      return {
+        usage: totalUsage,
+        perCpu: perCpu,
+        freq: freqCount > 0 ? avgFreq / freqCount : 0
+      };
+    }
+
+    // ===== 内存信息 =====
+    function detectMemory() {
+      log('检测内存信息...');
+      try {
+        let totalMem = 0, freeMem = 0;
+        if (isElectron && osModule) {
+          totalMem = osModule.totalmem();
+          freeMem = osModule.freemem();
+        }
+        const usedMem = totalMem - freeMem;
+        const memPercent = totalMem > 0 ? (usedMem / totalMem) * 100 : 0;
+
+        // Windows 下查询内存条详细信息
+        let memorySlots = '';
+        if (isWin) {
+          const memOut = execSyncSafe('wmic memorychip get Capacity,Speed,Manufacturer,PartNumber');
+          const rows = parseWmiTable(memOut);
+          if (rows.length > 0) {
+            const slots = rows.map(function(r) {
+              const cap = parseInt(r.Capacity, 10);
+              return (r.Manufacturer || '未知') + ' ' + formatGB(cap) + (r.Speed ? ' @ ' + r.Speed + 'MHz' : '');
+            });
+            memorySlots = slots.join(' | ');
+          }
+        }
+
+        const memInfo = {
+          total: totalMem,
+          used: usedMem,
+          free: freeMem,
+          percent: memPercent,
+          slots: memorySlots
+        };
+
+        cachedHardwareInfo = cachedHardwareInfo || {};
+        cachedHardwareInfo.memory = memInfo;
+
+        renderMemoryCard(memInfo);
+        log('内存检测完成: 总 ' + formatGB(totalMem) + ' · 已用 ' + formatGB(usedMem) + ' · ' + memPercent.toFixed(1) + '%', 'success');
+        return memInfo;
+      } catch (e) {
+        log('内存检测失败: ' + e.message, 'error');
+        setCardContent('card-memory', '<div class="card-empty-hint">检测失败: ' + escapeHtml(e.message) + '</div>');
+        return null;
+      }
+    }
+
+    function renderMemoryCard(memInfo) {
+      let html =
+        infoRow('总容量', formatGB(memInfo.total)) +
+        infoRow('已使用', formatGB(memInfo.used)) +
+        infoRow('可用', formatGB(memInfo.free)) +
+        usageBlock('内存使用率', memInfo.percent);
+
+      if (memInfo.slots) {
+        html += '<div class="info-row"><span class="info-label">内存条</span></div>';
+        html += '<div class="info-row"><span class="info-value" style="text-align: left; font-size: 11px; white-space: normal;">' + escapeHtml(memInfo.slots) + '</span></div>';
+      }
+
+      setCardContent('card-memory', html);
+    }
+
+    // ===== 磁盘信息 =====
+    function detectDisk() {
+      log('检测磁盘信息...');
+      try {
+        const partitions = [];
+
+        if (isWin) {
+          const diskOut = execSyncSafe('wmic logicaldisk get DeviceID,Size,FreeSpace,FileSystem,VolumeName,DriveType');
+          const rows = parseWmiTable(diskOut);
+          rows.forEach(function(r) {
+            const size = parseInt(r.Size, 10) || 0;
+            const free = parseInt(r.FreeSpace, 10) || 0;
+            if (size === 0) return; // 跳过无容量的（如光驱）
+            const used = size - free;
+            const percent = size > 0 ? (used / size) * 100 : 0;
+            // DriveType: 2=可移动, 3=本地磁盘, 4=网络, 5=光驱
+            let typeLabel = '本地磁盘';
+            const dt = parseInt(r.DriveType, 10);
+            if (dt === 2) typeLabel = '可移动磁盘';
+            else if (dt === 4) typeLabel = '网络磁盘';
+            else if (dt === 5) typeLabel = '光驱';
+            partitions.push({
+              device: r.DeviceID,
+              label: r.VolumeName || typeLabel,
+              filesystem: r.FileSystem || '未知',
+              total: size,
+              used: used,
+              free: free,
+              percent: percent
+            });
+          });
+        } else if (isElectron && osModule) {
+          // Linux/macOS 使用 os 模块 + df 命令
+          const dfOut = execSyncSafe('df -h --output=source,target,fstype,size,used,avail,pcent 2>/dev/null || df -h');
+          if (dfOut) {
+            const lines = dfOut.split(/\r?\n/);
+            for (let i = 1; i < lines.length; i++) {
+              const parts = lines[i].trim().split(/\s+/);
+              if (parts.length < 6) continue;
+              if (parts[0].indexOf('tmpfs') >= 0 || parts[0].indexOf('devtmpfs') >= 0) continue;
+              partitions.push({
+                device: parts[0],
+                label: parts[5] || parts[1],
+                filesystem: parts[2] || '未知',
+                total: parts[3],
+                used: parts[4],
+                free: parts[5],
+                percent: parseFloat((parts[6] || '0%').replace('%', ''))
+              });
+            }
+          }
+        }
+
+        const diskInfo = { partitions: partitions };
+        cachedHardwareInfo = cachedHardwareInfo || {};
+        cachedHardwareInfo.disk = diskInfo;
+
+        renderDiskCard(diskInfo);
+        log('磁盘检测完成: ' + partitions.length + ' 个分区', 'success');
+        return diskInfo;
+      } catch (e) {
+        log('磁盘检测失败: ' + e.message, 'error');
+        setCardContent('card-disk', '<div class="card-empty-hint">检测失败: ' + escapeHtml(e.message) + '</div>');
+        return null;
+      }
+    }
+
+    function renderDiskCard(diskInfo) {
+      let html = '';
+      if (diskInfo.partitions.length === 0) {
+        html = '<div class="card-empty-hint">未检测到磁盘分区</div>';
+      } else {
+        html = '<div class="partition-list">';
+        diskInfo.partitions.forEach(function(p) {
+          const totalStr = typeof p.total === 'number' ? formatGB(p.total) : p.total;
+          const usedStr = typeof p.used === 'number' ? formatGB(p.used) : p.used;
+          const freeStr = typeof p.free === 'number' ? formatGB(p.free) : p.free;
+          html += '<div class="partition-item">' +
+            '<div class="partition-head">' +
+              '<span class="partition-drive">' + escapeHtml(p.device) + ' ' + escapeHtml(p.label || '') + '</span>' +
+              '<span class="partition-fs">' + escapeHtml(p.filesystem) + '</span>' +
+            '</div>' +
+            '<div class="partition-detail">总 ' + escapeHtml(totalStr) + ' · 已用 ' + escapeHtml(usedStr) + ' · 可用 ' + escapeHtml(freeStr) + '</div>' +
+            usageBlock('使用率', p.percent) +
+            '</div>';
+        });
+        html += '</div>';
+      }
+      setCardContent('card-disk', html);
+    }
+
+    // ===== GPU 信息 =====
+    function detectGPU() {
+      log('检测 GPU 信息...');
+      try {
+        const gpus = [];
+
+        // 优先尝试 nvidia-smi（NVIDIA 显卡）
+        if (isElectron) {
+          const nvidiaOut = execSyncSafe('nvidia-smi --query-gpu=name,driver_version,memory.total,memory.used,temperature.gpu,utilization.gpu --format=csv,noheader,nounits');
+          if (nvidiaOut) {
+            const lines = nvidiaOut.trim().split(/\r?\n/);
+            lines.forEach(function(line) {
+              const parts = line.split(',').map(function(s) { return s.trim(); });
+              if (parts.length >= 4) {
+                gpus.push({
+                  name: parts[0],
+                  driverVersion: parts[1],
+                  vramTotal: parts[2] + ' MiB',
+                  vramUsed: parts[3] + ' MiB',
+                  temperature: parts[4] ? parts[4] + ' °C' : '未知',
+                  utilization: parts[5] ? parts[5] + ' %' : '未知',
+                  type: 'NVIDIA'
+                });
+              }
+            });
+          }
+        }
+
+        // Windows 下用 WMI 补全（含非 NVIDIA 显卡）
+        if (isWin && gpus.length === 0) {
+          const gpuOut = execSyncSafe('wmic path win32_VideoController get Name,DriverVersion,AdapterRAM,VideoProcessor');
+          const rows = parseWmiTable(gpuOut);
+          rows.forEach(function(r) {
+            if (!r.Name) return;
+            // AdapterRAM 是 uint32，最大表示 4GB，对大显存显卡会溢出
+            let vram = '未知';
+            const ram = parseInt(r.AdapterRAM, 10);
+            if (!isNaN(ram) && ram > 0) {
+              if (ram > 1024 * 1024 * 1024) {
+                vram = formatGB(ram);
+              } else {
+                vram = (ram / 1024 / 1024).toFixed(0) + ' MB';
+              }
+            }
+            gpus.push({
+              name: r.Name,
+              driverVersion: r.DriverVersion || '未知',
+              vramTotal: vram,
+              vramUsed: '-',
+              temperature: '-',
+              utilization: '-',
+              type: '系统'
+            });
+          });
+        }
+
+        // Linux 兜底
+        if (!isWin && isElectron && gpus.length === 0) {
+          try {
+            const lspci = execSyncSafe('lspci 2>/dev/null');
+            if (lspci) {
+              const lines = lspci.split(/\r?\n/);
+              lines.forEach(function(line) {
+                if (line.indexOf('VGA compatible controller') >= 0 || line.indexOf('3D controller') >= 0) {
+                  gpus.push({
+                    name: line.split(':').slice(2).join(':').trim(),
+                    driverVersion: '-',
+                    vramTotal: '-',
+                    vramUsed: '-',
+                    temperature: '-',
+                    utilization: '-',
+                    type: '系统'
+                  });
+                }
+              });
+            }
+          } catch (e) {}
+        }
+
+        const gpuInfo = { gpus: gpus };
+        cachedHardwareInfo = cachedHardwareInfo || {};
+        cachedHardwareInfo.gpu = gpuInfo;
+
+        renderGpuCard(gpuInfo);
+        if (gpus.length > 0) {
+          log('GPU 检测完成: ' + gpus.length + ' 个显卡 · ' + gpus.map(function(g) { return g.name; }).join(' | '), 'success');
+        } else {
+          log('未检测到 GPU（可能需要 NVIDIA 驱动或 WMI 服务）', 'warn');
+        }
+        return gpuInfo;
+      } catch (e) {
+        log('GPU 检测失败: ' + e.message, 'error');
+        setCardContent('card-gpu', '<div class="card-empty-hint">检测失败: ' + escapeHtml(e.message) + '</div>');
+        return null;
+      }
+    }
+
+    function renderGpuCard(gpuInfo) {
+      let html = '';
+      if (gpuInfo.gpus.length === 0) {
+        html = '<div class="card-empty-hint">未检测到 GPU</div>';
+      } else {
+        gpuInfo.gpus.forEach(function(g, idx) {
+          if (idx > 0) html += '<div style="border-top: 1px solid var(--border-light); margin-top: 6px; padding-top: 6px;"></div>';
+          html += infoRow('型号', g.name);
+          html += infoRow('类型', g.type);
+          html += infoRow('显存总量', g.vramTotal);
+          if (g.vramUsed && g.vramUsed !== '-') html += infoRow('已用显存', g.vramUsed);
+          html += infoRow('驱动版本', g.driverVersion);
+          if (g.temperature && g.temperature !== '-') html += infoRow('GPU 温度', g.temperature);
+          if (g.utilization && g.utilization !== '-') html += infoRow('GPU 使用率', g.utilization);
+        });
+      }
+      setCardContent('card-gpu', html);
+    }
+
+    // ===== 主板 / BIOS 信息 =====
+    function detectMotherboard() {
+      log('检测主板信息...');
+      try {
+        let manufacturer = '未知', product = '未知', version = '';
+        let biosVersion = '', biosDate = '', biosManufacturer = '';
+
+        if (isWin) {
+          const mbOut = execSyncSafe('wmic baseboard get Manufacturer,Product,Version');
+          const mbRows = parseWmiTable(mbOut);
+          if (mbRows.length > 0) {
+            manufacturer = mbRows[0].Manufacturer || manufacturer;
+            product = mbRows[0].Product || product;
+            version = mbRows[0].Version || '';
+          }
+          const biosOut = execSyncSafe('wmic bios get SMBIOSBIOSVersion,ReleaseDate,Manufacturer');
+          const biosRows = parseWmiTable(biosOut);
+          if (biosRows.length > 0) {
+            biosVersion = biosRows[0].SMBIOSBIOSVersion || '';
+            biosManufacturer = biosRows[0].Manufacturer || '';
+            if (biosRows[0].ReleaseDate) {
+              const m = biosRows[0].ReleaseDate.match(/^(\d{4})(\d{2})(\d{2})/);
+              if (m) biosDate = m[1] + '-' + m[2] + '-' + m[3];
+            }
+          }
+        } else if (isElectron) {
+          // Linux 兜底
+          try {
+            const vendor = execSyncSafe('cat /sys/class/dmi/id/board_vendor 2>/dev/null');
+            const name = execSyncSafe('cat /sys/class/dmi/id/board_name 2>/dev/null');
+            if (vendor) manufacturer = vendor.trim();
+            if (name) product = name.trim();
+          } catch (e) {}
+        }
+
+        const mbInfo = {
+          manufacturer: manufacturer,
+          product: product,
+          version: version,
+          biosVersion: biosVersion,
+          biosDate: biosDate,
+          biosManufacturer: biosManufacturer
+        };
+
+        cachedHardwareInfo = cachedHardwareInfo || {};
+        cachedHardwareInfo.motherboard = mbInfo;
+
+        const html =
+          infoRow('制造商', manufacturer) +
+          infoRow('型号', product) +
+          (version ? infoRow('版本', version) : '') +
+          (biosManufacturer ? infoRow('BIOS 厂商', biosManufacturer) : '') +
+          (biosVersion ? infoRow('BIOS 版本', biosVersion) : '') +
+          (biosDate ? infoRow('BIOS 日期', biosDate) : '');
+
+        setCardContent('card-motherboard', html);
+        log('主板检测完成: ' + manufacturer + ' ' + product, 'success');
+        return mbInfo;
+      } catch (e) {
+        log('主板检测失败: ' + e.message, 'error');
+        setCardContent('card-motherboard', '<div class="card-empty-hint">检测失败: ' + escapeHtml(e.message) + '</div>');
+        return null;
+      }
+    }
+
+    // ===== 网络信息 =====
+    function detectNetwork() {
+      log('检测网络信息...');
+      try {
+        const interfaces = [];
+
+        if (isElectron && osModule) {
+          const nets = osModule.networkInterfaces();
+          for (const name in nets) {
+            if (!nets.hasOwnProperty(name)) continue;
+            const iface = { name: name, mac: '', ipv4: '', ipv6: '', ipv4Mask: '' };
+            nets[name].forEach(function(addr) {
+              if (addr.family === 'IPv4' && !addr.internal) {
+                iface.ipv4 = addr.address;
+                iface.mac = addr.mac;
+                iface.ipv4Mask = addr.netmask;
+              } else if (addr.family === 'IPv6' && !addr.internal) {
+                if (!iface.ipv6) iface.ipv6 = addr.address;
+              } else if (addr.family === 'IPv4' && addr.internal && !iface.ipv4) {
+                iface.ipv4 = addr.address + ' (内部)';
+                iface.mac = addr.mac;
+              }
+            });
+            // 过滤全 0 MAC（虚拟接口）
+            if (iface.mac && iface.mac !== '00:00:00:00:00:00') {
+              interfaces.push(iface);
+            } else if (iface.ipv4 || iface.ipv6) {
+              interfaces.push(iface);
+            }
+          }
+        }
+
+        // Windows 下补全网关和 DNS
+        if (isWin) {
+          // 用 ipconfig /all 获取网关和 DNS
+          const ipconfigOut = execSyncSafe('ipconfig /all');
+          if (ipconfigOut) {
+            // 按适配器分段解析
+            const sections = ipconfigOut.split(/\r?\n\s*\r?\n/);
+            interfaces.forEach(function(iface) {
+              sections.forEach(function(sec) {
+                if (sec.indexOf(iface.name) < 0) return;
+                // 网关
+                const gwMatch = sec.match(/Default Gateway[\.]*:\s*([\d.]+)/);
+                if (gwMatch) iface.gateway = gwMatch[1];
+                // DNS
+                const dnsMatches = sec.match(/DNS Servers[\.]*:\s*([\d.]+)/g);
+                if (dnsMatches) {
+                  const dnsList = [];
+                  dnsMatches.forEach(function(m) {
+                    const mm = m.match(/:\s*([\d.]+)/);
+                    if (mm) dnsList.push(mm[1]);
+                  });
+                  iface.dns = dnsList.join(', ');
+                }
+              });
+            });
+          }
+        }
+
+        const netInfo = { interfaces: interfaces };
+        cachedHardwareInfo = cachedHardwareInfo || {};
+        cachedHardwareInfo.network = netInfo;
+
+        renderNetworkCard(netInfo);
+        log('网络检测完成: ' + interfaces.length + ' 个接口', 'success');
+        return netInfo;
+      } catch (e) {
+        log('网络检测失败: ' + e.message, 'error');
+        setCardContent('card-network', '<div class="card-empty-hint">检测失败: ' + escapeHtml(e.message) + '</div>');
+        return null;
+      }
+    }
+
+    function renderNetworkCard(netInfo) {
+      let html = '';
+      if (netInfo.interfaces.length === 0) {
+        html = '<div class="card-empty-hint">未检测到网络接口</div>';
+      } else {
+        html = '<div class="net-list">';
+        netInfo.interfaces.forEach(function(iface) {
+          const isUp = iface.ipv4 && iface.ipv4.indexOf('内部') < 0;
+          html += '<div class="net-item">' +
+            '<div class="net-name"><span class="status-dot ' + (isUp ? 'status-online' : 'status-offline') + '"></span>' + escapeHtml(iface.name) + '</div>' +
+            (iface.mac ? infoRow('MAC', iface.mac) : '') +
+            (iface.ipv4 ? infoRow('IPv4', iface.ipv4) : '') +
+            (iface.ipv4Mask ? infoRow('子网掩码', iface.ipv4Mask) : '') +
+            (iface.ipv6 ? infoRow('IPv6', iface.ipv6) : '') +
+            (iface.gateway ? infoRow('网关', iface.gateway) : '') +
+            (iface.dns ? infoRow('DNS', iface.dns) : '') +
+            '</div>';
+        });
+        html += '</div>';
+      }
+      setCardContent('card-network', html);
+    }
+
+    // ===== 温度监控 =====
+    function detectTemperature() {
+      log('检测温度信息...');
+      try {
+        let cpuTemp = 0, gpuTemp = 0;
+        const sensors = [];
+
+        // GPU 温度（优先 nvidia-smi）
+        if (isElectron) {
+          const nvidiaTempOut = execSyncSafe('nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits');
+          if (nvidiaTempOut) {
+            const t = parseInt(nvidiaTempOut.trim(), 10);
+            if (!isNaN(t) && t > 0) {
+              gpuTemp = t;
+              sensors.push({ name: 'GPU 温度', value: t + ' °C', source: 'nvidia-smi' });
+            }
+          }
+        }
+
+        // CPU 温度（Windows WMI，多数机器不可用）
+        if (isWin) {
+          const tempOut = execSyncSafe('wmic /namespace:\\\\root\\wmi PATH MSAcpi_ThermalZoneTemperature get CurrentTemperature /value');
+          if (tempOut) {
+            const m = tempOut.match(/CurrentTemperature=(\d+)/);
+            if (m) {
+              const raw = parseInt(m[1], 10);
+              // 单位是 1/10 开尔文
+              const celsius = (raw - 2732) / 10.0;
+              if (celsius > 0 && celsius < 150) {
+                cpuTemp = celsius;
+                sensors.push({ name: 'CPU 温度', value: celsius.toFixed(1) + ' °C', source: 'MSAcpi_ThermalZoneTemperature' });
+              }
+            }
+          }
+        }
+
+        // Linux: 尝试 sensors 命令
+        if (!isWin && isElectron) {
+          try {
+            const sensorsOut = execSyncSafe('sensors 2>/dev/null');
+            if (sensorsOut) {
+              const lines = sensorsOut.split(/\r?\n/);
+              let currentSection = '';
+              lines.forEach(function(line) {
+                if (line.indexOf(':') < 0) {
+                  currentSection = line.trim();
+                  return;
+                }
+                const parts = line.split(':');
+                const name = parts[0].trim();
+                const value = parts[1] ? parts[1].trim().split(/\s+/)[0] : '';
+                if (name && value) {
+                  const tempMatch = value.match(/^[\+\-]?([\d.]+)/);
+                  if (tempMatch) {
+                    const t = parseFloat(tempMatch[1]);
+                    if (t > 0 && t < 150) {
+                      if (currentSection.toLowerCase().indexOf('core') >= 0 || name.toLowerCase().indexOf('core') >= 0) {
+                        if (cpuTemp === 0) cpuTemp = t;
+                      }
+                      sensors.push({ name: currentSection + ' / ' + name, value: t.toFixed(1) + ' °C', source: 'lm-sensors' });
+                    }
+                  }
+                }
+              });
+            }
+          } catch (e) {}
+        }
+
+        // 估算 CPU 温度（基于使用率）
+        if (cpuTemp === 0 && realtimeData.cpuUsage > 0) {
+          cpuTemp = 40 + (realtimeData.cpuUsage * 0.45);
+          sensors.push({ name: 'CPU 温度（估算）', value: cpuTemp.toFixed(1) + ' °C', source: '基于使用率估算' });
+        }
+
+        realtimeData.cpuTemp = cpuTemp;
+        realtimeData.gpuTemp = gpuTemp;
+
+        const tempInfo = { cpuTemp: cpuTemp, gpuTemp: gpuTemp, sensors: sensors };
+        cachedHardwareInfo = cachedHardwareInfo || {};
+        cachedHardwareInfo.temperature = tempInfo;
+
+        renderTemperatureCard(tempInfo);
+        if (sensors.length > 0) {
+          log('温度检测完成: ' + sensors.length + ' 个传感器', 'success');
+        } else {
+          log('未检测到温度传感器', 'warn');
+        }
+        return tempInfo;
+      } catch (e) {
+        log('温度检测失败: ' + e.message, 'error');
+        setCardContent('card-temperature', '<div class="card-empty-hint">检测失败: ' + escapeHtml(e.message) + '</div>');
+        return null;
+      }
+    }
+
+    function renderTemperatureCard(tempInfo) {
+      let html = '';
+      if (tempInfo.sensors.length === 0) {
+        html = '<div class="card-empty-hint">未检测到温度传感器</div>';
+      } else {
+        tempInfo.sensors.forEach(function(s) {
+          const value = parseFloat(s.value) || 0;
+          let cls = '';
+          if (value >= 85) cls = 'danger';
+          else if (value >= 70) cls = 'warning';
+          html += usageBlock(s.name + ' (' + s.source + ')', value);
+        });
+        if (tempInfo.cpuTemp > 0) {
+          html += '<div class="card-empty-hint">CPU 温度 ' + tempInfo.cpuTemp.toFixed(1) + ' °C' +
+            (tempInfo.gpuTemp > 0 ? ' · GPU 温度 ' + tempInfo.gpuTemp.toFixed(0) + ' °C' : '') + '</div>';
+        }
+      }
+      setCardContent('card-temperature', html);
+    }
+
+    // ===== 电池信息 =====
+    function detectBattery() {
+      log('检测电池信息...');
+      try {
+        let battery = null;
+
+        if (isWin) {
+          const batOut = execSyncSafe('wmic path win32_Battery get EstimatedChargeRemaining,BatteryStatus,EstimatedRunTime');
+          const rows = parseWmiTable(batOut);
+          if (rows.length > 0) {
+            const r = rows[0];
+            const charge = parseInt(r.EstimatedChargeRemaining, 10);
+            const status = parseInt(r.BatteryStatus, 10);
+            // BatteryStatus: 1=放电, 2=交流电, 3=已充电, 4=低, 5=严重低
+            let statusText = '未知';
+            if (status === 1) statusText = '放电中';
+            else if (status === 2) statusText = '充电中 / 已接交流电';
+            else if (status === 3) statusText = '已充满';
+            else if (status === 4) statusText = '电量低';
+            else if (status === 5) statusText = '电量严重低';
+            const runTime = parseInt(r.EstimatedRunTime, 10);
+            let remainTime = '';
+            if (!isNaN(runTime) && runTime > 0 && runTime < 9999) {
+              const h = Math.floor(runTime / 60);
+              const m = runTime % 60;
+              remainTime = h + ' 小时 ' + m + ' 分钟';
+            }
+            battery = {
+              charge: isNaN(charge) ? 0 : charge,
+              status: statusText,
+              statusCode: status,
+              remainTime: remainTime
+            };
+          }
+        }
+
+        // Linux: upower
+        if (!isWin && isElectron) {
+          try {
+            const upowerOut = execSyncSafe('upower -i $(upower -e | grep BAT | head -1) 2>/dev/null');
+            if (upowerOut) {
+              const chargeMatch = upowerOut.match(/percentage:\s*(\d+)%/);
+              const stateMatch = upowerOut.match(/state:\s*(\w+)/);
+              const timeMatch = upowerOut.match(/time to (empty|full):\s*([\d.]+)\s*(hours|minutes)/);
+              battery = {
+                charge: chargeMatch ? parseInt(chargeMatch[1], 10) : 0,
+                status: stateMatch ? stateMatch[1] : '未知',
+                statusCode: 0,
+                remainTime: timeMatch ? timeMatch[2] + ' ' + timeMatch[3] : ''
+              };
+            }
+          } catch (e) {}
+        }
+
+        const batInfo = { battery: battery };
+        cachedHardwareInfo = cachedHardwareInfo || {};
+        cachedHardwareInfo.battery = batInfo;
+
+        renderBatteryCard(batInfo);
+        if (battery) {
+          log('电池检测完成: 电量 ' + battery.charge + '% · ' + battery.status, 'success');
+        } else {
+          log('未检测到电池（可能为台式机）', 'info');
+        }
+        return batInfo;
+      } catch (e) {
+        log('电池检测失败: ' + e.message, 'error');
+        setCardContent('card-battery', '<div class="card-empty-hint">检测失败: ' + escapeHtml(e.message) + '</div>');
+        return null;
+      }
+    }
+
+    function renderBatteryCard(batInfo) {
+      let html;
+      if (!batInfo.battery) {
+        html = '<div class="card-empty-hint">未检测到电池（可能为台式机）</div>';
+      } else {
+        const b = batInfo.battery;
+        let cls = '';
+        if (b.charge < 20) cls = 'danger';
+        else if (b.charge < 40) cls = 'warning';
+        html =
+          infoRow('电量', b.charge + ' %') +
+          infoRow('状态', b.status) +
+          (b.remainTime ? infoRow('剩余时间', b.remainTime) : '') +
+          '<div class="usage-block">' +
+            '<div class="usage-header"><span>电池电量</span><span class="usage-percent">' + b.charge + '%</span></div>' +
+            '<div class="usage-track"><div class="usage-fill ' + cls + '" style="width: ' + b.charge + '%;"></div></div>' +
+          '</div>';
+      }
+      setCardContent('card-battery', html);
+    }
+
+    // ===== 进程列表 =====
+    function detectProcesses(sortBy) {
+      sortBy = sortBy || 'memory';
+      log('获取进程列表（按' + (sortBy === 'memory' ? '内存' : 'CPU') + '排序）...');
+      try {
+        const processes = [];
+
+        if (isWin) {
+          // PowerShell 获取 Top 20 进程（取 20 以便后续按需排序）
+          const psCmd = "Get-Process | Sort-Object -Property " + (sortBy === 'cpu' ? 'CPU' : 'WS') + " -Descending | Select-Object -First 10 Id,ProcessName,WS,CPU | ForEach-Object { $_.Id.ToString() + '|' + $_.ProcessName + '|' + $_.WS.ToString() + '|' + ($_.CPU).ToString() }";
+          const psOut = execPowerShell(psCmd);
+          if (psOut) {
+            const lines = psOut.trim().split(/\r?\n/);
+            lines.forEach(function(line) {
+              const parts = line.split('|');
+              if (parts.length >= 4) {
+                const pid = parseInt(parts[0], 10);
+                const name = parts[1];
+                const ws = parseInt(parts[2], 10);
+                const cpu = parseFloat(parts[3]);
+                if (!isNaN(pid) && name) {
+                  processes.push({
+                    pid: pid,
+                    name: name,
+                    memBytes: ws,
+                    memMB: ws / 1024 / 1024,
+                    cpuTime: cpu
+                  });
+                }
+              }
+            });
+          }
+
+          // 兜底：tasklist
+          if (processes.length === 0) {
+            const taskOut = execSyncSafe('tasklist /fo csv /nh');
+            if (taskOut) {
+              const lines = taskOut.trim().split(/\r?\n/);
+              const allProcs = [];
+              lines.forEach(function(line) {
+                // CSV 格式："Name","PID","SessionName","Session#","MemUsage"
+                const m = line.match(/^"([^"]+)","(\d+)","[^"]*","(\d+)","([\d,]+) K"/);
+                if (m) {
+                  allProcs.push({
+                    pid: parseInt(m[2], 10),
+                    name: m[1],
+                    memBytes: parseInt(m[4].replace(/,/g, ''), 10) * 1024,
+                    memMB: parseInt(m[4].replace(/,/g, ''), 10) / 1024,
+                    cpuTime: 0
+                  });
+                }
+              });
+              allProcs.sort(function(a, b) {
+                return sortBy === 'cpu' ? (b.cpuTime - a.cpuTime) : (b.memBytes - a.memBytes);
+              });
+              for (let i = 0; i < Math.min(10, allProcs.length); i++) {
+                processes.push(allProcs[i]);
+              }
+            }
+          }
+        } else if (isElectron) {
+          // Linux/macOS: ps
+          const psOut = execSyncSafe('ps -eo pid,rss,vsz,pcpu,comm --sort=-rss | head -11');
+          if (psOut) {
+            const lines = psOut.trim().split(/\r?\n/);
+            for (let i = 1; i < lines.length; i++) {
+              const parts = lines[i].trim().split(/\s+/);
+              if (parts.length < 5) continue;
+              processes.push({
+                pid: parseInt(parts[0], 10),
+                name: parts.slice(4).join(' '),
+                memBytes: parseInt(parts[1], 10) * 1024,
+                memMB: parseInt(parts[1], 10) / 1024,
+                cpuTime: parseFloat(parts[3]) || 0
+              });
+            }
+          }
+        }
+
+        renderProcessTable(processes);
+        cachedHardwareInfo = cachedHardwareInfo || {};
+        cachedHardwareInfo.processes = processes;
+        if (processes.length > 0) {
+          log('进程列表已更新: ' + processes.length + ' 个进程', 'success');
+        } else {
+          log('未能获取进程列表', 'warn');
+        }
+        return processes;
+      } catch (e) {
+        log('获取进程列表失败: ' + e.message, 'error');
+        return [];
+      }
+    }
+
+    function renderProcessTable(processes) {
+      if (processes.length === 0) {
+        processTbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-tertiary); padding: 20px;">未获取到进程数据</td></tr>';
+        return;
+      }
+      let html = '';
+      processes.forEach(function(p, idx) {
+        const rankCls = idx === 0 ? 'top1' : (idx === 1 ? 'top2' : (idx === 2 ? 'top3' : ''));
+        const cpuStr = p.cpuTime > 0 ? p.cpuTime.toFixed(2) + ' s' : '-';
+        html += '<tr>' +
+          '<td><span class="rank-badge ' + rankCls + '">' + (idx + 1) + '</span></td>' +
+          '<td>' + escapeHtml(String(p.pid)) + '</td>' +
+          '<td style="font-family: var(--font-family);">' + escapeHtml(p.name) + '</td>' +
+          '<td>' + (p.memMB ? p.memMB.toFixed(2) + ' MB' : '-') + '</td>' +
+          '<td>' + cpuStr + '</td>' +
+          '</tr>';
+      });
+      processTbody.innerHTML = html;
+    }
+
+    // ===== 实时刷新 =====
+    function refreshRealtime() {
+      if (!isElectron || !osModule) return;
+
+      // CPU 使用率
+      const cpuSample = sampleCpuUsage();
+      realtimeData.cpuUsage = cpuSample.usage;
+      realtimeData.perCpuUsage = cpuSample.perCpu;
+      realtimeData.cpuFreq = cpuSample.freq;
+
+      // 内存
+      const total = osModule.totalmem();
+      const free = osModule.freemem();
+      const used = total - free;
+      realtimeData.memTotal = total;
+      realtimeData.memUsed = used;
+      realtimeData.memFree = free;
+      realtimeData.memPercent = total > 0 ? (used / total) * 100 : 0;
+
+      // 渲染 CPU 卡片
+      if (cachedHardwareInfo && cachedHardwareInfo.cpu) {
+        renderCpuCard(cachedHardwareInfo.cpu, cpuSample.usage, cpuSample.freq, cpuSample.perCpu);
+      }
+
+      // 渲染内存卡片
+      renderMemoryCard({
+        total: total,
+        used: used,
+        free: free,
+        percent: realtimeData.memPercent,
+        slots: (cachedHardwareInfo && cachedHardwareInfo.memory && cachedHardwareInfo.memory.slots) || ''
+      });
+
+      // 同步到 cachedHardwareInfo
+      cachedHardwareInfo = cachedHardwareInfo || {};
+      cachedHardwareInfo.realtime = {
+        timestamp: new Date().toISOString(),
+        cpuUsage: cpuSample.usage,
+        cpuFreq: cpuSample.freq,
+        memTotal: total,
+        memUsed: used,
+        memFree: free,
+        memPercent: realtimeData.memPercent
+      };
+
+      // 更新底部状态栏
+      updateStatusBar();
+    }
+
+    // ===== 完整检测 =====
+    function detectAll() {
+      if (isDetecting) {
+        log('已有检测任务正在运行', 'warn');
+        if (window.crowlToast) window.crowlToast('已有检测任务正在运行', 'warning');
+        return;
+      }
+      if (!isElectron) {
+        log('非 Electron 环境，无法执行硬件检测', 'error');
+        if (window.crowlToast) window.crowlToast('非 Electron 环境，无法执行硬件检测', 'error');
+        return;
+      }
+
+      log('开始硬件检测...', 'success');
+      isDetecting = true;
+      detectBtn.disabled = true;
+      statusIndicator.className = 'detecting-indicator';
+      statusText.textContent = '检测中...';
+      updateSbStatus('检测中...', 'detecting');
+
+      // 加载遮罩
+      let loadingClose = null;
+      if (window.crowlLoading) {
+        loadingClose = window.crowlLoading('正在检测硬件', '收集系统信息中…');
+      }
+
+      // 重置缓存
+      cachedHardwareInfo = {};
+
+      // 首次采样 CPU（建立基准）
+      sampleCpuUsage();
+      log('已建立 CPU 采样基准，等待 200ms 后再次采样...');
+
+      // 用 setTimeout 让 UI 有机会更新
+      setTimeout(function() {
+        try {
+          // 静态信息
+          detectOS();
+          detectCPU();
+          detectMemory();
+          detectDisk();
+          detectGPU();
+          detectMotherboard();
+          detectNetwork();
+          detectTemperature();
+          detectBattery();
+
+          // 二次采样 CPU（计算差值得出真实使用率）
+          refreshRealtime();
+
+          // 进程列表
+          const sortBy = document.querySelector('input[name="proc-sort"]:checked');
+          detectProcesses(sortBy ? sortBy.value : 'memory');
+
+          log('硬件检测全部完成！', 'success');
+          statusText.textContent = '检测完成';
+          if (window.crowlToast) window.crowlToast('硬件检测完成', 'success');
+          // 若偏好中已开启自动刷新，则自动启动
+          if (autoRefreshToggle.checked && !autoRefreshEnabled) {
+            startAutoRefresh();
+          }
+        } catch (e) {
+          log('检测过程中出现错误: ' + e.message, 'error');
+          if (window.crowlToast) window.crowlToast('检测出错: ' + e.message, 'error');
+        } finally {
+          isDetecting = false;
+          detectBtn.disabled = false;
+          if (loadingClose) loadingClose();
+          // 延迟恢复状态指示器
+          setTimeout(function() {
+            statusIndicator.className = 'idle-indicator';
+            if (autoRefreshEnabled) {
+              statusText.textContent = '自动刷新中';
+            } else {
+              statusText.textContent = '就绪';
+            }
+          }, 1500);
+        }
+      }, 200);
+    }
+
+    // ===== 自动刷新 =====
+    function startAutoRefresh() {
+      if (autoRefreshTimer) return;
+      autoRefreshEnabled = true;
+      autoRefreshTimer = setInterval(function() {
+        refreshRealtime();
+        // 进程列表每 6 秒刷新一次（避免太频繁）
+        if (Math.floor(Date.now() / 1000) % 3 === 0) {
+          const sortBy = document.querySelector('input[name="proc-sort"]:checked');
+          detectProcesses(sortBy ? sortBy.value : 'memory');
+        }
+        // 温度每 6 秒刷新
+        if (Math.floor(Date.now() / 1000) % 3 === 0) {
+          detectTemperature();
+        }
+        log('自动刷新: CPU ' + realtimeData.cpuUsage.toFixed(1) + '% · 内存 ' + realtimeData.memPercent.toFixed(1) + '%');
+      }, 2000);
+      statusIndicator.className = 'detecting-indicator';
+      statusText.textContent = '自动刷新中';
+      updateSbStatus('自动刷新中', 'active');
+      try { localStorage.setItem('cg.autoRefresh', '1'); } catch (e) {}
+      log('已开启自动刷新（每 2 秒）', 'success');
+      if (window.crowlToast) window.crowlToast('已开启自动刷新', 'info', { duration: 1500 });
+    }
+
+    function stopAutoRefresh() {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+      autoRefreshEnabled = false;
+      statusIndicator.className = 'idle-indicator';
+      statusText.textContent = '已停止自动刷新';
+      updateSbStatus('已停止', 'idle');
+      try { localStorage.setItem('cg.autoRefresh', '0'); } catch (e) {}
+      log('已停止自动刷新');
+      if (window.crowlToast) window.crowlToast('已停止自动刷新', 'info', { duration: 1500 });
+    }
+
+    // ===== 导出报告 =====
+    function buildReportObject() {
+      const report = {
+        generatedAt: new Date().toISOString(),
+        hostname: (osModule && osModule.hostname()) || '未知',
+        platform: (osModule && osModule.platform()) || '未知',
+        hardware: cachedHardwareInfo || {},
+        realtime: realtimeData
+      };
+      return report;
+    }
+
+    function buildTextReport() {
+      const lines = [];
+      const sep = '============================================================';
+      lines.push(sep);
+      lines.push('硬件检测报告 · 生成时间 ' + new Date().toLocaleString('zh-CN', { hour12: false }));
+      lines.push(sep);
+      lines.push('');
+
+      const hw = cachedHardwareInfo || {};
+
+      // OS
+      if (hw.os) {
+        lines.push('【操作系统】');
+        lines.push('  系统名称: ' + hw.os.name);
+        lines.push('  系统版本: ' + hw.os.version);
+        lines.push('  平台架构: ' + hw.os.arch);
+        lines.push('  主机名: ' + hw.os.hostname);
+        if (hw.os.installDate) lines.push('  安装时间: ' + hw.os.installDate);
+        if (hw.os.bootTime) lines.push('  启动时间: ' + hw.os.bootTime);
+        lines.push('');
+      }
+
+      // CPU
+      if (hw.cpu) {
+        lines.push('【CPU 处理器】');
+        lines.push('  型号: ' + hw.cpu.name);
+        lines.push('  物理核心: ' + hw.cpu.physicalCores + ' 核');
+        lines.push('  逻辑线程: ' + hw.cpu.logicalCores + ' 线程');
+        lines.push('  基础频率: ' + (hw.cpu.baseFreq ? hw.cpu.baseFreq + ' MHz' : '未知'));
+        if (hw.cpu.l2Cache) lines.push('  L2 缓存: ' + hw.cpu.l2Cache);
+        if (hw.cpu.l3Cache) lines.push('  L3 缓存: ' + hw.cpu.l3Cache);
+        if (hw.realtime) {
+          lines.push('  当前频率: ' + (hw.realtime.cpuFreq ? hw.realtime.cpuFreq.toFixed(0) + ' MHz' : '未知'));
+          lines.push('  使用率: ' + (hw.realtime.cpuUsage || 0).toFixed(2) + ' %');
+        }
+        lines.push('');
+      }
+
+      // 内存
+      if (hw.memory) {
+        lines.push('【内存】');
+        lines.push('  总容量: ' + formatGB(hw.memory.total));
+        lines.push('  已使用: ' + formatGB(hw.memory.used));
+        lines.push('  可用: ' + formatGB(hw.memory.free));
+        lines.push('  使用率: ' + (hw.memory.percent || 0).toFixed(2) + ' %');
+        if (hw.memory.slots) lines.push('  内存条: ' + hw.memory.slots);
+        lines.push('');
+      }
+
+      // 磁盘
+      if (hw.disk && hw.disk.partitions) {
+        lines.push('【磁盘分区】');
+        hw.disk.partitions.forEach(function(p) {
+          lines.push('  ' + p.device + ' ' + (p.label || '') + ' [' + p.filesystem + ']');
+          lines.push('    总容量: ' + (typeof p.total === 'number' ? formatGB(p.total) : p.total));
+          lines.push('    已用: ' + (typeof p.used === 'number' ? formatGB(p.used) : p.used));
+          lines.push('    可用: ' + (typeof p.free === 'number' ? formatGB(p.free) : p.free));
+          lines.push('    使用率: ' + (p.percent || 0).toFixed(2) + ' %');
+        });
+        lines.push('');
+      }
+
+      // GPU
+      if (hw.gpu && hw.gpu.gpus && hw.gpu.gpus.length > 0) {
+        lines.push('【GPU 显卡】');
+        hw.gpu.gpus.forEach(function(g, i) {
+          lines.push('  GPU ' + (i + 1) + ' (' + g.type + '):');
+          lines.push('    型号: ' + g.name);
+          lines.push('    显存: ' + g.vramTotal);
+          if (g.vramUsed && g.vramUsed !== '-') lines.push('    已用显存: ' + g.vramUsed);
+          lines.push('    驱动版本: ' + g.driverVersion);
+          if (g.temperature && g.temperature !== '-') lines.push('    温度: ' + g.temperature);
+          if (g.utilization && g.utilization !== '-') lines.push('    使用率: ' + g.utilization);
+        });
+        lines.push('');
+      }
+
+      // 主板
+      if (hw.motherboard) {
+        lines.push('【主板 / BIOS】');
+        lines.push('  制造商: ' + hw.motherboard.manufacturer);
+        lines.push('  型号: ' + hw.motherboard.product);
+        if (hw.motherboard.version) lines.push('  版本: ' + hw.motherboard.version);
+        if (hw.motherboard.biosManufacturer) lines.push('  BIOS 厂商: ' + hw.motherboard.biosManufacturer);
+        if (hw.motherboard.biosVersion) lines.push('  BIOS 版本: ' + hw.motherboard.biosVersion);
+        if (hw.motherboard.biosDate) lines.push('  BIOS 日期: ' + hw.motherboard.biosDate);
+        lines.push('');
+      }
+
+      // 网络
+      if (hw.network && hw.network.interfaces) {
+        lines.push('【网络】');
+        hw.network.interfaces.forEach(function(iface) {
+          lines.push('  接口: ' + iface.name);
+          if (iface.mac) lines.push('    MAC: ' + iface.mac);
+          if (iface.ipv4) lines.push('    IPv4: ' + iface.ipv4);
+          if (iface.ipv4Mask) lines.push('    子网掩码: ' + iface.ipv4Mask);
+          if (iface.ipv6) lines.push('    IPv6: ' + iface.ipv6);
+          if (iface.gateway) lines.push('    网关: ' + iface.gateway);
+          if (iface.dns) lines.push('    DNS: ' + iface.dns);
+        });
+        lines.push('');
+      }
+
+      // 温度
+      if (hw.temperature && hw.temperature.sensors && hw.temperature.sensors.length > 0) {
+        lines.push('【温度监控】');
+        hw.temperature.sensors.forEach(function(s) {
+          lines.push('  ' + s.name + ': ' + s.value + ' (' + s.source + ')');
+        });
+        lines.push('');
+      }
+
+      // 电池
+      if (hw.battery && hw.battery.battery) {
+        lines.push('【电池】');
+        lines.push('  电量: ' + hw.battery.battery.charge + ' %');
+        lines.push('  状态: ' + hw.battery.battery.status);
+        if (hw.battery.battery.remainTime) lines.push('  剩余时间: ' + hw.battery.battery.remainTime);
+        lines.push('');
+      } else {
+        lines.push('【电池】未检测到电池');
+        lines.push('');
+      }
+
+      // 进程
+      if (hw.processes && hw.processes.length > 0) {
+        lines.push('【进程列表 · Top 10】');
+        hw.processes.forEach(function(p, i) {
+          lines.push('  ' + (i + 1) + '. PID ' + p.pid + ' · ' + p.name + ' · 内存 ' + (p.memMB ? p.memMB.toFixed(2) + ' MB' : '-') + ' · CPU ' + (p.cpuTime ? p.cpuTime.toFixed(2) + 's' : '-'));
+        });
+        lines.push('');
+      }
+
+      lines.push(sep);
+      lines.push('报告结束');
+      return lines.join('\n');
+    }
+
+    function exportTxtReport() {
+      if (!cachedHardwareInfo) {
+        log('请先执行硬件检测', 'warn');
+        return;
+      }
+      const text = buildTextReport();
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+
+      // 优先用 Electron 保存对话框
+      if (isElectron) {
+        try {
+          const fs = require('fs');
+          const path = require('path');
+          const osHomedir = require('os').homedir();
+          const defaultName = 'hardware_report_' + timestamp + '.txt';
+          let savePath = path.join(osHomedir, 'Downloads', defaultName);
+          // 尝试调用 dialog（remote 不可用时降级）
+          let dialog = null;
+          try {
+            const remote = require('electron').remote;
+            if (remote && remote.dialog) dialog = remote.dialog;
+          } catch (e) {}
+          // 也尝试用 @electron/remote
+          if (!dialog) {
+            try {
+              dialog = require('@electron/remote').dialog;
+            } catch (e) {}
+          }
+          if (dialog && dialog.showSaveDialog) {
+            dialog.showSaveDialog({
+              title: '导出硬件检测报告 (TXT)',
+              defaultPath: defaultName,
+              filters: [{ name: '文本文件', extensions: ['txt'] }, { name: '所有文件', extensions: ['*'] }]
+            }).then(function(result) {
+              if (result.canceled || !result.filePath) {
+                log('用户取消保存', 'info');
+                if (window.crowlToast) window.crowlToast('已取消导出', 'info', { duration: 1500 });
+                return;
+              }
+              fs.writeFileSync(result.filePath, text, 'utf-8');
+              log('TXT 报告已导出: ' + result.filePath, 'success');
+              if (window.crowlToast) window.crowlToast('TXT 报告已导出', 'success');
+            }).catch(function(e) {
+              log('保存失败: ' + e.message, 'error');
+              if (window.crowlToast) window.crowlToast('保存失败: ' + e.message, 'error');
+            });
+            return;
+          }
+          // 无 dialog 时直接写入 Downloads
+          fs.writeFileSync(savePath, text, 'utf-8');
+          log('TXT 报告已导出: ' + savePath, 'success');
+          if (window.crowlToast) window.crowlToast('TXT 报告已导出', 'success');
+          return;
+        } catch (e) {
+          log('Electron 保存失败，降级浏览器下载: ' + e.message, 'warn');
+        }
+      }
+      // 浏览器降级
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'hardware_report_' + timestamp + '.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      log('TXT 报告已下载（浏览器降级）', 'success');
+      if (window.crowlToast) window.crowlToast('TXT 报告已下载', 'success');
+    }
+
+    function exportJsonReport() {
+      if (!cachedHardwareInfo) {
+        log('请先执行硬件检测', 'warn');
+        return;
+      }
+      const report = buildReportObject();
+      const json = JSON.stringify(report, null, 2);
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+
+      if (isElectron) {
+        try {
+          const fs = require('fs');
+          const path = require('path');
+          const osHomedir = require('os').homedir();
+          const defaultName = 'hardware_report_' + timestamp + '.json';
+          let savePath = path.join(osHomedir, 'Downloads', defaultName);
+          let dialog = null;
+          try {
+            const remote = require('electron').remote;
+            if (remote && remote.dialog) dialog = remote.dialog;
+          } catch (e) {}
+          if (!dialog) {
+            try {
+              dialog = require('@electron/remote').dialog;
+            } catch (e) {}
+          }
+          if (dialog && dialog.showSaveDialog) {
+            dialog.showSaveDialog({
+              title: '导出硬件检测报告 (JSON)',
+              defaultPath: defaultName,
+              filters: [{ name: 'JSON 文件', extensions: ['json'] }, { name: '所有文件', extensions: ['*'] }]
+            }).then(function(result) {
+              if (result.canceled || !result.filePath) {
+                log('用户取消保存', 'info');
+                if (window.crowlToast) window.crowlToast('已取消导出', 'info', { duration: 1500 });
+                return;
+              }
+              fs.writeFileSync(result.filePath, json, 'utf-8');
+              log('JSON 报告已导出: ' + result.filePath, 'success');
+              if (window.crowlToast) window.crowlToast('JSON 报告已导出', 'success');
+            }).catch(function(e) {
+              log('保存失败: ' + e.message, 'error');
+              if (window.crowlToast) window.crowlToast('保存失败: ' + e.message, 'error');
+            });
+            return;
+          }
+          fs.writeFileSync(savePath, json, 'utf-8');
+          log('JSON 报告已导出: ' + savePath, 'success');
+          if (window.crowlToast) window.crowlToast('JSON 报告已导出', 'success');
+          return;
+        } catch (e) {
+          log('Electron 保存失败，降级浏览器下载: ' + e.message, 'warn');
+        }
+      }
+      // 浏览器降级
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'hardware_report_' + timestamp + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      log('JSON 报告已下载（浏览器降级）', 'success');
+      if (window.crowlToast) window.crowlToast('JSON 报告已下载', 'success');
+    }
+
+    // ===== 事件绑定 =====
+    detectBtn.addEventListener('click', function() {
+      detectAll();
+    });
+
+    refreshBtn.addEventListener('click', function() {
+      if (!isElectron) {
+        log('非 Electron 环境，无法刷新', 'warn');
+        if (window.crowlToast) window.crowlToast('非 Electron 环境，无法刷新', 'warning');
+        return;
+      }
+      if (!cachedHardwareInfo) {
+        log('请先执行完整检测', 'warn');
+        if (window.crowlToast) window.crowlToast('请先执行完整检测', 'warning');
+        return;
+      }
+      refreshRealtime();
+      const sortBy = document.querySelector('input[name="proc-sort"]:checked');
+      detectProcesses(sortBy ? sortBy.value : 'memory');
+      detectTemperature();
+      log('实时数据已刷新', 'success');
+      if (window.crowlToast) window.crowlToast('实时数据已刷新', 'success', { duration: 1500 });
+    });
+
+    exportTxtBtn.addEventListener('click', exportTxtReport);
+    exportJsonBtn.addEventListener('click', exportJsonReport);
+
+    autoRefreshToggle.addEventListener('change', function(e) {
+      if (e.target.checked) {
+        if (!cachedHardwareInfo) {
+          log('请先执行完整检测，再开启自动刷新', 'warn');
+          e.target.checked = false;
+          return;
+        }
+        startAutoRefresh();
+      } else {
+        stopAutoRefresh();
+      }
+    });
+
+    refreshProcessBtn.addEventListener('click', function() {
+      const sortBy = document.querySelector('input[name="proc-sort"]:checked');
+      detectProcesses(sortBy ? sortBy.value : 'memory');
+    });
+
+    // 排序切换
+    document.querySelectorAll('input[name="proc-sort"]').forEach(function(radio) {
+      radio.addEventListener('change', function(e) {
+        detectProcesses(e.target.value);
+      });
+    });
+
+    logClearBtn.addEventListener('click', function() {
+      logContent.innerHTML = '';
+      log('日志已清空');
+    });
+
+    // 快捷键
+    document.addEventListener('keydown', function(e) {
+      const tag = e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const ctrl = e.ctrlKey || e.metaKey;
+      // Ctrl+R 刷新实时数据
+      if (ctrl && e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        if (cachedHardwareInfo) {
+          refreshRealtime();
+          log('实时数据已刷新（Ctrl+R）');
+          if (window.crowlToast) window.crowlToast('实时数据已刷新', 'success', { duration: 1500 });
+        } else {
+          detectAll();
+        }
+        return;
+      }
+      // Ctrl+S 导出 TXT 报告
+      if (ctrl && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        exportTxtReport();
+        return;
+      }
+      switch (e.code) {
+        case 'F5':
+          e.preventDefault();
+          if (cachedHardwareInfo) {
+            refreshRealtime();
+            log('实时数据已刷新（F5）');
+          } else {
+            detectAll();
+          }
+          break;
+        case 'Escape':
+          if (autoRefreshEnabled) {
+            autoRefreshToggle.checked = false;
+            stopAutoRefresh();
+          }
+          break;
+      }
+    });
+
+    /* ============================================================
+     * UI 增强：底部状态栏 / 右键菜单 / 拖放 / Resize / 帮助注册
+     * ============================================================ */
+
+    // ---------- 底部状态栏更新 ----------
+    const sbStatusText = document.getElementById('cg-sb-status-text');
+    const sbDot = document.getElementById('cg-sb-dot');
+    const sbCpu = document.getElementById('cg-sb-cpu');
+    const sbCpuTemp = document.getElementById('cg-sb-cputemp');
+    const sbMem = document.getElementById('cg-sb-mem');
+    const sbDisk = document.getElementById('cg-sb-disk');
+    const sbGpu = document.getElementById('cg-sb-gpu');
+    const sbTime = document.getElementById('cg-sb-time');
+
+    function updateSbStatus(text, state) {
+      if (sbStatusText) sbStatusText.textContent = text;
+      if (sbDot) {
+        sbDot.className = 'status-dot ' + (
+          state === 'detecting' ? 'status-warning' :
+          state === 'active' ? 'status-online' :
+          state === 'error' ? 'status-error' : 'status-idle'
+        );
+      }
+    }
+
+    function updateStatusBar() {
+      if (sbCpu) {
+        sbCpu.textContent = 'CPU: ' + (realtimeData.cpuUsage ? realtimeData.cpuUsage.toFixed(1) + '%' : '--');
+      }
+      if (sbCpuTemp) {
+        sbCpuTemp.textContent = 'CPU 温度: ' + (realtimeData.cpuTemp ? realtimeData.cpuTemp.toFixed(1) + '°C' : '--');
+      }
+      if (sbMem) {
+        sbMem.textContent = '内存: ' + (realtimeData.memPercent ? realtimeData.memPercent.toFixed(1) + '%' : '--');
+      }
+      // 磁盘使用率（取主盘）
+      if (sbDisk && cachedHardwareInfo && cachedHardwareInfo.disk) {
+        const disks = cachedHardwareInfo.disk;
+        if (Array.isArray(disks) && disks.length > 0) {
+          const d = disks[0];
+          if (d && d.total && d.total > 0) {
+            const pct = ((d.total - (d.free || 0)) / d.total * 100).toFixed(1);
+            sbDisk.textContent = '磁盘: ' + pct + '%';
+          }
+        }
+      }
+      // GPU 名称
+      if (sbGpu && cachedHardwareInfo && cachedHardwareInfo.gpu) {
+        const gpu = cachedHardwareInfo.gpu;
+        let gpuText = '--';
+        if (Array.isArray(gpu) && gpu.length > 0 && gpu[0].name) {
+          gpuText = gpu[0].name.length > 24 ? gpu[0].name.substring(0, 24) + '…' : gpu[0].name;
+        } else if (gpu.name) {
+          gpuText = gpu.name.length > 24 ? gpu.name.substring(0, 24) + '…' : gpu.name;
+        }
+        sbGpu.textContent = 'GPU: ' + gpuText;
+      }
+      if (sbTime) {
+        sbTime.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      }
+    }
+
+    // 状态栏时钟（每秒更新）
+    setInterval(function() {
+      if (sbTime) sbTime.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    }, 1000);
+
+    // ---------- 右键菜单 ----------
+    let ctxMenu = null;
+    function showContextMenu(x, y) {
+      hideContextMenu();
+      ctxMenu = document.createElement('div');
+      ctxMenu.className = 'cg-ctx-menu';
+      const items = [
+        { label: '检测硬件', action: function() { detectAll(); } },
+        { label: '刷新实时数据', action: function() { refreshBtn.click(); } },
+        { sep: true },
+        { label: '导出 TXT 报告', action: function() { exportTxtReport(); } },
+        { label: '导出 JSON 报告', action: function() { exportJsonReport(); } },
+        { sep: true },
+        { label: autoRefreshEnabled ? '停止自动刷新' : '开启自动刷新', disabled: !cachedHardwareInfo && !autoRefreshEnabled, action: function() {
+          autoRefreshToggle.checked = !autoRefreshEnabled;
+          autoRefreshToggle.dispatchEvent(new Event('change'));
+        } },
+        { sep: true },
+        { label: '清空日志', action: function() { logClearBtn.click(); } },
+        { label: '帮助 (F1)', action: function() { if (window.crowlHelp) window.crowlHelp(); } }
+      ];
+      items.forEach(function(it) {
+        if (it.sep) {
+          const sep = document.createElement('div');
+          sep.className = 'cg-ctx-sep';
+          ctxMenu.appendChild(sep);
+          return;
+        }
+        const el = document.createElement('div');
+        el.className = 'cg-ctx-item' + (it.disabled ? ' disabled' : '');
+        el.textContent = it.label;
+        if (!it.disabled) {
+          el.addEventListener('click', function() { hideContextMenu(); it.action(); });
+        }
+        ctxMenu.appendChild(el);
+      });
+      document.body.appendChild(ctxMenu);
+      const rect = ctxMenu.getBoundingClientRect();
+      const px = Math.min(x, window.innerWidth - rect.width - 4);
+      const py = Math.min(y, window.innerHeight - rect.height - 4);
+      ctxMenu.style.left = px + 'px';
+      ctxMenu.style.top = py + 'px';
+    }
+    function hideContextMenu() {
+      if (ctxMenu && ctxMenu.parentNode) ctxMenu.parentNode.removeChild(ctxMenu);
+      ctxMenu = null;
+    }
+    document.addEventListener('contextmenu', function(e) {
+      // 在 hw-container 内右键时弹出菜单
+      if (e.target.closest('.hw-container')) {
+        e.preventDefault();
+        showContextMenu(e.clientX, e.clientY);
+      }
+    });
+    document.addEventListener('click', function(e) {
+      if (ctxMenu && !ctxMenu.contains(e.target)) hideContextMenu();
+    });
+
+    // ---------- 拖放支持（导入 JSON 报告）----------
+    document.addEventListener('dragover', function(e) {
+      e.preventDefault();
+    });
+    document.addEventListener('drop', function(e) {
+      e.preventDefault();
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (!files || files.length === 0) return;
+      const file = files[0];
+      const name = file.name || '';
+      if (!name.toLowerCase().endsWith('.json')) {
+        if (window.crowlToast) window.crowlToast('仅支持拖放 .json 报告文件', 'warning');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        try {
+          const report = JSON.parse(ev.target.result);
+          if (report && report.hardware) {
+            cachedHardwareInfo = report.hardware;
+            if (report.realtime) {
+              Object.assign(realtimeData, report.realtime);
+            }
+            // 渲染支持的卡片（CPU/内存/GPU/磁盘/网络有独立渲染函数）
+            try { renderCpuCard(report.hardware.cpu, realtimeData.cpuUsage, realtimeData.cpuFreq, realtimeData.perCpuUsage); } catch (_) {}
+            try { renderMemoryCard(report.hardware.memory); } catch (_) {}
+            try { renderGpuCard(report.hardware.gpu); } catch (_) {}
+            try { renderDiskCard(report.hardware.disk); } catch (_) {}
+            try { renderNetworkCard(report.hardware.network); } catch (_) {}
+            updateStatusBar();
+            log('已从 ' + name + ' 导入硬件报告', 'success');
+            if (window.crowlToast) window.crowlToast('已导入报告: ' + name, 'success');
+          } else {
+            if (window.crowlToast) window.crowlToast('无效的硬件报告文件', 'error');
+          }
+        } catch (err) {
+          log('解析 JSON 失败: ' + err.message, 'error');
+          if (window.crowlToast) window.crowlToast('解析 JSON 失败', 'error');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // ---------- ResizeObserver ----------
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(function() {
+        // 触发卡片重新布局（如有需要）
+        updateStatusBar();
+      });
+      ro.observe(document.querySelector('.hw-container'));
+    }
+    window.addEventListener('resize', updateStatusBar);
+
+    // ---------- 帮助注册（typeof 重试机制）----------
+    function registerHelp() {
+      if (typeof window.crowlRegisterHelp !== 'function') {
+        setTimeout(registerHelp, 200);
+        return;
+      }
+      window.crowlRegisterHelp({
+        title: '硬件检测器 · 帮助',
+        about: {
+          name: '硬件检测器',
+          version: '1.0',
+          description: '基于 Node.js os / child_process / WMI / PowerShell 的硬件信息检测工具，支持 CPU、内存、GPU、主板、磁盘、网络、电池、温度、进程列表的实时监控与报告导出。',
+          author: 'Crowl Studio',
+          links: []
+        },
+        sections: [
+          {
+            title: '快捷键',
+            body: '',
+            shortcuts: [
+              { action: '打开帮助', keys: 'F1', keysHtml: '<kbd>F1</kbd>' },
+              { action: '刷新实时数据', keys: 'F5 / Ctrl+R', keysHtml: '<kbd>F5</kbd> / <kbd>Ctrl</kbd>+<kbd>R</kbd>' },
+              { action: '导出 TXT 报告', keys: 'Ctrl+S', keysHtml: '<kbd>Ctrl</kbd>+<kbd>S</kbd>' },
+              { action: '停止自动刷新', keys: 'Esc', keysHtml: '<kbd>Esc</kbd>' },
+              { action: '右键菜单', keys: '右键', keysHtml: '<kbd>右键</kbd>' }
+            ]
+          },
+          {
+            title: '使用提示',
+            body: '<ul><li>点击「检测硬件」执行完整硬件检测（约 1-3 秒）</li><li>开启「自动刷新」后每 2 秒更新 CPU/内存数据，偏好会被记忆</li><li>支持拖放之前导出的 .json 报告文件重新查看</li><li>底部状态栏实时显示 CPU 温度、内存与磁盘使用率</li><li>右键页面任意位置可调出快捷菜单</li></ul>'
+          }
+        ]
+      });
+    }
+    registerHelp();
+
+    // ===== 初始化 =====
+    function init() {
+      // 探测 Electron 环境
+      try {
+        if (typeof require === 'function') {
+          osModule = require('os');
+          childProcess = require('child_process');
+          isElectron = true;
+          isWin = (typeof process !== 'undefined' && process.platform === 'win32');
+          log('Electron 环境检测成功 · os + child_process 已就绪', 'success');
+          log('操作系统: ' + (isWin ? 'Windows' : process.platform));
+        } else {
+          isElectron = false;
+          log('非 Electron 环境，仅可查看 UI · 检测功能不可用', 'warn');
+        }
+      } catch (e) {
+        isElectron = false;
+        log('Node 模块加载失败: ' + e.message + ' · 检测功能不可用', 'error');
+      }
+
+      // 初始化 UI
+      statusIndicator.className = 'idle-indicator';
+      statusText.textContent = isElectron ? '就绪 · 点击「检测硬件」开始' : '非 Electron 环境';
+      updateSbStatus(isElectron ? '就绪' : '非 Electron 环境', 'idle');
+
+      // 恢复自动刷新偏好（仅恢复勾选状态，实际启动需先检测）
+      try {
+        if (localStorage.getItem('cg.autoRefresh') === '1') {
+          autoRefreshToggle.checked = true;
+        }
+      } catch (e) {}
+
+      log('硬件检测器初始化完成');
+    }
+
+    init();
+  </script>
+</body>
+</html>

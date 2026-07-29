@@ -1,0 +1,2246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>函数绘制器</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <script src="../frontend/titlebar.js"></script>
+  <script src="../frontend/click-sound.js"></script>
+  <style>
+    /* ============================================================
+     * 函数绘制器 - 专属样式
+     * 设计风格：浅蓝白配色 · 浅色极简风 · 科技感
+     * ============================================================ */
+
+    body {
+      padding-top: 36px;
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    /* 主布局：左侧栏 + 右侧画布 + 底部工具栏 */
+    .plotter-layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      grid-template-rows: 1fr auto;
+      height: calc(100vh - 36px - 24px);
+      gap: 12px;
+      padding: 12px;
+    }
+
+    /* ---------- 左侧栏 ---------- */
+    .sidebar {
+      grid-row: 1 / 3;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .panel-title::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: var(--primary);
+      border-radius: 50%;
+      box-shadow: 0 0 6px var(--primary-glow);
+      flex-shrink: 0;
+    }
+
+    /* 绘图模式选择器 */
+    .mode-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 4px;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+    }
+    .mode-btn {
+      padding: 7px 4px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-radius: 6px;
+      transition: all 0.2s;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+    }
+    .mode-btn.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+    }
+    .mode-btn:not(.active):hover {
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+    }
+
+    /* 输入区域 */
+    .expr-input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .expr-field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .expr-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      min-width: 42px;
+      font-family: var(--font-mono);
+    }
+    .expr-input {
+      flex: 1;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .expr-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+
+    /* 范围设置网格 */
+    .range-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .range-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .range-item label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .range-input {
+      padding: 6px 8px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .range-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+
+    /* 预设函数库 */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 5px;
+    }
+    .preset-btn {
+      padding: 6px 4px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+      font-weight: 500;
+    }
+    .preset-btn:hover {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+      transform: translateY(-1px);
+    }
+
+    /* 函数列表 */
+    .func-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .func-list:empty::after {
+      content: '暂无函数，请添加';
+      display: block;
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      padding: 16px 0;
+    }
+    .func-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      transition: all 0.15s;
+    }
+    .func-item:hover {
+      border-color: var(--primary-light);
+      box-shadow: var(--shadow-sm);
+    }
+    .func-item.hidden-func {
+      opacity: 0.5;
+    }
+    .func-color-swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      cursor: pointer;
+      border: 2px solid var(--bg-main);
+      box-shadow: 0 0 0 1px var(--border);
+      flex-shrink: 0;
+      transition: transform 0.15s;
+    }
+    .func-color-swatch:hover {
+      transform: scale(1.15);
+    }
+    .func-expr {
+      flex: 1;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .func-type-badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .func-type-badge.type-fn { background: var(--primary-bg); color: var(--primary-dark); }
+    .func-type-badge.type-para { background: var(--accent-bg); color: var(--accent); }
+    .func-type-badge.type-polar { background: var(--warning-light); color: var(--warning); }
+
+    .func-actions {
+      display: flex;
+      gap: 3px;
+    }
+    .icon-btn {
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      background: transparent;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      border-radius: 5px;
+      transition: all 0.15s;
+      padding: 0;
+    }
+    .icon-btn:hover {
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+    }
+    .icon-btn.danger:hover {
+      background: var(--error-light);
+      color: var(--error);
+    }
+    .icon-btn svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* 添加函数按钮 */
+    .add-func-btn {
+      width: 100%;
+      padding: 9px;
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: var(--shadow-sm);
+    }
+    .add-func-btn:hover {
+      box-shadow: var(--shadow-glow);
+      transform: translateY(-1px);
+    }
+    .add-func-btn:active {
+      transform: translateY(0);
+    }
+
+    /* 复选框行 */
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+    .check-row input[type="checkbox"] {
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* ---------- 右侧画布区 ---------- */
+    .canvas-area {
+      position: relative;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    #plot-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    #plot-canvas.dragging {
+      cursor: grabbing;
+    }
+
+    /* 坐标提示框 */
+    .coord-tooltip {
+      position: absolute;
+      padding: 5px 10px;
+      background: rgba(30, 41, 59, 0.92);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      border-radius: 6px;
+      pointer-events: none;
+      z-index: 10;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(4px);
+      display: none;
+    }
+
+    /* 画布右上角信息 */
+    .canvas-info {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      padding: 5px 10px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      backdrop-filter: blur(6px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* ---------- 底部工具栏 ---------- */
+    .bottom-bar {
+      grid-column: 2;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+    }
+    .coord-display {
+      flex: 1;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .coord-display span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .coord-display .coord-label {
+      color: var(--text-tertiary);
+      font-weight: 600;
+    }
+    .coord-display .coord-val {
+      color: var(--primary-dark);
+      font-weight: 600;
+      min-width: 60px;
+    }
+
+    .bottom-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s;
+      background: var(--bg-main);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .bottom-btn:hover {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+    .bottom-btn.primary {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--text-inverse);
+      border-color: transparent;
+    }
+    .bottom-btn.primary:hover {
+      box-shadow: var(--shadow-glow);
+    }
+    .bottom-btn svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    /* 状态消息 */
+    .status-msg {
+      position: fixed;
+      bottom: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      background: rgba(30, 41, 59, 0.92);
+      color: #FFFFFF;
+      font-size: 12px;
+      border-radius: 20px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(6px);
+      z-index: 1000;
+      opacity: 0;
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+    }
+    .status-msg.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-4px);
+    }
+    .status-msg.error {
+      background: rgba(239, 68, 68, 0.95);
+    }
+    .status-msg.success {
+      background: rgba(16, 185, 129, 0.95);
+    }
+
+    /* 颜色选择器隐藏 */
+    .color-picker-hidden {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    /* ---------- 状态栏（页面级微调，主体样式来自 crowl-ui.css） ---------- */
+    .crowl-statusbar .sb-label { color: var(--text-tertiary); margin-right: 2px; }
+    .crowl-statusbar .sb-divider {
+      width: 1px; height: 12px;
+      background: var(--border-light);
+    }
+    .crowl-statusbar .sb-coord,
+    .crowl-statusbar .sb-domain {
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+    }
+    .crowl-statusbar .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .crowl-statusbar .status-dot.idle { background: #94A3B8; }
+    .crowl-statusbar .status-dot.done { background: var(--success); }
+    .crowl-statusbar .status-dot.error { background: var(--error); }
+
+    /* ---------- 最近输入面板 ---------- */
+    .recent-exprs {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .recent-exprs .recent-chip {
+      padding: 6px 8px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .recent-exprs .recent-chip:hover {
+      background: var(--primary-bg);
+      border-color: var(--primary-light);
+      color: var(--primary-dark);
+    }
+    .recent-exprs .recent-chip .recent-mode {
+      font-size: 9px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      margin-right: 5px;
+      background: var(--bg-tertiary);
+      color: var(--text-tertiary);
+      font-weight: 600;
+    }
+
+    /* 响应式 */
+    @media (max-width: 900px) {
+      .plotter-layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr auto;
+      }
+      .sidebar {
+        grid-row: 1;
+        max-height: 40vh;
+      }
+      .canvas-area {
+        grid-row: 2;
+      }
+      .bottom-bar {
+        grid-column: 1;
+      }
+    }
+  </style>
+  <!-- 鏂板锛氱粺涓€璁捐绯荤粺 + 鍔ㄧ敾澧炲己 + 鍏变韩 UI 缁勪欢 -->
+  <link rel="stylesheet" href="../frontend/crowl-design-system.css">
+  <script src="../frontend/crowl-animations.js"></script>
+</head>
+<body>
+  <!-- 主布局 -->
+  <div class="plotter-layout">
+    <!-- ========== 左侧栏 ========== -->
+    <div class="sidebar">
+      <!-- 绘图模式选择 -->
+      <div class="panel">
+        <div class="panel-title">绘图模式</div>
+        <div class="mode-selector">
+          <button class="mode-btn active" data-mode="function" type="button">函数 y=f(x)</button>
+          <button class="mode-btn" data-mode="parametric" type="button">参数方程</button>
+          <button class="mode-btn" data-mode="polar" type="button">极坐标</button>
+        </div>
+      </div>
+
+      <!-- 函数输入 -->
+      <div class="panel">
+        <div class="panel-title">表达式输入</div>
+        <div class="expr-input-group" id="expr-input-area">
+          <!-- 函数模式输入 -->
+          <div class="expr-field" id="input-function">
+            <span class="expr-label">y =</span>
+            <input type="text" class="expr-input" id="expr-fn" placeholder="例如: sin(x)" value="sin(x)">
+          </div>
+          <!-- 参数方程模式输入 -->
+          <div class="expr-field" id="input-parametric" style="display:none;">
+            <span class="expr-label">x(t)=</span>
+            <input type="text" class="expr-input" id="expr-px" placeholder="例如: cos(t)" value="cos(t)">
+          </div>
+          <div class="expr-field" id="input-parametric2" style="display:none;">
+            <span class="expr-label">y(t)=</span>
+            <input type="text" class="expr-input" id="expr-py" placeholder="例如: sin(t)" value="sin(t)">
+          </div>
+          <!-- 极坐标模式输入 -->
+          <div class="expr-field" id="input-polar" style="display:none;">
+            <span class="expr-label">r(θ)=</span>
+            <input type="text" class="expr-input" id="expr-polar" placeholder="例如: cos(2*t)" value="cos(2*t)">
+          </div>
+        </div>
+        <button class="add-func-btn" id="add-func-btn" type="button">+ 添加到列表</button>
+      </div>
+
+      <!-- 坐标范围 -->
+      <div class="panel">
+        <div class="panel-title">坐标范围</div>
+        <div class="range-grid">
+          <div class="range-item">
+            <label>x 最小值</label>
+            <input type="number" class="range-input" id="x-min" value="-10" step="any">
+          </div>
+          <div class="range-item">
+            <label>x 最大值</label>
+            <input type="number" class="range-input" id="x-max" value="10" step="any">
+          </div>
+          <div class="range-item">
+            <label>y 最小值</label>
+            <input type="number" class="range-input" id="y-min" value="-5" step="any">
+          </div>
+          <div class="range-item">
+            <label>y 最大值</label>
+            <input type="number" class="range-input" id="y-max" value="5" step="any">
+          </div>
+        </div>
+        <div style="margin-top:10px; display:flex; gap:8px;">
+          <label class="check-row" style="flex:1;">
+            <input type="checkbox" id="auto-y" checked>
+            <span>自动 Y 范围</span>
+          </label>
+          <label class="check-row" style="flex:1;">
+            <input type="checkbox" id="show-grid" checked>
+            <span>显示网格</span>
+          </label>
+        </div>
+        <!-- 参数范围（仅参数方程/极坐标时显示） -->
+        <div id="param-range" style="display:none; margin-top:10px;">
+          <div class="range-grid">
+            <div class="range-item">
+              <label id="param-min-label">t 最小值</label>
+              <input type="number" class="range-input" id="t-min" value="0" step="any">
+            </div>
+            <div class="range-item">
+              <label id="param-max-label">t 最大值</label>
+              <input type="number" class="range-input" id="t-max" value="6.283185307179586" step="any">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 预设函数库 -->
+      <div class="panel">
+        <div class="panel-title">预设函数库</div>
+        <div class="preset-grid" id="preset-grid"></div>
+      </div>
+
+      <!-- 函数列表 -->
+      <div class="panel">
+        <div class="panel-title">函数列表</div>
+        <div class="func-list" id="func-list"></div>
+      </div>
+
+      <!-- 最近输入（localStorage 保留最近 5 个） -->
+      <div class="panel">
+        <div class="panel-title">最近输入</div>
+        <div class="recent-exprs" id="recent-exprs"></div>
+      </div>
+    </div>
+
+    <!-- ========== 右侧画布区 ========== -->
+    <div class="canvas-area">
+      <canvas id="plot-canvas"></canvas>
+      <div class="coord-tooltip" id="coord-tooltip"></div>
+      <div class="canvas-info" id="canvas-info">就绪</div>
+    </div>
+
+    <!-- ========== 底部工具栏 ========== -->
+    <div class="bottom-bar">
+      <div class="coord-display">
+        <span><span class="coord-label">x:</span><span class="coord-val" id="mouse-x">—</span></span>
+        <span><span class="coord-label">y:</span><span class="coord-val" id="mouse-y">—</span></span>
+      </div>
+      <button class="bottom-btn" id="reset-zoom-btn" type="button">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0110.243-4.243M14 8A6 6 0 013.757 12.243M14 2v4h-4M2 14v-4h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        重置视图
+      </button>
+      <button class="bottom-btn primary" id="export-btn" type="button">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M8 2v8m0 0l-3-3m3 3l3-3M2 12v2h12v-2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        导出 PNG
+      </button>
+    </div>
+  </div>
+
+  <!-- ============ 状态栏 ============ -->
+  <div class="crowl-statusbar" id="statusbar">
+    <div class="crowl-statusbar-item">
+      <span class="status-dot idle" id="sb-dot"></span>
+      <span class="sb-label">状态：</span><span id="sb-status">就绪</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">函数：</span><span id="sb-count">0 个</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">坐标：</span><span class="sb-coord" id="sb-coord">—</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">缩放：</span><span id="sb-zoom">1.00×</span>
+    </div>
+    <div class="sb-divider"></div>
+    <div class="crowl-statusbar-item">
+      <span class="sb-label">范围：</span><span class="sb-domain" id="sb-domain">—</span>
+    </div>
+    <div class="crowl-statusbar-spacer"></div>
+    <div class="crowl-statusbar-item">
+      <span style="color:var(--text-tertiary)">F1 帮助 · Ctrl+S 导出 · Ctrl+R 重置 · Esc 清除</span>
+    </div>
+  </div>
+
+  <!-- 状态消息 -->
+  <div class="status-msg" id="status-msg"></div>
+
+  <script>
+  /* ============================================================
+   * 函数绘制器 - 核心逻辑
+   * 支持：函数/参数方程/极坐标 · 多函数 · 缩放平移 · 导出PNG
+   * ============================================================ */
+  (function () {
+    'use strict';
+
+    // ========== 日志函数 ==========
+    function log(action, detail) {
+      const ts = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      console.log(`[函数绘制器][${ts}] ${action}: ${detail || ''}`);
+    }
+    function logError(action, err) {
+      const ts = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      console.error(`[函数绘制器][${ts}][错误] ${action}:`, err);
+    }
+
+    log('启动', '函数绘制器初始化中...');
+
+    // ========== 数学作用域 ==========
+    var MATH_SCOPE = {
+      sin: Math.sin, cos: Math.cos, tan: Math.tan,
+      asin: Math.asin, acos: Math.acos, atan: Math.atan,
+      atan2: Math.atan2,
+      sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh,
+      log: Math.log10,
+      ln: Math.log,
+      log2: Math.log2,
+      log10: Math.log10,
+      sqrt: Math.sqrt, cbrt: Math.cbrt,
+      abs: Math.abs,
+      exp: Math.exp,
+      floor: Math.floor, ceil: Math.ceil, round: Math.round,
+      sign: Math.sign,
+      pow: Math.pow,
+      max: Math.max, min: Math.min,
+      pi: Math.PI, e: Math.E,
+      PI: Math.PI, E: Math.E
+    };
+
+    // 禁止的标识符（防止安全风险）
+    var FORBIDDEN_WORDS = [
+      'window', 'document', 'eval', 'Function', 'require', 'global',
+      'globalThis', 'process', 'constructor', 'prototype', '__proto__',
+      'fetch', 'XMLHttpRequest', 'localStorage', 'sessionStorage',
+      'import', 'export', 'this', 'self', 'top', 'parent', 'frames'
+    ];
+
+    // ========== ^ 运算符转 Math.pow ==========
+    // 将表达式中的 ^ 运算符转换为 Math.pow(base, exponent) 调用
+    // 这样可以避免 JavaScript 中 -x**2 的语法错误（ES2016 规范要求一元负号必须用括号包裹）
+    // 处理顺序：从右到左（右结合），以正确处理 a^b^c = a^(b^c)
+    function convertCaretToPow(expr) {
+      // 循环处理，每次处理最右边的 ^（右结合）
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        var caretPos = expr.lastIndexOf('^');
+        if (caretPos === -1) break;
+
+        // 提取右操作数（从 ^ 后面向右扫描）
+        var rightEnd = findOperandEnd(expr, caretPos + 1);
+        var rightOperand = expr.substring(caretPos + 1, rightEnd).trim();
+        if (!rightOperand) {
+          throw new Error('^ 运算符缺少右操作数');
+        }
+
+        // 提取左操作数（从 ^ 前面向左扫描）
+        var leftStart = findOperandStart(expr, caretPos - 1);
+        var leftOperand = expr.substring(leftStart, caretPos).trim();
+        if (!leftOperand) {
+          throw new Error('^ 运算符缺少左操作数');
+        }
+
+        // 替换为 Math.pow 调用
+        var replacement = 'Math.pow(' + leftOperand + ',' + rightOperand + ')';
+        expr = expr.substring(0, leftStart) + replacement + expr.substring(rightEnd);
+      }
+      return expr;
+    }
+
+    // 从指定位置向右扫描，找到操作数的结束位置（exclusive）
+    // 支持标识符、数字、函数调用、括号表达式、嵌套函数调用
+    // 右操作数允许以一元正负号开头（如 2^-3）
+    function findOperandEnd(expr, start) {
+      var i = start;
+      // 跳过前导空格
+      while (i < expr.length && /\s/.test(expr[i])) i++;
+
+      // 处理一元正负号（仅右操作数适用）
+      if (i < expr.length && (expr[i] === '-' || expr[i] === '+')) {
+        i++;
+        while (i < expr.length && /\s/.test(expr[i])) i++;
+      }
+
+      // 主循环：读取操作数（支持连续的函数调用，如 Math.pow(a,b).foo 之类）
+      // eslint-disable-next-line no-constant-condition
+      while (i < expr.length) {
+        if (/[a-zA-Z0-9_.]/.test(expr[i])) {
+          // 标识符或数字（含 . 用于 Math.pow 这种）
+          while (i < expr.length && /[a-zA-Z0-9_.]/.test(expr[i])) i++;
+        } else if (expr[i] === '(') {
+          // 括号表达式（包括函数调用参数列表）
+          var depth = 1;
+          i++;
+          while (i < expr.length && depth > 0) {
+            if (expr[i] === '(') depth++;
+            else if (expr[i] === ')') depth--;
+            i++;
+          }
+        } else {
+          break;
+        }
+      }
+      return i;
+    }
+
+    // 从指定位置向左扫描，找到操作数的开始位置（inclusive）
+    // 支持标识符、数字、函数调用、括号表达式、嵌套函数调用
+    // 左操作数不包含一元负号（因为 ^ 优先级高于一元负号：-x^2 = -(x^2)）
+    function findOperandStart(expr, end) {
+      var i = end;
+      // 跳过尾部空格
+      while (i >= 0 && /\s/.test(expr[i])) i--;
+
+      // 主循环：向左读取操作数
+      // eslint-disable-next-line no-constant-condition
+      while (i >= 0) {
+        if (/[a-zA-Z0-9_.]/.test(expr[i])) {
+          // 标识符或数字
+          while (i >= 0 && /[a-zA-Z0-9_.]/.test(expr[i])) i--;
+        } else if (expr[i] === ')') {
+          // 括号表达式（包括函数调用）
+          var depth = 1;
+          i--;
+          while (i >= 0 && depth > 0) {
+            if (expr[i] === ')') depth++;
+            else if (expr[i] === '(') depth--;
+            i--;
+          }
+          // i 现在指向 ( 的前一个位置，循环继续以读取函数名（如果有）
+        } else {
+          break;
+        }
+      }
+      return i + 1;
+    }
+
+    // ========== 表达式编译 ==========
+    // 将表达式编译为可执行函数，在函数体内注入数学函数和常量
+    function compileExpr(expr, varName) {
+      varName = varName || 'x';
+      if (!expr || !expr.trim()) {
+        throw new Error('表达式为空');
+      }
+
+      var processed = expr.trim();
+
+      // 检查禁止的标识符
+      for (var i = 0; i < FORBIDDEN_WORDS.length; i++) {
+        var word = FORBIDDEN_WORDS[i];
+        var regex = new RegExp('\\b' + word + '\\b', 'i');
+        if (regex.test(processed)) {
+          throw new Error('表达式包含禁止的标识符: ' + word);
+        }
+      }
+
+      // 将 ^ 运算符转换为 Math.pow(base, exponent)
+      // 这样可以避免 JavaScript 中 -x**2 的语法错误
+      // 处理顺序：从右到左，以正确处理 a^b^c = a^(b^c)
+      processed = convertCaretToPow(processed);
+
+      // 安全字符检查
+      if (!/^[0-9a-zA-Z_+\-*/().,\s]+$/.test(processed)) {
+        throw new Error('表达式包含非法字符');
+      }
+
+      // 构建函数体：声明所有数学函数和常量，然后返回表达式
+      var fnBody = '"use strict";' +
+        'var sin=Math.sin,cos=Math.cos,tan=Math.tan,' +
+        'asin=Math.asin,acos=Math.acos,atan=Math.atan,atan2=Math.atan2,' +
+        'sinh=Math.sinh,cosh=Math.cosh,tanh=Math.tanh,' +
+        'log=Math.log10,ln=Math.log,log2=Math.log2,log10=Math.log10,' +
+        'sqrt=Math.sqrt,cbrt=Math.cbrt,abs=Math.abs,exp=Math.exp,' +
+        'floor=Math.floor,ceil=Math.ceil,round=Math.round,sign=Math.sign,' +
+        'pow=Math.pow,max=Math.max,min=Math.min,' +
+        'pi=Math.PI,e=Math.E,PI=Math.PI,E=Math.E;' +
+        'return ' + processed + ';';
+
+      try {
+        return new Function(varName, fnBody);
+      } catch (e) {
+        throw new Error('表达式语法错误: ' + e.message);
+      }
+    }
+
+    // ========== 状态管理 ==========
+    var state = {
+      functions: [],
+      view: { xMin: -10, xMax: 10, yMin: -5, yMax: 5 },
+      plotType: 'function',
+      showGrid: true,
+      autoY: true,
+      tMin: 0,
+      tMax: 2 * Math.PI,
+      nextId: 1,
+      colorIndex: 0,
+      mousePos: null,
+      isDragging: false,
+      dragStart: null,
+      dragViewStart: null
+    };
+
+    var COLORS = ['#3B82F6', '#06B6D4', '#F59E0B', '#8B5CF6', '#10B981'];
+
+    // ========== 预设函数库 ==========
+    var PRESETS = [
+      { name: 'sin(x)', expr: 'sin(x)', mode: 'function' },
+      { name: 'cos(x)', expr: 'cos(x)', mode: 'function' },
+      { name: 'tan(x)', expr: 'tan(x)', mode: 'function' },
+      { name: 'x^2', expr: 'x^2', mode: 'function' },
+      { name: 'x^3', expr: 'x^3', mode: 'function' },
+      { name: 'sqrt(x)', expr: 'sqrt(x)', mode: 'function' },
+      { name: '1/x', expr: '1/x', mode: 'function' },
+      { name: 'exp(x)', expr: 'exp(x)', mode: 'function' },
+      { name: 'ln(x)', expr: 'ln(x)', mode: 'function' },
+      { name: 'log(x)', expr: 'log(x)', mode: 'function' },
+      { name: 'abs(x)', expr: 'abs(x)', mode: 'function' },
+      { name: 'sin(x)/x', expr: 'sin(x)/x', mode: 'function' },
+      { name: 'exp(-x^2)', expr: 'exp(-x^2)', mode: 'function' },
+      { name: 'x*sin(x)', expr: 'x*sin(x)', mode: 'function' },
+      { name: '圆(参数)', expr: 'cos(t)|sin(t)', mode: 'parametric' },
+      { name: '心形线', expr: 'cos(t)*(1-sin(t))|sin(t)*(1+cos(t))', mode: 'parametric' },
+      { name: '玫瑰线', expr: 'cos(2*t)', mode: 'polar' },
+      { name: '螺旋线', expr: 't/5', mode: 'polar' }
+    ];
+
+    // ========== Canvas 设置 ==========
+    var canvas = document.getElementById('plot-canvas');
+    var ctx = canvas.getContext('2d');
+    var dpr = window.devicePixelRatio || 1;
+
+    function resizeCanvas() {
+      var rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      log('画布尺寸', Math.round(rect.width) + 'x' + Math.round(rect.height));
+      draw();
+    }
+
+    // ========== 坐标变换 ==========
+    function getCanvasSize() {
+      return {
+        w: canvas.width / dpr,
+        h: canvas.height / dpr
+      };
+    }
+
+    function mathToPixelX(x) {
+      var size = getCanvasSize();
+      return (x - state.view.xMin) / (state.view.xMax - state.view.xMin) * size.w;
+    }
+
+    function mathToPixelY(y) {
+      var size = getCanvasSize();
+      return size.h - (y - state.view.yMin) / (state.view.yMax - state.view.yMin) * size.h;
+    }
+
+    function pixelToMathX(px) {
+      var size = getCanvasSize();
+      return state.view.xMin + (px / size.w) * (state.view.xMax - state.view.xMin);
+    }
+
+    function pixelToMathY(py) {
+      var size = getCanvasSize();
+      return state.view.yMin + ((size.h - py) / size.h) * (state.view.yMax - state.view.yMin);
+    }
+
+    // ========== 漂亮刻度计算 ==========
+    function niceTicks(min, max, targetCount) {
+      targetCount = targetCount || 10;
+      var range = max - min;
+      if (range <= 0) return { ticks: [], step: 1 };
+
+      var rawStep = range / targetCount;
+      var magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+      var normalized = rawStep / magnitude;
+      var step;
+      if (normalized < 1.5) step = 1;
+      else if (normalized < 3) step = 2;
+      else if (normalized < 7) step = 5;
+      else step = 10;
+      step *= magnitude;
+
+      var start = Math.ceil(min / step) * step;
+      var ticks = [];
+      for (var v = start; v <= max + step * 0.001; v += step) {
+        // 避免浮点误差
+        ticks.push(Math.round(v / step) * step);
+      }
+      return { ticks: ticks, step: step };
+    }
+
+    function formatNum(n) {
+      if (Math.abs(n) < 1e-10) return '0';
+      if (Math.abs(n) >= 10000 || Math.abs(n) < 0.001) {
+        return n.toExponential(1);
+      }
+      // 限制小数位数
+      var s = n.toFixed(3);
+      // 去除尾部零
+      s = s.replace(/\.?0+$/, '');
+      return s;
+    }
+
+    // ========== 绘图函数 ==========
+    function draw() {
+      var size = getCanvasSize();
+      // 清空背景
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, size.w, size.h);
+
+      if (state.showGrid) drawGrid();
+      drawAxes();
+      drawAllFunctions();
+
+      updateCanvasInfo();
+      updateStatusBar();
+    }
+
+    function drawGrid() {
+      var size = getCanvasSize();
+      var xTicks = niceTicks(state.view.xMin, state.view.xMax, size.w / 60);
+      var yTicks = niceTicks(state.view.yMin, state.view.yMax, size.h / 40);
+
+      // 次网格
+      ctx.strokeStyle = '#F1F5F9';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      var xSubStep = xTicks.step / 5;
+      for (var v = Math.floor(state.view.xMin / xSubStep) * xSubStep; v <= state.view.xMax; v += xSubStep) {
+        var px = mathToPixelX(v);
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, size.h);
+      }
+      var ySubStep = yTicks.step / 5;
+      for (var vy = Math.floor(state.view.yMin / ySubStep) * ySubStep; vy <= state.view.yMax; vy += ySubStep) {
+        var py = mathToPixelY(vy);
+        ctx.moveTo(0, py);
+        ctx.lineTo(size.w, py);
+      }
+      ctx.stroke();
+
+      // 主网格
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      xTicks.ticks.forEach(function (v) {
+        var px = mathToPixelX(v);
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, size.h);
+      });
+      yTicks.ticks.forEach(function (v) {
+        var py = mathToPixelY(v);
+        ctx.moveTo(0, py);
+        ctx.lineTo(size.w, py);
+      });
+      ctx.stroke();
+    }
+
+    function drawAxes() {
+      var size = getCanvasSize();
+      var originX = mathToPixelX(0);
+      var originY = mathToPixelY(0);
+
+      // 坐标轴
+      ctx.strokeStyle = '#64748B';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      // X 轴（如果在可视范围内）
+      if (originY >= 0 && originY <= size.h) {
+        ctx.moveTo(0, originY);
+        ctx.lineTo(size.w, originY);
+      }
+      // Y 轴（如果在可视范围内）
+      if (originX >= 0 && originX <= size.w) {
+        ctx.moveTo(originX, 0);
+        ctx.lineTo(originX, size.h);
+      }
+      ctx.stroke();
+
+      // 刻度标签
+      ctx.fillStyle = '#64748B';
+      ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+
+      var xTicks = niceTicks(state.view.xMin, state.view.xMax, size.w / 60);
+      var yTicks = niceTicks(state.view.yMin, state.view.yMax, size.h / 40);
+
+      // X 轴刻度
+      xTicks.ticks.forEach(function (v) {
+        if (Math.abs(v) < 1e-10) return; // 跳过 0
+        var px = mathToPixelX(v);
+        if (px < 0 || px > size.w) return;
+        var labelY = Math.min(Math.max(originY + 4, 4), size.h - 16);
+        ctx.fillText(formatNum(v), px, labelY);
+        // 刻度线
+        ctx.strokeStyle = '#94A3B8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        var tickY = Math.min(Math.max(originY, 0), size.h);
+        ctx.moveTo(px, tickY - 3);
+        ctx.lineTo(px, tickY + 3);
+        ctx.stroke();
+      });
+
+      // Y 轴刻度
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      yTicks.ticks.forEach(function (v) {
+        if (Math.abs(v) < 1e-10) return;
+        var py = mathToPixelY(v);
+        if (py < 0 || py > size.h) return;
+        var labelX = Math.min(Math.max(originX - 6, 30), size.w - 4);
+        ctx.fillText(formatNum(v), labelX, py);
+        // 刻度线
+        ctx.strokeStyle = '#94A3B8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        var tickX = Math.min(Math.max(originX, 0), size.w);
+        ctx.moveTo(tickX - 3, py);
+        ctx.lineTo(tickX + 3, py);
+        ctx.stroke();
+      });
+
+      // 原点标签
+      if (originX >= 0 && originX <= size.w && originY >= 0 && originY <= size.h) {
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillText('0', originX - 4, originY + 4);
+      }
+
+      // 轴标签
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('x', size.w - 6, Math.min(Math.max(originY - 6, 14), size.h - 4));
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('y', Math.min(Math.max(originX + 6, 4), size.w - 14), 6);
+    }
+
+    function drawAllFunctions() {
+      state.functions.forEach(function (fn) {
+        if (!fn.visible) return;
+        try {
+          if (fn.type === 'function') {
+            drawFunctionCurve(fn);
+          } else if (fn.type === 'parametric') {
+            drawParametricCurve(fn);
+          } else if (fn.type === 'polar') {
+            drawPolarCurve(fn);
+          }
+        } catch (e) {
+          logError('绘制函数 ' + fn.name, e);
+        }
+      });
+    }
+
+    function drawFunctionCurve(fn) {
+      var size = getCanvasSize();
+      var compiled = fn.compiled;
+      if (!compiled) return;
+
+      ctx.strokeStyle = fn.color;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+
+      var step = (state.view.xMax - state.view.xMin) / size.w;
+      var prevY = null;
+      var prevPy = null;
+      var started = false;
+      var yRange = state.view.yMax - state.view.yMin;
+      var breakThreshold = yRange * 2; // 跳变阈值
+
+      for (var px = 0; px <= size.w; px++) {
+        var x = state.view.xMin + px * step;
+        var y;
+        try {
+          y = compiled(x);
+        } catch (e) {
+          y = NaN;
+        }
+
+        if (!isFinite(y)) {
+          started = false;
+          prevY = null;
+          continue;
+        }
+
+        var py = mathToPixelY(y);
+
+        // 检测跳变（如 tan(x) 的渐近线）
+        if (prevY !== null && Math.abs(y - prevY) > breakThreshold) {
+          started = false;
+        }
+
+        // 限制 py 在合理范围内（避免画到画布外太远）
+        if (py < -size.h * 2 || py > size.h * 3) {
+          started = false;
+          prevY = y;
+          prevPy = py;
+          continue;
+        }
+
+        if (!started) {
+          ctx.moveTo(px, py);
+          started = true;
+        } else {
+          ctx.lineTo(px, py);
+        }
+        prevY = y;
+        prevPy = py;
+      }
+      ctx.stroke();
+    }
+
+    function drawParametricCurve(fn) {
+      var size = getCanvasSize();
+      var compiledX = fn.compiledX;
+      var compiledY = fn.compiledY;
+      if (!compiledX || !compiledY) return;
+
+      ctx.strokeStyle = fn.color;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+
+      var steps = 1000;
+      var tStep = (state.tMax - state.tMin) / steps;
+      var started = false;
+
+      for (var i = 0; i <= steps; i++) {
+        var t = state.tMin + i * tStep;
+        var x, y;
+        try {
+          x = compiledX(t);
+          y = compiledY(t);
+        } catch (e) {
+          started = false;
+          continue;
+        }
+
+        if (!isFinite(x) || !isFinite(y)) {
+          started = false;
+          continue;
+        }
+
+        var px = mathToPixelX(x);
+        var py = mathToPixelY(y);
+
+        if (px < -size.w || px > size.w * 2 || py < -size.h || py > size.h * 2) {
+          started = false;
+          continue;
+        }
+
+        if (!started) {
+          ctx.moveTo(px, py);
+          started = true;
+        } else {
+          ctx.lineTo(px, py);
+        }
+      }
+      ctx.stroke();
+    }
+
+    function drawPolarCurve(fn) {
+      var size = getCanvasSize();
+      var compiled = fn.compiled;
+      if (!compiled) return;
+
+      ctx.strokeStyle = fn.color;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+
+      var steps = 1000;
+      var thetaStep = (state.tMax - state.tMin) / steps;
+      var started = false;
+
+      for (var i = 0; i <= steps; i++) {
+        var theta = state.tMin + i * thetaStep;
+        var r;
+        try {
+          r = compiled(theta);
+        } catch (e) {
+          started = false;
+          continue;
+        }
+
+        if (!isFinite(r)) {
+          started = false;
+          continue;
+        }
+
+        var x = r * Math.cos(theta);
+        var y = r * Math.sin(theta);
+
+        var px = mathToPixelX(x);
+        var py = mathToPixelY(y);
+
+        if (px < -size.w || px > size.w * 2 || py < -size.h || py > size.h * 2) {
+          started = false;
+          continue;
+        }
+
+        if (!started) {
+          ctx.moveTo(px, py);
+          started = true;
+        } else {
+          ctx.lineTo(px, py);
+        }
+      }
+      ctx.stroke();
+    }
+
+    // ========== 自动 Y 范围 ==========
+    function autoFitY() {
+      if (!state.autoY) return;
+      if (state.functions.length === 0) {
+        state.view.yMin = -5;
+        state.view.yMax = 5;
+        return;
+      }
+
+      var yMin = Infinity, yMax = -Infinity;
+      var size = getCanvasSize();
+      var step = (state.view.xMax - state.view.xMin) / Math.max(size.w, 200);
+      var found = false;
+
+      state.functions.forEach(function (fn) {
+        if (!fn.visible || fn.type !== 'function') return;
+        var compiled = fn.compiled;
+        if (!compiled) return;
+        for (var px = 0; px <= size.w; px += 2) {
+          var x = state.view.xMin + px * step;
+          var y;
+          try {
+            y = compiled(x);
+          } catch (e) { continue; }
+          if (isFinite(y) && Math.abs(y) < 1e6) {
+            if (y < yMin) yMin = y;
+            if (y > yMax) yMax = y;
+            found = true;
+          }
+        }
+      });
+
+      if (found && yMax > yMin) {
+        var range = yMax - yMin;
+        state.view.yMin = yMin - range * 0.1;
+        state.view.yMax = yMax + range * 0.1;
+        // 同步到输入框
+        document.getElementById('y-min').value = state.view.yMin.toFixed(3);
+        document.getElementById('y-max').value = state.view.yMax.toFixed(3);
+      }
+    }
+
+    // ========== 函数管理 ==========
+    function addFunction() {
+      var fn;
+      try {
+        if (state.plotType === 'function') {
+          var expr = document.getElementById('expr-fn').value.trim();
+          if (!expr) { showStatus('请输入函数表达式', 'error'); return; }
+          var compiled = compileExpr(expr, 'x');
+          fn = {
+            id: state.nextId++,
+            type: 'function',
+            expr: expr,
+            compiled: compiled,
+            color: COLORS[state.colorIndex % COLORS.length],
+            visible: true,
+            name: 'y = ' + expr
+          };
+        } else if (state.plotType === 'parametric') {
+          var exprX = document.getElementById('expr-px').value.trim();
+          var exprY = document.getElementById('expr-py').value.trim();
+          if (!exprX || !exprY) { showStatus('请输入完整的参数方程', 'error'); return; }
+          var compiledX = compileExpr(exprX, 't');
+          var compiledY = compileExpr(exprY, 't');
+          fn = {
+            id: state.nextId++,
+            type: 'parametric',
+            exprX: exprX,
+            exprY: exprY,
+            compiledX: compiledX,
+            compiledY: compiledY,
+            color: COLORS[state.colorIndex % COLORS.length],
+            visible: true,
+            name: 'x=' + exprX + ', y=' + exprY
+          };
+        } else if (state.plotType === 'polar') {
+          var exprR = document.getElementById('expr-polar').value.trim();
+          if (!exprR) { showStatus('请输入极坐标表达式', 'error'); return; }
+          var compiledR = compileExpr(exprR, 't');
+          fn = {
+            id: state.nextId++,
+            type: 'polar',
+            expr: exprR,
+            compiled: compiledR,
+            color: COLORS[state.colorIndex % COLORS.length],
+            visible: true,
+            name: 'r = ' + exprR
+          };
+        }
+      } catch (e) {
+        logError('添加函数', e);
+        showStatus('表达式错误: ' + e.message, 'error');
+        return;
+      }
+
+      state.functions.push(fn);
+      state.colorIndex++;
+      renderFunctionList();
+      saveRecentExpr(fn);
+      // 参数方程/极坐标曲线渲染较复杂，显示加载遮罩
+      if ((fn.type === 'parametric' || fn.type === 'polar') && typeof crowlLoading === 'function') {
+        var closeLoading = crowlLoading('渲染曲线中...', null);
+        setTimeout(function () {
+          try { autoFitY(); draw(); }
+          finally { setTimeout(closeLoading, 120); }
+        }, 16);
+      } else {
+        autoFitY();
+        draw();
+      }
+      log('添加函数', fn.name + ' (颜色: ' + fn.color + ')');
+      showStatus('已添加: ' + fn.name, 'success');
+      if (typeof crowlToast === 'function') {
+        crowlToast('已添加: ' + fn.name, 'success', { duration: 2200 });
+      }
+    }
+
+    function removeFunction(id) {
+      var fn = state.functions.find(function (f) { return f.id === id; });
+      state.functions = state.functions.filter(function (f) { return f.id !== id; });
+      renderFunctionList();
+      autoFitY();
+      draw();
+      if (fn) log('删除函数', fn.name);
+    }
+
+    function toggleFunction(id) {
+      var fn = state.functions.find(function (f) { return f.id === id; });
+      if (fn) {
+        fn.visible = !fn.visible;
+        renderFunctionList();
+        autoFitY();
+        draw();
+        log('切换可见', fn.name + ' -> ' + (fn.visible ? '显示' : '隐藏'));
+      }
+    }
+
+    function changeFunctionColor(id, color) {
+      var fn = state.functions.find(function (f) { return f.id === id; });
+      if (fn) {
+        fn.color = color;
+        renderFunctionList();
+        draw();
+        log('更改颜色', fn.name + ' -> ' + color);
+      }
+    }
+
+    function renderFunctionList() {
+      var list = document.getElementById('func-list');
+      list.innerHTML = '';
+      state.functions.forEach(function (fn) {
+        var item = document.createElement('div');
+        item.className = 'func-item' + (fn.visible ? '' : ' hidden-func');
+
+        // 颜色色块
+        var swatch = document.createElement('div');
+        swatch.className = 'func-color-swatch';
+        swatch.style.background = fn.color;
+        swatch.title = '点击更改颜色';
+        swatch.addEventListener('click', function (e) {
+          showColorPicker(fn, e);
+        });
+
+        // 表达式
+        var expr = document.createElement('div');
+        expr.className = 'func-expr';
+        expr.textContent = fn.name;
+        expr.title = fn.name;
+
+        // 类型徽标
+        var badge = document.createElement('span');
+        badge.className = 'func-type-badge type-' + (fn.type === 'function' ? 'fn' : fn.type === 'parametric' ? 'para' : 'polar');
+        badge.textContent = fn.type === 'function' ? 'f(x)' : fn.type === 'parametric' ? '参数' : '极坐标';
+
+        // 操作按钮
+        var actions = document.createElement('div');
+        actions.className = 'func-actions';
+
+        var toggleBtn = document.createElement('button');
+        toggleBtn.className = 'icon-btn';
+        toggleBtn.title = fn.visible ? '隐藏' : '显示';
+        toggleBtn.type = 'button';
+        toggleBtn.innerHTML = fn.visible
+          ? '<svg viewBox="0 0 16 16" fill="none"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="1.3"/></svg>'
+          : '<svg viewBox="0 0 16 16" fill="none"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z" stroke="currentColor" stroke-width="1.3"/><path d="M2 2l12 12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+        toggleBtn.addEventListener('click', function () { toggleFunction(fn.id); });
+        actions.appendChild(toggleBtn);
+
+        var delBtn = document.createElement('button');
+        delBtn.className = 'icon-btn danger';
+        delBtn.title = '删除';
+        delBtn.type = 'button';
+        delBtn.innerHTML = '<svg viewBox="0 0 16 16" fill="none"><path d="M3 5h10M6 5V3h4v2M5 5l1 9h4l1-9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        delBtn.addEventListener('click', function () { removeFunction(fn.id); });
+        actions.appendChild(delBtn);
+
+        item.appendChild(swatch);
+        item.appendChild(expr);
+        item.appendChild(badge);
+        item.appendChild(actions);
+        list.appendChild(item);
+      });
+    }
+
+    // 颜色选择器
+    function showColorPicker(fn, evt) {
+      var existing = document.getElementById('color-picker-popup');
+      if (existing) existing.remove();
+
+      var popup = document.createElement('div');
+      popup.id = 'color-picker-popup';
+      popup.style.cssText = 'position:fixed;background:#fff;border:1px solid var(--border);border-radius:8px;padding:8px;box-shadow:var(--shadow-lg);z-index:10000;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;';
+
+      var allColors = ['#3B82F6', '#06B6D4', '#F59E0B', '#8B5CF6', '#10B981',
+                       '#EF4444', '#EC4899', '#F97316', '#6366F1', '#14B8A6',
+                       '#84CC16', '#A855F7', '#0EA5E9', '#DC2626', '#0891B2', '#7C3AED',
+                       '#000000', '#475569'];
+      allColors.forEach(function (c) {
+        var swatch = document.createElement('div');
+        swatch.style.cssText = 'width:24px;height:24px;border-radius:5px;cursor:pointer;border:2px solid ' + (c === fn.color ? '#1E293B' : '#fff') + ';box-shadow:0 0 0 1px var(--border);background:' + c + ';';
+        swatch.addEventListener('click', function () {
+          changeFunctionColor(fn.id, c);
+          popup.remove();
+        });
+        popup.appendChild(swatch);
+      });
+
+      document.body.appendChild(popup);
+      var rect = evt.target.getBoundingClientRect();
+      popup.style.left = rect.left + 'px';
+      popup.style.top = (rect.bottom + 6) + 'px';
+
+      // 点击外部关闭
+      var targetEl = evt.target;
+      setTimeout(function () {
+        document.addEventListener('click', function closePopup(e) {
+          if (!popup.contains(e.target) && e.target !== targetEl) {
+            popup.remove();
+            document.removeEventListener('click', closePopup);
+          }
+        });
+      }, 0);
+    }
+
+    // ========== 预设库 ==========
+    function renderPresets() {
+      var grid = document.getElementById('preset-grid');
+      grid.innerHTML = '';
+      PRESETS.forEach(function (p) {
+        var btn = document.createElement('button');
+        btn.className = 'preset-btn';
+        btn.type = 'button';
+        btn.textContent = p.name;
+        btn.title = p.expr + ' (' + p.mode + ')';
+        btn.addEventListener('click', function () {
+          applyPreset(p);
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function applyPreset(p) {
+      log('应用预设', p.name);
+      // 切换模式
+      switchMode(p.mode);
+
+      if (p.mode === 'function') {
+        document.getElementById('expr-fn').value = p.expr;
+      } else if (p.mode === 'parametric') {
+        var parts = p.expr.split('|');
+        document.getElementById('expr-px').value = parts[0] || '';
+        document.getElementById('expr-py').value = parts[1] || '';
+      } else if (p.mode === 'polar') {
+        document.getElementById('expr-polar').value = p.expr;
+      }
+
+      addFunction();
+    }
+
+    // ========== 模式切换 ==========
+    function switchMode(mode) {
+      state.plotType = mode;
+      log('切换模式', mode);
+
+      // 更新按钮状态
+      document.querySelectorAll('.mode-btn').forEach(function (btn) {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+      });
+
+      // 显示/隐藏输入框
+      document.getElementById('input-function').style.display = mode === 'function' ? 'flex' : 'none';
+      document.getElementById('input-parametric').style.display = mode === 'parametric' ? 'flex' : 'none';
+      document.getElementById('input-parametric2').style.display = mode === 'parametric' ? 'flex' : 'none';
+      document.getElementById('input-polar').style.display = mode === 'polar' ? 'flex' : 'none';
+
+      // 参数范围显示
+      var paramRange = document.getElementById('param-range');
+      paramRange.style.display = (mode === 'parametric' || mode === 'polar') ? 'block' : 'none';
+
+      // 更新标签
+      if (mode === 'parametric') {
+        document.getElementById('param-min-label').textContent = 't 最小值';
+        document.getElementById('param-max-label').textContent = 't 最大值';
+      } else if (mode === 'polar') {
+        document.getElementById('param-min-label').textContent = 'θ 最小值';
+        document.getElementById('param-max-label').textContent = 'θ 最大值';
+      }
+    }
+
+    // ========== 鼠标交互 ==========
+    function setupMouseInteraction() {
+      var tooltip = document.getElementById('coord-tooltip');
+
+      canvas.addEventListener('mousemove', function (e) {
+        var rect = canvas.getBoundingClientRect();
+        var px = e.clientX - rect.left;
+        var py = e.clientY - rect.top;
+        var mx = pixelToMathX(px);
+        var my = pixelToMathY(py);
+
+        state.mousePos = { px: px, py: py, x: mx, y: my };
+
+        // 更新底部坐标显示
+        document.getElementById('mouse-x').textContent = mx.toFixed(4);
+        document.getElementById('mouse-y').textContent = my.toFixed(4);
+
+        if (state.isDragging && state.dragStart && state.dragViewStart) {
+          // 拖动平移
+          var dx = px - state.dragStart.px;
+          var dy = py - state.dragStart.py;
+          var size = getCanvasSize();
+          var xRange = state.dragViewStart.xMax - state.dragViewStart.xMin;
+          var yRange = state.dragViewStart.yMax - state.dragViewStart.yMin;
+          state.view.xMin = state.dragViewStart.xMin - (dx / size.w) * xRange;
+          state.view.xMax = state.dragViewStart.xMax - (dx / size.w) * xRange;
+          state.view.yMin = state.dragViewStart.yMin + (dy / size.h) * yRange;
+          state.view.yMax = state.dragViewStart.yMax + (dy / size.h) * yRange;
+
+          // 更新输入框
+          document.getElementById('x-min').value = state.view.xMin.toFixed(3);
+          document.getElementById('x-max').value = state.view.xMax.toFixed(3);
+          document.getElementById('y-min').value = state.view.yMin.toFixed(3);
+          document.getElementById('y-max').value = state.view.yMax.toFixed(3);
+
+          // 拖动时禁用自动Y
+          var autoYCheckbox = document.getElementById('auto-y');
+          if (autoYCheckbox.checked) {
+            autoYCheckbox.checked = false;
+            state.autoY = false;
+          }
+
+          draw();
+        } else {
+          // 悬停提示
+          tooltip.style.display = 'block';
+          tooltip.textContent = 'x: ' + mx.toFixed(3) + ', y: ' + my.toFixed(3);
+          var tx = px + 14;
+          var ty = py - 28;
+          if (tx + 120 > rect.width) tx = px - 120;
+          if (ty < 0) ty = py + 14;
+          tooltip.style.left = tx + 'px';
+          tooltip.style.top = ty + 'px';
+
+          // 重绘以显示十字线
+          draw();
+          drawCrosshair(px, py);
+        }
+      });
+
+      canvas.addEventListener('mouseleave', function () {
+        tooltip.style.display = 'none';
+        state.mousePos = null;
+        document.getElementById('mouse-x').textContent = '—';
+        document.getElementById('mouse-y').textContent = '—';
+        draw();
+      });
+
+      canvas.addEventListener('mousedown', function (e) {
+        if (e.button !== 0) return;
+        state.isDragging = true;
+        canvas.classList.add('dragging');
+        var rect = canvas.getBoundingClientRect();
+        state.dragStart = { px: e.clientX - rect.left, py: e.clientY - rect.top };
+        state.dragViewStart = {
+          xMin: state.view.xMin, xMax: state.view.xMax,
+          yMin: state.view.yMin, yMax: state.view.yMax
+        };
+        tooltip.style.display = 'none';
+      });
+
+      window.addEventListener('mouseup', function () {
+        if (state.isDragging) {
+          state.isDragging = false;
+          canvas.classList.remove('dragging');
+          state.dragStart = null;
+          state.dragViewStart = null;
+          log('拖动结束', '视图: x[' + state.view.xMin.toFixed(2) + ', ' + state.view.xMax.toFixed(2) + '] y[' + state.view.yMin.toFixed(2) + ', ' + state.view.yMax.toFixed(2) + ']');
+        }
+      });
+
+      // 滚轮缩放
+      canvas.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        var rect = canvas.getBoundingClientRect();
+        var px = e.clientX - rect.left;
+        var py = e.clientY - rect.top;
+        var mx = pixelToMathX(px);
+        var my = pixelToMathY(py);
+
+        var scale = e.deltaY > 0 ? 1.15 : 0.87;
+        state.view.xMin = mx - (mx - state.view.xMin) * scale;
+        state.view.xMax = mx + (state.view.xMax - mx) * scale;
+        state.view.yMin = my - (my - state.view.yMin) * scale;
+        state.view.yMax = my + (state.view.yMax - my) * scale;
+
+        // 更新输入框
+        document.getElementById('x-min').value = state.view.xMin.toFixed(3);
+        document.getElementById('x-max').value = state.view.xMax.toFixed(3);
+        document.getElementById('y-min').value = state.view.yMin.toFixed(3);
+        document.getElementById('y-max').value = state.view.yMax.toFixed(3);
+
+        // 缩放时禁用自动Y
+        if (state.autoY) {
+          document.getElementById('auto-y').checked = false;
+          state.autoY = false;
+        }
+
+        draw();
+      }, { passive: false });
+    }
+
+    function drawCrosshair(px, py) {
+      var size = getCanvasSize();
+      ctx.strokeStyle = 'rgba(59, 130, 246, 0.3)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(0, py);
+      ctx.lineTo(size.w, py);
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, size.h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // ========== 导出 PNG ==========
+    function exportPNG() {
+      var closeLoading = typeof crowlLoading === 'function' ? crowlLoading('正在导出 PNG...', null) : null;
+      // 用 setTimeout 让遮罩先渲染
+      setTimeout(function () {
+        try {
+          // 临时绘制不带十字线的版本
+          draw();
+          var link = document.createElement('a');
+          var ts = new Date();
+          var fileName = '函数图像_' + ts.getFullYear() + '-' +
+            String(ts.getMonth() + 1).padStart(2, '0') + '-' +
+            String(ts.getDate()).padStart(2, '0') + '_' +
+            String(ts.getHours()).padStart(2, '0') + '-' +
+            String(ts.getMinutes()).padStart(2, '0') + '-' +
+            String(ts.getSeconds()).padStart(2, '0') + '.png';
+          link.download = fileName;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          log('导出PNG', fileName);
+          showStatus('已导出: ' + fileName, 'success');
+          if (typeof crowlToast === 'function') {
+            crowlToast('已导出: ' + fileName, 'success', { duration: 2500 });
+          }
+        } catch (e) {
+          logError('导出PNG', e);
+          showStatus('导出失败: ' + e.message, 'error');
+          if (typeof crowlToast === 'function') {
+            crowlToast('导出失败: ' + e.message, 'error', { duration: 4000 });
+          }
+        } finally {
+          if (closeLoading) setTimeout(closeLoading, 120);
+        }
+      }, 16);
+    }
+
+    // ========== 状态消息 ==========
+    var statusTimer = null;
+    function showStatus(msg, type) {
+      var el = document.getElementById('status-msg');
+      el.textContent = msg;
+      el.className = 'status-msg show' + (type ? ' ' + type : '');
+      if (statusTimer) clearTimeout(statusTimer);
+      statusTimer = setTimeout(function () {
+        el.classList.remove('show');
+      }, 2500);
+    }
+
+    function updateCanvasInfo() {
+      var info = document.getElementById('canvas-info');
+      var count = state.functions.filter(function (f) { return f.visible; }).length;
+      info.textContent = '函数: ' + count + ' | x[' + formatNum(state.view.xMin) + ', ' + formatNum(state.view.xMax) + '] y[' + formatNum(state.view.yMin) + ', ' + formatNum(state.view.yMax) + ']';
+    }
+
+    // ========== 重置视图 ==========
+    function resetView() {
+      state.view.xMin = -10;
+      state.view.xMax = 10;
+      state.view.yMin = -5;
+      state.view.yMax = 5;
+      document.getElementById('x-min').value = -10;
+      document.getElementById('x-max').value = 10;
+      document.getElementById('y-min').value = -5;
+      document.getElementById('y-max').value = 5;
+      document.getElementById('auto-y').checked = true;
+      state.autoY = true;
+      autoFitY();
+      draw();
+      log('重置视图', 'x[-10, 10] y[-5, 5]');
+      showStatus('视图已重置', 'success');
+    }
+
+    // ========== 从输入框更新视图 ==========
+    function updateViewFromInputs() {
+      var xMin = parseFloat(document.getElementById('x-min').value);
+      var xMax = parseFloat(document.getElementById('x-max').value);
+      var yMin = parseFloat(document.getElementById('y-min').value);
+      var yMax = parseFloat(document.getElementById('y-max').value);
+
+      if (isFinite(xMin) && isFinite(xMax) && xMin < xMax) {
+        state.view.xMin = xMin;
+        state.view.xMax = xMax;
+      }
+      if (isFinite(yMin) && isFinite(yMax) && yMin < yMax) {
+        state.view.yMin = yMin;
+        state.view.yMax = yMax;
+      }
+    }
+
+    function updateParamRange() {
+      var tMin = parseFloat(document.getElementById('t-min').value);
+      var tMax = parseFloat(document.getElementById('t-max').value);
+      if (isFinite(tMin)) state.tMin = tMin;
+      if (isFinite(tMax)) state.tMax = tMax;
+    }
+
+    // ========== 事件绑定 ==========
+    function bindEvents() {
+      // 模式切换
+      document.querySelectorAll('.mode-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          switchMode(btn.dataset.mode);
+        });
+      });
+
+      // 添加函数
+      document.getElementById('add-func-btn').addEventListener('click', addFunction);
+
+      // 回车添加
+      ['expr-fn', 'expr-px', 'expr-py', 'expr-polar'].forEach(function (id) {
+        document.getElementById(id).addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') addFunction();
+        });
+      });
+
+      // 范围输入
+      ['x-min', 'x-max', 'y-min', 'y-max'].forEach(function (id) {
+        document.getElementById(id).addEventListener('change', function () {
+          updateViewFromInputs();
+          draw();
+        });
+      });
+
+      // 参数范围
+      ['t-min', 't-max'].forEach(function (id) {
+        document.getElementById(id).addEventListener('change', function () {
+          updateParamRange();
+          draw();
+        });
+      });
+
+      // 自动Y
+      document.getElementById('auto-y').addEventListener('change', function () {
+        state.autoY = this.checked;
+        if (state.autoY) {
+          autoFitY();
+          draw();
+        }
+        log('自动Y范围', state.autoY ? '开启' : '关闭');
+      });
+
+      // 网格
+      document.getElementById('show-grid').addEventListener('change', function () {
+        state.showGrid = this.checked;
+        draw();
+        log('网格', state.showGrid ? '显示' : '隐藏');
+      });
+
+      // 重置视图
+      document.getElementById('reset-zoom-btn').addEventListener('click', resetView);
+
+      // 导出PNG
+      document.getElementById('export-btn').addEventListener('click', exportPNG);
+
+      // 窗口大小变化
+      window.addEventListener('resize', resizeCanvas);
+
+      // ResizeObserver 监听画布容器大小变化
+      if (typeof ResizeObserver !== 'undefined') {
+        var ro = new ResizeObserver(function () { resizeCanvas(); });
+        ro.observe(canvas.parentElement);
+      }
+    }
+
+    // ========== 初始化 ==========
+    function init() {
+      renderPresets();
+      renderRecentExprs();
+      bindEvents();
+      setupMouseInteraction();
+      setupHelp();
+      bindKeyboardShortcuts();
+      resizeCanvas();
+
+      // 添加默认函数
+      addFunction();
+
+      log('启动完成', '函数绘制器就绪');
+      showStatus('函数绘制器已就绪', 'success');
+      if (typeof crowlToast === 'function') {
+        crowlToast('函数绘制器已就绪', 'success', { duration: 2500 });
+      }
+    }
+
+    // ============================================================
+    // 状态栏更新（渲染状态 / 函数数量 / 鼠标坐标 / 缩放级别 / 定义域范围）
+    // ============================================================
+    function updateStatusBar() {
+      var sbStatus = document.getElementById('sb-status');
+      if (!sbStatus) return;
+      var sbDot = document.getElementById('sb-dot');
+      var sbCount = document.getElementById('sb-count');
+      var sbCoord = document.getElementById('sb-coord');
+      var sbZoom = document.getElementById('sb-zoom');
+      var sbDomain = document.getElementById('sb-domain');
+
+      // 渲染状态
+      var visibleCount = state.functions.filter(function (f) { return f.visible; }).length;
+      if (sbDot) {
+        sbDot.className = 'status-dot ' + (visibleCount > 0 ? 'done' : 'idle');
+      }
+      if (sbStatus) sbStatus.textContent = visibleCount > 0 ? '就绪' : '空闲';
+
+      // 函数数量
+      if (sbCount) sbCount.textContent = state.functions.length + ' 个（' + visibleCount + ' 可见）';
+
+      // 鼠标坐标
+      if (sbCoord) {
+        sbCoord.textContent = state.mousePos
+          ? '(' + state.mousePos.x.toFixed(3) + ', ' + state.mousePos.y.toFixed(3) + ')'
+          : '—';
+      }
+
+      // 缩放级别（以默认 xRange=20 为 1.0×）
+      if (sbZoom) {
+        var xRange = state.view.xMax - state.view.xMin;
+        var zoom = xRange > 0 ? (20 / xRange) : 1;
+        sbZoom.textContent = (zoom >= 100 ? zoom.toFixed(0) : zoom >= 10 ? zoom.toFixed(1) : zoom.toFixed(2)) + '×';
+      }
+
+      // 定义域范围
+      if (sbDomain) {
+        sbDomain.textContent = 'x[' + formatNum(state.view.xMin) + ', ' + formatNum(state.view.xMax) +
+          ']  y[' + formatNum(state.view.yMin) + ', ' + formatNum(state.view.yMax) + ']';
+      }
+    }
+
+    // ============================================================
+    // 最近表达式（localStorage，保留最近 5 个）
+    // ============================================================
+    var RECENT_KEY = "password";
+    function loadRecentExprs() {
+      try {
+        var raw = localStorage.getItem(RECENT_KEY);
+        if (!raw) return [];
+        var arr = JSON.parse(raw);
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    function saveRecentExprs(arr) {
+      try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(arr));
+      } catch (e) {
+        logError('保存最近表达式', e);
+      }
+    }
+    function saveRecentExpr(fn) {
+      var entry = { type: fn.type, label: fn.name, ts: Date.now() };
+      if (fn.type === 'function') entry.expr = fn.expr;
+      else if (fn.type === 'parametric') { entry.exprX = fn.exprX; entry.exprY = fn.exprY; }
+      else if (fn.type === 'polar') entry.expr = fn.expr;
+      var arr = loadRecentExprs();
+      // 去重（按 label）
+      arr = arr.filter(function (e) { return e.label !== entry.label; });
+      arr.unshift(entry);
+      if (arr.length > 5) arr = arr.slice(0, 5);
+      saveRecentExprs(arr);
+      renderRecentExprs();
+      log('保存最近表达式', entry.label);
+    }
+    function renderRecentExprs() {
+      var container = document.getElementById('recent-exprs');
+      if (!container) return;
+      var arr = loadRecentExprs();
+      container.innerHTML = '';
+      if (arr.length === 0) {
+        var empty = document.createElement('div');
+        empty.style.cssText = 'text-align:center;color:var(--text-tertiary);font-size:12px;padding:10px 0;';
+        empty.textContent = '暂无最近输入';
+        container.appendChild(empty);
+        return;
+      }
+      var modeLabel = { function: 'f(x)', parametric: '参数', polar: '极坐标' };
+      arr.forEach(function (entry) {
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'recent-chip';
+        chip.title = '点击载入: ' + entry.label;
+        var modeSpan = document.createElement('span');
+        modeSpan.className = 'recent-mode';
+        modeSpan.textContent = modeLabel[entry.type] || entry.type;
+        chip.appendChild(modeSpan);
+        chip.appendChild(document.createTextNode(entry.label));
+        chip.addEventListener('click', function () { loadRecentExpr(entry); });
+        container.appendChild(chip);
+      });
+    }
+    function loadRecentExpr(entry) {
+      switchMode(entry.type);
+      if (entry.type === 'function') {
+        document.getElementById('expr-fn').value = entry.expr;
+      } else if (entry.type === 'parametric') {
+        document.getElementById('expr-px').value = entry.exprX || '';
+        document.getElementById('expr-py').value = entry.exprY || '';
+      } else if (entry.type === 'polar') {
+        document.getElementById('expr-polar').value = entry.expr;
+      }
+      log('载入最近表达式', entry.label);
+      if (typeof crowlToast === 'function') {
+        crowlToast('已载入: ' + entry.label, 'info', { duration: 1800 });
+      }
+    }
+
+    // ============================================================
+    // 帮助注册（typeof 重试；F1 由 crowlRegisterHelp 自动绑定）
+    // ============================================================
+    function setupHelp() {
+      if (typeof crowlRegisterHelp !== 'function') {
+        // crowl-ui.js 尚未加载完成，稍后重试
+        setTimeout(setupHelp, 100);
+        return;
+      }
+      crowlRegisterHelp({
+        title: '帮助 · 函数绘制器',
+        about: {
+          name: '函数绘制器',
+          version: '1.0',
+          description: '支持函数 y=f(x)、参数方程、极坐标的多函数绘制工具，提供缩放平移、自动 Y 范围、预设函数库、PNG 导出等功能。',
+          author: 'Crowl Studio'
+        },
+        sections: [
+          {
+            title: '快捷键',
+            shortcuts: [
+              { action: '打开帮助', keys: 'F1' },
+              { action: '保存为 PNG', keys: 'Ctrl + S' },
+              { action: '重置视图', keys: 'Ctrl + R' },
+              { action: '清除当前输入', keys: 'Esc' },
+              { action: '添加函数', keys: 'Enter（输入框内）' }
+            ]
+          },
+          {
+            title: '函数语法',
+            body: '<div style="line-height:1.8;font-size:12px;">' +
+                  '<p><b>运算符</b>：<code>+ - * /</code> 四则运算，<code>^</code> 幂运算（如 <code>x^2</code>），<code>( )</code> 括号分组。</p>' +
+                  '<p><b>三角函数</b>：<code>sin(x)</code> <code>cos(x)</code> <code>tan(x)</code> <code>asin(x)</code> <code>acos(x)</code> <code>atan(x)</code>，双曲：<code>sinh</code> <code>cosh</code> <code>tanh</code>。</p>' +
+                  '<p><b>对数与指数</b>：<code>log(x)</code>（底 10）<code>ln(x)</code>（自然对数）<code>log2(x)</code> <code>exp(x)</code>（e 的 x 次方）。</p>' +
+                  '<p><b>幂与根</b>：<code>sqrt(x)</code> 平方根 <code>cbrt(x)</code> 立方根 <code>pow(x,y)</code> <code>x^y</code>。</p>' +
+                  '<p><b>其他</b>：<code>abs(x)</code> 绝对值 <code>floor(x)</code> <code>ceil(x)</code> <code>round(x)</code> <code>sign(x)</code> <code>max(a,b)</code> <code>min(a,b)</code>。</p>' +
+                  '<p><b>常量</b>：<code>pi</code> 或 <code>PI</code>（π）<code>e</code> 或 <code>E</code>（自然常数）。</p>' +
+                  '<p><b>变量</b>：函数模式用 <code>x</code>，参数方程与极坐标用 <code>t</code>（极坐标中 t 表示 θ）。</p>' +
+                  '<p style="color:var(--text-tertiary);">示例：<code>sin(x)/x</code> <code>exp(-x^2)</code> <code>2*sin(x)+cos(2*x)</code></p>' +
+                  '</div>'
+          },
+          {
+            title: '使用说明',
+            body: '<ol style="padding-left:18px;line-height:1.7;">' +
+                  '<li><b>选择模式</b>：函数 y=f(x) / 参数方程 / 极坐标。</li>' +
+                  '<li><b>输入表达式</b>：在左侧输入框填写后点击「+ 添加到列表」或按 Enter。</li>' +
+                  '<li><b>调整范围</b>：修改坐标范围，或勾选「自动 Y 范围」。</li>' +
+                  '<li><b>缩放平移</b>：滚轮缩放，左键拖动平移。</li>' +
+                  '<li><b>导出</b>：点击「导出 PNG」或按 Ctrl+S 保存图像。</li>' +
+                  '<li><b>最近输入</b>：最近 5 个表达式自动保存到本地，可点击载入。</li>' +
+                  '</ol>'
+          }
+        ]
+      });
+      log('注册帮助', '完成');
+    }
+
+    // ============================================================
+    // 键盘快捷键：Ctrl+S 保存PNG / Ctrl+R 重置视图 / Esc 清除输入
+    // （F1 由 crowlRegisterHelp 自动绑定）
+    // ============================================================
+    function bindKeyboardShortcuts() {
+      document.addEventListener('keydown', function (e) {
+        // 模态对话框打开时不处理快捷键
+        if (document.querySelector('.crowl-modal-overlay')) return;
+
+        // Ctrl+S：保存为 PNG
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+            (e.key === 's' || e.key === 'S')) {
+          e.preventDefault();
+          exportPNG();
+          return;
+        }
+        // Ctrl+R：重置视图
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+            (e.key === 'r' || e.key === 'R')) {
+          e.preventDefault();
+          resetView();
+          return;
+        }
+        // Esc：清除当前模式的活动输入
+        if (e.key === 'Escape') {
+          var active = document.activeElement;
+          var isExprInput = active && active.classList && active.classList.contains('expr-input');
+          if (isExprInput) {
+            active.value = '';
+            if (typeof crowlToast === 'function') crowlToast('已清除输入', 'info', { duration: 1500 });
+            return;
+          }
+          // 非输入框聚焦时，清除当前模式的主输入
+          var cleared = false;
+          if (state.plotType === 'function') {
+            document.getElementById('expr-fn').value = '';
+            cleared = true;
+          } else if (state.plotType === 'parametric') {
+            document.getElementById('expr-px').value = '';
+            document.getElementById('expr-py').value = '';
+            cleared = true;
+          } else if (state.plotType === 'polar') {
+            document.getElementById('expr-polar').value = '';
+            cleared = true;
+          }
+          if (cleared && typeof crowlToast === 'function') {
+            crowlToast('已清除当前输入', 'info', { duration: 1500 });
+          }
+          return;
+        }
+      });
+      log('绑定快捷键', 'Ctrl+S / Ctrl+R / Esc');
+    }
+
+    // DOM 加载完成后初始化
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
+  </script>
+</body>
+</html>

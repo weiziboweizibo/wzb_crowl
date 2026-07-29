@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>代码编辑器 - Crowl</title>
+  <link rel="stylesheet" href="../frontend/styles.css">
+  <link rel="stylesheet" href="../frontend/titlebar.css">
+  <script src="../frontend/click-sound.js"></script>
+  <script src="../frontend/titlebar.js"></script>
+  <!-- Monaco Editor Loader：临时屏蔽 Node require，避免与 AMD loader 冲突 -->
+  <script>
+    (function() {
+      'use strict';
+      if (typeof require === 'function') {
+        window.nodeRequire = require;
+        try { delete window.require; } catch (e) { window.require = undefined; }
+      }
+      if (typeof module !== 'undefined') {
+        window.nodeModule = module;
+        try { module.exports = undefined; } catch (e) {}
+        try { delete window.module; } catch (e) { window.module = undefined; }
+      }
+      if (typeof exports !== 'undefined') {
+        window.nodeExports = exports;
+        try { exports = undefined; } catch (e) {}
+        try { delete window.exports; } catch (e) { window.exports = undefined; }
+      }
+      let monacoBase;
+      try {
+        const path = window.nodeRequire('path');
+        monacoBase = path.join(__dirname, '..', 'tools', 'node_modules', 'monaco-editor', 'dev', 'vs').replace(/\\/g, '/');
+      } catch (e) {
+        monacoBase = '../tools/node_modules/monaco-editor/dev/vs';
+      }
+      window.__MONACO_BASE__ = monacoBase;
+      if (typeof window.process === 'undefined' || !window.process) {
+        window.process = { platform: 'browser', versions: {}, env: {} };
+      }
+      if (typeof process === 'undefined') { var process = window.process; }
+      const script = document.createElement('script');
+      script.src = monacoBase + '/loader.js';
+      script.onload = function() {
+        window.amdRequire = require;
+        window.amdDefine = define;
+        window.__MONACO_LOADER_READY__ = true;
+        if (typeof window.__initMonacoAfterLoader__ === 'function') {
+          window.__initMonacoAfterLoader__();
+        }
+      };
+      script.onerror = function() {
+        console.error('[Monaco] loader.js 加载失败:', monacoBase + '/loader.js');
+        if (typeof window.__onMonacoLoadFailed__ === 'function') {
+          window.__onMonacoLoadFailed__('loader.js 加载失败');
+        }
+      };
+      document.head.appendChild(script);
+    })();
+  </script>
+  <style>
+    /* ============================================================
+     * 代码编辑器 - 浅蓝白极简科技风
+     * 使用 ../frontend/styles.css 变量，保证风格统一
+     * ============================================================ */
+    :root {
+      --titlebar-height: 36px;
+      --menubar-height: 30px;
+      --activity-bar-width: 48px;
+      --statusbar-height: 22px;
+      --panel-header-height: 35px;
+      --tab-height: 36px;
+      --breadcrumb-height: 22px;
+      --font-size-ui: 12.5px;
+      --sidebar-width: 200px;
+      --panel-height: 160px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-main);
+      color: var(--text-primary);
+      font-family: var(--font-family);
+      font-size: var(--font-size-ui);
+      user-select: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - var(--titlebar-height));
+      overflow: hidden;
+      position: relative;
+      background: var(--bg-main);
+    }
+
+    /* ---------- 顶部菜单栏 ---------- */
+    .menubar {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: var(--menubar-height);
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-light);
+      padding: 0 8px;
+      flex-shrink: 0;
+      -webkit-app-region: no-drag;
+      position: relative;
+      z-index: 100;
+    }
+    .menu-item {
+      padding: 4px 10px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-radius: 5px;
+      position: relative;
+      transition: background 0.1s, color 0.1s;
+    }
+    .menu-item:hover, .menu-item.open {
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+    }
+    .menu-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      min-width: 220px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      padding: 4px;
+      display: none;
+      z-index: 200;
+    }
+    .menu-item.open > .menu-dropdown { display: block; }
+    .menu-dropdown-item {
+      padding: 6px 12px;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      cursor: pointer;
+      border-radius: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 24px;
+      transition: background 0.1s;
+    }
+    .menu-dropdown-item:hover { background: var(--primary-bg); color: var(--primary-dark); }
+    .menu-dropdown-item.disabled { opacity: 0.4; cursor: not-allowed; }
+    .menu-dropdown-item.disabled:hover { background: transparent; color: var(--text-primary); }
+    .menu-dropdown-item .shortcut { color: var(--text-tertiary); font-size: 11px; font-family: var(--font-mono); }
+    .menu-divider { height: 1px; background: var(--border-light); margin: 4px 8px; }
+
+    /* ---------- 主体工作区 ---------- */
+    .workbench {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      min-height: 0;
+      background: var(--bg-main);
+    }
+
+    /* ---------- 左侧活动栏 ---------- */
+    .activity-bar {
+      width: var(--activity-bar-width);
+      min-width: var(--activity-bar-width);
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 0;
+      gap: 4px;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+    .activity-item {
+      width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 6px;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      position: relative;
+      transition: background 0.1s, color 0.1s;
+    }
+    .activity-item:hover { color: var(--text-secondary); background: var(--bg-tertiary); }
+    .activity-item.active { color: var(--primary-dark); background: var(--primary-bg); }
+    .activity-item.active::before {
+      content: ''; position: absolute; left: -8px; top: 50%;
+      transform: translateY(-50%);
+      width: 3px; height: 18px;
+      background: var(--primary); border-radius: 0 2px 2px 0;
+    }
+    .activity-item svg { width: 22px; height: 22px; }
+    .activity-spacer { flex: 1; }
+
+    /* ---------- 左侧边栏 ---------- */
+    .sidebar {
+      width: var(--sidebar-width);
+      min-width: 140px;
+      max-width: 420px;
+      background: var(--bg-main);
+      border-right: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .sidebar.hidden { display: none; }
+    .sidebar-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px;
+      height: var(--tab-height);
+      border-bottom: 1px solid var(--border-light);
+      flex-shrink: 0;
+    }
+    .sidebar-title {
+      font-size: 11px; font-weight: 700;
+      color: var(--text-tertiary);
+      text-transform: uppercase; letter-spacing: 0.6px;
+    }
+    .sidebar-actions { display: flex; gap: 2px; }
+    .icon-btn {
+      width: 24px; height: 24px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: none; background: transparent;
+      cursor: pointer; color: var(--text-tertiary);
+      border-radius: 5px;
+      transition: background 0.1s, color 0.1s;
+      padding: 0;
+    }
+    .icon-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+    .icon-btn svg { width: 14px; height: 14px; pointer-events: none; }
+
+    .sidebar-body { flex: 1; overflow: auto; padding: 6px 0; }
+    .sidebar-section { display: none; }
+    .sidebar-section.active { display: block; }
+
+    /* 文件树（事件委托） */
+    .tree { font-size: 12.5px; user-select: none; }
+    .tree-node {
+      display: flex; align-items: center; gap: 4px;
+      padding: 3px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      color: var(--text-secondary);
+      transition: background 0.1s;
+    }
+    .tree-node:hover { background: var(--bg-tertiary); }
+    .tree-node.active { background: var(--primary-bg); color: var(--primary-dark); }
+    .tree-toggle {
+      width: 14px; height: 14px;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--text-tertiary);
+      transition: transform 0.1s ease;
+      flex-shrink: 0;
+    }
+    .tree-node.collapsed .tree-toggle { transform: rotate(-90deg); }
+    .tree-icon { width: 14px; height: 14px; flex-shrink: 0; color: var(--primary); }
+    .tree-icon.file { color: var(--text-tertiary); }
+    .tree-label { overflow: hidden; text-overflow: ellipsis; }
+    .tree-children { display: block; }
+    .tree-children.collapsed { display: none; }
+    .tree-loading {
+      padding: 4px 24px;
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-style: italic;
+    }
+
+    /* 搜索面板 */
+    .search-box { padding: 8px 12px; border-bottom: 1px solid var(--border-light); }
+    .search-box input {
+      width: 100%; padding: 6px 10px;
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: var(--bg-secondary); color: var(--text-primary);
+      font-size: 12.5px; outline: none; font-family: inherit;
+    }
+    .search-box input:focus {
+      border-color: var(--primary-light);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+    }
+    .search-results { padding: 4px 0; }
+    .search-result-item {
+      padding: 6px 12px; cursor: pointer;
+      font-size: 12px; color: var(--text-secondary);
+      border-left: 2px solid transparent;
+    }
+    .search-result-item:hover { background: var(--bg-tertiary); }
+    .search-result-item.active { background: var(--primary-bg); border-left-color: var(--primary); color: var(--primary-dark); }
+    .search-result-file { font-weight: 600; color: var(--text-primary); margin-bottom: 2px; }
+    .search-result-line { font-family: var(--font-mono); font-size: 11.5px; opacity: 0.8; }
+    .search-empty { padding: 20px; text-align: center; color: var(--text-tertiary); font-size: 12px; }
+
+    /* ---------- 编辑区 ---------- */
+    .editor-area {
+      flex: 1; display: flex; flex-direction: column;
+      overflow: hidden; min-width: 0;
+      background: var(--bg-main);
+    }
+
+    .tabs {
+      display: flex; align-items: center;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-light);
+      flex-shrink: 0;
+      overflow-x: auto; overflow-y: hidden;
+      height: var(--tab-height);
+    }
+    .tab {
+      display: flex; align-items: center; gap: 6px;
+      padding: 0 10px;
+      height: var(--tab-height);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      background: transparent;
+      border-right: 1px solid var(--border-light);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.1s, color 0.1s;
+      max-width: 220px; min-width: 80px;
+      user-select: none;
+    }
+    .tab:hover { background: var(--bg-tertiary); }
+    .tab.active {
+      background: var(--bg-main);
+      color: var(--primary-dark);
+      border-top: 2px solid var(--primary);
+      padding-top: 2px;
+    }
+    .tab .tab-name { overflow: hidden; text-overflow: ellipsis; }
+    .tab .tab-dirty {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--primary); flex-shrink: 0;
+    }
+    .tab .tab-close {
+      width: 16px; height: 16px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 4px;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      font-size: 13px; line-height: 1;
+      opacity: 0;
+      transition: opacity 0.1s, background 0.1s, color 0.1s;
+    }
+    .tab:hover .tab-close, .tab.active .tab-close { opacity: 1; }
+    .tab .tab-close:hover { background: var(--error-light); color: var(--error); }
+
+    .breadcrumbs {
+      display: flex; align-items: center; gap: 4px;
+      padding: 0 12px;
+      height: var(--breadcrumb-height);
+      background: var(--bg-main);
+      border-bottom: 1px solid var(--border-light);
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .breadcrumbs .crumb { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+    .breadcrumbs .crumb:hover { color: var(--text-primary); }
+    .breadcrumbs .crumb-separator { opacity: 0.5; }
+    .breadcrumbs:empty { display: none; }
+
+    .editor-container {
+      flex: 1; position: relative;
+      overflow: hidden; min-height: 0;
+      background: var(--bg-main);
+    }
+    .editor-empty {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: var(--text-tertiary);
+      font-size: 13px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .editor-empty svg { width: 64px; height: 64px; margin-bottom: 16px; color: var(--border); }
+    #monacoContainer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+
+    /* ---------- 底部面板 ---------- */
+    .panel {
+      height: var(--panel-height);
+      min-height: 100px; max-height: 50vh;
+      background: var(--bg-main);
+      border-top: 1px solid var(--border-light);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .panel.hidden { display: none; }
+    .panel-header {
+      display: flex; align-items: center; gap: 2px;
+      padding: 0 8px;
+      height: var(--panel-header-height);
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-light);
+      flex-shrink: 0;
+    }
+    .panel-tab {
+      padding: 6px 12px;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.1s, border-color 0.1s;
+      text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .panel-tab:hover { color: var(--text-secondary); }
+    .panel-tab.active { color: var(--primary-dark); border-bottom-color: var(--primary); }
+    .panel-actions { margin-left: auto; display: flex; gap: 2px; }
+    .panel-body {
+      flex: 1; overflow: auto;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-all;
+      background: var(--bg-main);
+    }
+    .panel-section { display: none; }
+    .panel-section.active { display: block; }
+    .term-line { margin: 0; }
+    .term-stdout { color: var(--text-primary); }
+    .term-stderr { color: var(--error); }
+    .term-info { color: var(--accent); }
+    .term-success { color: var(--success); }
+    .term-prompt { color: var(--primary); font-weight: 600; }
+
+    /* ---------- 状态栏 ---------- */
+    .statusbar {
+      display: flex; align-items: center; gap: 16px;
+      padding: 0 12px;
+      height: var(--statusbar-height);
+      background: var(--primary);
+      color: #fff;
+      font-size: 11px;
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+    }
+    .statusbar .status-left, .statusbar .status-right {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .statusbar .status-right { margin-left: auto; }
+    .statusbar .status-item {
+      display: flex; align-items: center; gap: 4px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: background 0.1s;
+    }
+    .statusbar .status-item:hover { background: rgba(255,255,255,0.15); }
+    .statusbar .status-item svg { width: 12px; height: 12px; }
+    .statusbar .status-branch svg { width: 10px; height: 10px; }
+
+    /* ---------- 拖拽提示 ---------- */
+    .drop-overlay {
+      position: fixed;
+      inset: var(--titlebar-height) 0 0 0;
+      background: rgba(59, 130, 246, 0.12);
+      border: 3px dashed var(--primary);
+      display: none;
+      align-items: center; justify-content: center;
+      z-index: 500; pointer-events: none;
+    }
+    .drop-overlay.show { display: flex; }
+    .drop-overlay .drop-text {
+      font-size: 18px; font-weight: 600;
+      color: var(--primary-dark);
+      background: var(--bg-main);
+      padding: 16px 28px;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+    }
+
+    /* ---------- 拖拽调整大小手柄（核心修复） ---------- */
+    .resizer {
+      position: absolute;
+      z-index: 100;
+      background-color: transparent;
+      -webkit-user-drag: none;
+      user-select: none;
+      transition: background-color 0.12s ease;
+    }
+    .resizer-sidebar {
+      width: 1px;
+      cursor: col-resize;
+      background-color: var(--border-light);
+      top: calc(var(--titlebar-height) + var(--menubar-height));
+      bottom: var(--statusbar-height);
+      left: calc(var(--activity-bar-width) + var(--sidebar-width) - 1px);
+    }
+    .resizer-panel {
+      height: 1px;
+      cursor: row-resize;
+      background-color: var(--border-light);
+      left: calc(var(--activity-bar-width) + var(--sidebar-width));
+      right: 0;
+      bottom: calc(var(--statusbar-height) + var(--panel-height) - 1px);
+    }
+    .resizer-sidebar:hover, .resizer-panel:hover { background-color: var(--primary-light); }
+    .resizer-sidebar.active, .resizer-panel.active { background-color: var(--primary); }
+    /* 侧边栏隐藏时 */
+    .app.sidebar-hidden .resizer-sidebar { display: none; }
+    .app.sidebar-hidden .resizer-panel { left: var(--activity-bar-width); }
+    /* 底部面板隐藏时 */
+    .app.panel-hidden .resizer-panel { display: none; }
+
+    /* ---------- 右键菜单 ---------- */
+    .context-menu {
+      position: fixed;
+      min-width: 160px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      padding: 4px;
+      z-index: 1000;
+      display: none;
+      flex-direction: column;
+    }
+    .context-menu.show { display: flex; }
+    .context-menu-item {
+      padding: 6px 12px;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      cursor: pointer;
+      border-radius: 5px;
+      transition: background 0.1s;
+    }
+    .context-menu-item:hover { background: var(--primary-bg); color: var(--primary-dark); }
+    .context-menu-divider { height: 1px; background: var(--border-light); margin: 4px 8px; }
+
+    /* Monaco 主题覆盖 */
+    .monaco-editor, .monaco-editor-background { background: var(--bg-main) !important; }
+    .monaco-editor .margin { background: var(--bg-main) !important; }
+
+    /* 滚动条 */
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-tertiary); border: 2px solid transparent; background-clip: padding-box; }
+    ::-webkit-scrollbar-corner { background: transparent; }
+  </style>
+  <link rel="stylesheet" href="../frontend/crowl-ui.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- 顶部菜单栏 -->
+    <div class="menubar" id="menubar">
+      <div class="menu-item" data-menu="file">文件
+        <div class="menu-dropdown">
+          <div class="menu-dropdown-item" data-action="newFile"><span>新建文件</span><span class="shortcut">Ctrl+N</span></div>
+          <div class="menu-dropdown-item" data-action="openFile"><span>打开文件</span><span class="shortcut">Ctrl+O</span></div>
+          <div class="menu-dropdown-item" data-action="openFolder"><span>打开文件夹</span><span class="shortcut">Ctrl+K Ctrl+O</span></div>
+          <div class="menu-divider"></div>
+          <div class="menu-dropdown-item" data-action="save"><span>保存</span><span class="shortcut">Ctrl+S</span></div>
+          <div class="menu-dropdown-item" data-action="saveAll"><span>全部保存</span><span class="shortcut">Ctrl+K S</span></div>
+          <div class="menu-divider"></div>
+          <div class="menu-dropdown-item" data-action="closeTab"><span>关闭编辑器</span><span class="shortcut">Ctrl+W</span></div>
+          <div class="menu-dropdown-item" data-action="closeAll"><span>全部关闭</span><span class="shortcut">Ctrl+K Ctrl+W</span></div>
+        </div>
+      </div>
+      <div class="menu-item" data-menu="edit">编辑
+        <div class="menu-dropdown">
+          <div class="menu-dropdown-item" data-action="undo"><span>撤销</span><span class="shortcut">Ctrl+Z</span></div>
+          <div class="menu-dropdown-item" data-action="redo"><span>重做</span><span class="shortcut">Ctrl+Y</span></div>
+          <div class="menu-divider"></div>
+          <div class="menu-dropdown-item" data-action="find"><span>查找</span><span class="shortcut">Ctrl+F</span></div>
+          <div class="menu-dropdown-item" data-action="replace"><span>替换</span><span class="shortcut">Ctrl+H</span></div>
+          <div class="menu-divider"></div>
+          <div class="menu-dropdown-item" data-action="format"><span>格式化文档</span><span class="shortcut">Shift+Alt+F</span></div>
+        </div>
+      </div>
+      <div class="menu-item" data-menu="view">查看
+        <div class="menu-dropdown">
+          <div class="menu-dropdown-item" data-action="toggleSidebar"><span>切换侧边栏</span><span class="shortcut">Ctrl+B</span></div>
+          <div class="menu-dropdown-item" data-action="togglePanel"><span>切换面板</span><span class="shortcut">Ctrl+J</span></div>
+          <div class="menu-dropdown-item" data-action="toggleTerminal"><span>终端</span><span class="shortcut">Ctrl+`</span></div>
+          <div class="menu-divider"></div>
+          <div class="menu-dropdown-item" data-action="zoomIn"><span>放大字体</span><span class="shortcut">Ctrl+=</span></div>
+          <div class="menu-dropdown-item" data-action="zoomOut"><span>缩小字体</span><span class="shortcut">Ctrl+-</span></div>
+          <div class="menu-dropdown-item" data-action="resetZoom"><span>重置缩放</span><span class="shortcut">Ctrl+0</span></div>
+        </div>
+      </div>
+      <div class="menu-item" data-menu="run">运行
+        <div class="menu-dropdown">
+          <div class="menu-dropdown-item" data-action="run"><span>运行</span><span class="shortcut">F5</span></div>
+          <div class="menu-dropdown-item" data-action="stopRun"><span>停止运行</span><span class="shortcut">Shift+F5</span></div>
+        </div>
+      </div>
+      <div class="menu-item" data-menu="help">帮助
+        <div class="menu-dropdown">
+          <div class="menu-dropdown-item" data-action="keyboardShortcuts"><span>键盘快捷方式</span><span class="shortcut">Ctrl+K Ctrl+S</span></div>
+          <div class="menu-dropdown-item" data-action="about"><span>关于</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 主体工作区 -->
+    <div class="workbench" id="workbench">
+      <!-- 左侧活动栏 -->
+      <div class="activity-bar" id="activityBar">
+        <div class="activity-item active" data-view="explorer" title="资源管理器 (Ctrl+Shift+E)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/></svg>
+        </div>
+        <div class="activity-item" data-view="search" title="搜索 (Ctrl+Shift+F)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </div>
+        <div class="activity-spacer"></div>
+        <div class="activity-item" data-view="settings" title="设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.39a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        </div>
+      </div>
+
+      <!-- 左侧边栏 -->
+      <div class="sidebar" id="sidebar">
+        <!-- 资源管理器 -->
+        <div class="sidebar-section active" data-section="explorer">
+          <div class="sidebar-header">
+            <span class="sidebar-title" id="explorerTitle">资源管理器</span>
+            <div class="sidebar-actions">
+              <button class="icon-btn" data-action="newFile" title="新建文件">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+              </button>
+              <button class="icon-btn" data-action="refreshExplorer" title="刷新">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+              </button>
+              <button class="icon-btn" data-action="collapseAll" title="全部折叠">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="sidebar-body tree" id="fileTree"></div>
+        </div>
+
+        <!-- 搜索 -->
+        <div class="sidebar-section" data-section="search">
+          <div class="sidebar-header"><span class="sidebar-title">搜索</span></div>
+          <div class="sidebar-body">
+            <div class="search-box">
+              <input type="text" id="searchInput" placeholder="在所有文件中搜索">
+            </div>
+            <div class="search-results" id="searchResults">
+              <div class="search-empty">输入关键字开始搜索</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 设置 -->
+        <div class="sidebar-section" data-section="settings">
+          <div class="sidebar-header"><span class="sidebar-title">设置</span></div>
+          <div class="sidebar-body">
+            <div class="search-empty">设置面板开发中</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 编辑区 -->
+      <div class="editor-area" id="editorArea">
+        <div class="tabs" id="tabs"></div>
+        <div class="breadcrumbs" id="breadcrumbs"></div>
+        <div class="editor-container" id="editorContainer">
+          <div class="editor-empty" id="editorEmpty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <div>打开文件开始编辑</div>
+            <div style="font-size:12px;margin-top:8px;">快捷键：Ctrl+O 打开文件 | Ctrl+N 新建文件</div>
+          </div>
+          <div id="monacoContainer"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部面板 -->
+    <div class="panel" id="panel">
+      <div class="panel-header">
+        <div class="panel-tab active" data-panel="terminal">终端</div>
+        <div class="panel-tab" data-panel="output">输出</div>
+        <div class="panel-tab" data-panel="problems">问题</div>
+        <div class="panel-actions">
+          <button class="icon-btn" data-action="clearTerminal" title="清除">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+          </button>
+          <button class="icon-btn" data-action="togglePanel" title="关闭面板">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="panel-section active" data-panel="terminal" id="terminalSection"></div>
+        <div class="panel-section" data-panel="output" id="outputSection"></div>
+        <div class="panel-section" data-panel="problems" id="problemsSection"></div>
+      </div>
+    </div>
+
+    <!-- 状态栏 -->
+    <div class="statusbar" id="statusbar">
+      <div class="status-left">
+        <div class="status-item status-branch" title="Git 分支">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 9v3a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V9"/><path d="M12 15V9"/></svg>
+          <span>main</span>
+        </div>
+      </div>
+      <div class="status-right">
+        <div class="status-item" id="statusPosition" title="光标位置">Ln 1, Col 1</div>
+        <div class="status-item" id="statusIndent" title="缩进">空格: 4</div>
+        <div class="status-item" id="statusLanguage" title="语言">纯文本</div>
+        <div class="status-item" id="statusTheme" title="切换主题">浅色</div>
+      </div>
+    </div>
+
+    <!-- 拖拽调整大小手柄 -->
+    <div class="resizer resizer-sidebar" id="sidebarResizer"></div>
+    <div class="resizer resizer-panel" id="panelResizer"></div>
+  </div>
+
+  <!-- 拖拽提示 -->
+  <div class="drop-overlay" id="dropOverlay">
+    <div class="drop-text">释放以打开文件</div>
+  </div>
+
+  <!-- 右键菜单 -->
+  <div class="context-menu" id="contextMenu"></div>
+
+  <script>
+    /* ============================================================
+     * 代码编辑器主逻辑
+     * 目标：浅蓝白极简科技风、高性能、易维护
+     * ============================================================ */
+    'use strict';
+
+    // ---- 统一日志输出 ----
+    function log(message, level = 'info') {
+      const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      const prefix = `[${time}] [CrowlEditor] [${level.toUpperCase()}]`;
+      if (level === 'error') console.error(prefix, message);
+      else if (level === 'warn') console.warn(prefix, message);
+      else console.log(prefix, message);
+      // 同步写入输出面板（不阻塞，失败静默）
+      try {
+        const output = document.getElementById('outputSection');
+        if (output) {
+          const line = document.createElement('div');
+          line.className = 'term-line term-info';
+          line.textContent = prefix + ' ' + message;
+          output.appendChild(line);
+          while (output.children.length > 2000) output.removeChild(output.firstChild);
+          output.scrollTop = output.scrollHeight;
+        }
+      } catch (e) {}
+    }
+
+    // ---- 环境检测：优先使用 window.nodeRequire，避免 AMD require 冲突 ----
+    const nodeRequire = window.nodeRequire;
+    const isElectron = !!(window.process && window.process.versions && window.process.versions.electron && typeof nodeRequire === 'function');
+    let electron = null, ipcRenderer = null, path = null, fs = null, os = null, child_process = null, shell = null;
+    if (isElectron) {
+      try {
+        electron = nodeRequire('electron');
+        ipcRenderer = electron.ipcRenderer;
+        shell = electron.shell;
+        path = nodeRequire('path');
+        fs = nodeRequire('fs');
+        os = nodeRequire('os');
+        child_process = nodeRequire('child_process');
+        log('Electron 环境初始化完成');
+      } catch (e) {
+        log('加载 Electron/Node 模块失败: ' + e.message, 'error');
+      }
+    } else {
+      if (typeof window.process === 'undefined' || !window.process) {
+        window.process = { platform: 'browser', versions: {}, env: {} };
+      }
+      if (typeof process === 'undefined') { var process = window.process; }
+      log('非 Electron 环境，文件系统功能不可用', 'warn');
+    }
+
+    // ---- 配置 ----
+    const APP_NAME = '代码编辑器 - Crowl';
+    const WORKSPACE_KEY = "password";
+    const DEFAULT_WORKSPACE = path ? path.join(os.homedir(), 'Documents') : '/tmp';
+    const MAX_SEARCH_RESULTS = 200;
+    const SEARCH_CHUNK_SIZE = 20;
+    const MAX_TREE_DEPTH = 15;
+
+    const EXT_LANG_MAP = {
+      '.py': 'python', '.pyw': 'python', '.pyi': 'python',
+      '.js': 'javascript', '.mjs': 'javascript', '.cjs': 'javascript',
+      '.ts': 'typescript', '.tsx': 'typescript', '.jsx': 'javascript',
+      '.html': 'html', '.htm': 'html', '.css': 'css', '.scss': 'scss', '.less': 'less',
+      '.json': 'json', '.jsonc': 'json', '.xml': 'xml', '.svg': 'xml',
+      '.yaml': 'yaml', '.yml': 'yaml', '.md': 'markdown', '.markdown': 'markdown',
+      '.c': 'c', '.cpp': 'cpp', '.cc': 'cpp', '.cxx': 'cpp', '.h': 'cpp', '.hpp': 'cpp',
+      '.java': 'java', '.kt': 'kotlin', '.go': 'go', '.rs': 'rust', '.swift': 'swift',
+      '.rb': 'ruby', '.php': 'php', '.lua': 'lua',
+      '.sh': 'shell', '.bash': 'shell', '.zsh': 'shell',
+      '.ps1': 'powershell', '.bat': 'bat', '.cmd': 'bat',
+      '.sql': 'sql', '.r': 'r', '.pl': 'perl',
+      '.dart': 'dart', '.scala': 'scala', '.vue': 'vue',
+      '.dockerfile': 'dockerfile', '.ini': 'ini', '.cfg': 'ini', '.toml': 'toml', '.env': 'ini'
+    };
+
+    const RUN_CONFIG = {
+      python: { cmd: 'python', args: (f) => [f], label: 'Python' },
+      javascript: { cmd: 'node', args: (f) => [f], label: 'Node.js' },
+      shell: { cmd: 'bash', args: (f) => [f], label: 'Shell' },
+      powershell: { cmd: 'powershell', args: (f) => ['-ExecutionPolicy', 'Bypass', '-File', f], label: 'PowerShell' },
+      bat: { cmd: 'cmd', args: (f) => ['/c', f], label: 'Batch' },
+      ruby: { cmd: 'ruby', args: (f) => [f], label: 'Ruby' },
+      php: { cmd: 'php', args: (f) => [f], label: 'PHP' },
+      lua: { cmd: 'lua', args: (f) => [f], label: 'Lua' },
+      go: { cmd: 'go', args: (f) => ['run', f], label: 'Go' }
+    };
+
+    // ---- 全局状态 ----
+    const state = {
+      workspace: DEFAULT_WORKSPACE,
+      tabs: [],
+      activeId: null,
+      nextId: 1,
+      activeView: 'explorer',
+      panelVisible: true,
+      sidebarVisible: true,
+      activePanel: 'terminal',
+      theme: 'crowl-light',
+      fontSize: 14,
+      runningProcess: null,
+      searchCancelled: false
+    };
+
+    let monacoEditor = null;
+    let monacoReady = false;
+
+    // ---- DOM 缓存 ----
+    const $ = (id) => document.getElementById(id);
+    const app = $('app');
+
+    // ---- Toast / 确认对话框 ----
+    function showToast(message, type = 'info', duration = 3000) {
+      if (typeof crowlToast === 'function') {
+        crowlToast(message, type, { duration: duration > 0 ? duration : 0 });
+      } else {
+        console.log(`[Toast:${type}] ${message}`);
+      }
+      log(`Toast(${type}): ${message}`);
+    }
+
+    function confirmDialog(opts) {
+      if (typeof crowlConfirm === 'function') return crowlConfirm(opts);
+      return Promise.resolve(window.confirm(opts.message || '确认操作？'));
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // ---- Monaco 初始化 ----
+    function initMonaco() {
+      log('开始初始化 Monaco Editor');
+      const amdReq = window.amdRequire;
+      if (typeof amdReq !== 'function') {
+        showToast('Monaco Editor 加载失败：未找到 loader.js', 'error', 0);
+        log('Monaco loader.js 未就绪', 'error');
+        return;
+      }
+      const monacoBase = window.__MONACO_BASE__ || '../tools/node_modules/monaco-editor/dev/vs';
+      window.MonacoEnvironment = {
+        getWorkerUrl: function () { return monacoBase + '/base/worker/workerMain.js'; }
+      };
+      amdReq.config({ paths: { vs: monacoBase }, preferScriptTags: true });
+      amdReq(['vs/editor/editor.main'], function () {
+        try {
+          monaco.editor.defineTheme('crowl-light', {
+            base: 'vs', inherit: true,
+            rules: [
+              { token: 'comment', foreground: '6A9955' },
+              { token: 'keyword', foreground: '2563EB' },
+              { token: 'string', foreground: '0EA5E9' },
+              { token: 'number', foreground: 'F59E0B' }
+            ],
+            colors: {
+              'editor.background': '#FFFFFF',
+              'editor.foreground': '#1E293B',
+              'editor.lineHighlightBackground': '#F8FAFC',
+              'editorLineNumber.foreground': '#94A3B8',
+              'editorLineNumber.activeForeground': '#3B82F6',
+              'editor.selectionBackground': '#BFDBFE',
+              'editorCursor.foreground': '#3B82F6'
+            }
+          });
+          monaco.editor.defineTheme('crowl-dark', {
+            base: 'vs-dark', inherit: true,
+            rules: [
+              { token: 'comment', foreground: '6A9955' },
+              { token: 'keyword', foreground: '60A5FA' },
+              { token: 'string', foreground: '67E8F9' }
+            ],
+            colors: {
+              'editor.background': '#1E1E1E',
+              'editor.foreground': '#D4D4D4',
+              'editor.lineHighlightBackground': '#2D2D30'
+            }
+          });
+
+          monacoEditor = monaco.editor.create($('monacoContainer'), {
+            theme: state.theme,
+            fontFamily: 'Consolas, "Courier New", monospace',
+            fontSize: state.fontSize,
+            // 恢复 minimap 默认显示
+            minimap: { enabled: true },
+            automaticLayout: true,
+            bracketPairColorization: { enabled: true },
+            guides: { bracketPairs: true, indentation: true },
+            lineNumbers: 'on',
+            wordWrap: 'on',
+            scrollBeyondLastLine: false,
+            smoothScrolling: false,
+            cursorSmoothCaretAnimation: 'off',
+            renderWhitespace: 'selection',
+            quickSuggestions: true,
+            parameterHints: { enabled: true },
+            hover: { enabled: true },
+            folding: true,
+            matchBrackets: 'always',
+            autoIndent: 'full',
+            formatOnPaste: true,
+            formatOnType: true,
+            selectOnLineNumbers: true,
+            renderLineHighlight: 'line',
+            tabSize: 4,
+            insertSpaces: true,
+            detectIndentation: true
+          });
+
+          monacoEditor.onDidChangeCursorPosition(updateStatusBar);
+          monacoEditor.onDidChangeModelContent(() => {
+            const tab = getActiveTab();
+            if (tab) {
+              const dirty = tab.model.getValue() !== tab.savedContent;
+              if (tab.dirty !== dirty) {
+                tab.dirty = dirty;
+                updateTabElement(tab);
+              }
+            }
+          });
+
+          monacoReady = true;
+          $('editorEmpty').style.display = 'none';
+          log('Monaco Editor 初始化完成');
+          showToast('代码编辑器已就绪', 'success', 2000);
+          loadWorkspace();
+        } catch (err) {
+          log('Monaco 初始化失败: ' + err.message, 'error');
+          showToast('编辑器初始化失败: ' + err.message, 'error', 0);
+        }
+      }, function (err) {
+        log('加载 Monaco 失败: ' + err, 'error');
+        showToast('加载 Monaco 失败：请检查 node_modules', 'error', 0);
+      });
+    }
+
+    // ---- 工作区 ----
+    function loadWorkspace() {
+      log('加载工作区');
+      try {
+        const saved = localStorage.getItem(WORKSPACE_KEY);
+        if (saved) state.workspace = saved;
+      } catch (e) { log('读取本地工作区失败: ' + e.message, 'warn'); }
+      if (fs && fs.existsSync(state.workspace)) {
+        renderFileTree();
+        $('explorerTitle').textContent = path.basename(state.workspace);
+        log('已加载工作区: ' + state.workspace);
+      } else {
+        $('fileTree').innerHTML = '<div class="search-empty">未打开文件夹</div>';
+        log('工作区路径不存在或无法访问: ' + state.workspace, 'warn');
+      }
+    }
+
+    function saveWorkspace(newPath) {
+      if (!newPath) return;
+      state.workspace = newPath;
+      try { localStorage.setItem(WORKSPACE_KEY, newPath); } catch (e) { log('保存工作区失败: ' + e.message, 'warn'); }
+      renderFileTree();
+      $('explorerTitle').textContent = path.basename(newPath);
+      log('切换工作区: ' + newPath);
+    }
+
+    // ---- 文件树（懒加载 + 事件委托） ----
+    function renderFileTree() {
+      const tree = $('fileTree');
+      tree.innerHTML = '';
+      if (!fs || !state.workspace) {
+        tree.innerHTML = '<div class="search-empty">未打开文件夹</div>';
+        return;
+      }
+      try {
+        const name = path.basename(state.workspace) || state.workspace;
+        const nodeEl = createTreeNode(name, state.workspace, 'directory', 0, true);
+        tree.appendChild(nodeEl);
+        log('文件树渲染完成');
+      } catch (err) {
+        tree.innerHTML = '<div class="search-empty">读取文件夹失败</div>';
+        log('文件树初始化失败: ' + err.message, 'error');
+      }
+    }
+
+    function createTreeNode(name, nodePath, type, depth, isRoot) {
+      const container = document.createElement('div');
+      container.className = 'tree-node-container';
+      container.dataset.path = nodePath;
+
+      const row = document.createElement('div');
+      row.className = 'tree-node' + (isRoot ? '' : ' collapsed');
+      row.style.paddingLeft = (12 + depth * 14) + 'px';
+      row.dataset.type = type;
+
+      const toggle = document.createElement('span');
+      toggle.className = 'tree-toggle';
+      toggle.innerHTML = type === 'directory'
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>'
+        : '';
+
+      const icon = document.createElement('span');
+      icon.className = 'tree-icon' + (type === 'file' ? ' file' : '');
+      icon.innerHTML = type === 'directory'
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>'
+        : getFileIcon(name);
+
+      const label = document.createElement('span');
+      label.className = 'tree-label';
+      label.textContent = name;
+
+      row.appendChild(toggle);
+      row.appendChild(icon);
+      row.appendChild(label);
+      container.appendChild(row);
+
+      const children = document.createElement('div');
+      children.className = 'tree-children' + (isRoot ? '' : ' collapsed');
+      container.appendChild(children);
+
+      if (isRoot) {
+        row.classList.remove('collapsed');
+        children.classList.remove('collapsed');
+        loadDirectoryChildren(nodePath, children, depth + 1);
+      }
+
+      return container;
+    }
+
+    function loadDirectoryChildren(dirPath, childrenContainer, depth) {
+      if (depth > MAX_TREE_DEPTH) return;
+      childrenContainer.innerHTML = '<div class="tree-loading">加载中...</div>';
+      setTimeout(() => {
+        try {
+          const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+          const visible = entries.filter(e => !e.name.startsWith('.') && e.name !== 'node_modules');
+          visible.sort((a, b) => {
+            if (a.isDirectory() && !b.isDirectory()) return -1;
+            if (!a.isDirectory() && b.isDirectory()) return 1;
+            return a.name.localeCompare(b.name);
+          });
+          childrenContainer.innerHTML = '';
+          for (const entry of visible) {
+            const childPath = path.join(dirPath, entry.name);
+            const type = entry.isDirectory() ? 'directory' : 'file';
+            childrenContainer.appendChild(createTreeNode(entry.name, childPath, type, depth, false));
+          }
+          if (visible.length === 0) {
+            childrenContainer.innerHTML = '<div class="tree-loading">（空）</div>';
+          }
+          log('展开目录: ' + dirPath);
+        } catch (err) {
+          childrenContainer.innerHTML = '<div class="tree-loading">读取失败</div>';
+          log('读取目录失败: ' + err.message, 'error');
+        }
+      }, 0);
+    }
+
+    function initFileTreeEvents() {
+      const tree = $('fileTree');
+      tree.addEventListener('click', (e) => {
+        const container = e.target.closest('.tree-node-container');
+        if (!container) return;
+        const row = container.querySelector(':scope > .tree-node');
+        if (!row) return;
+        const type = row.dataset.type;
+        const nodePath = container.dataset.path;
+
+        if (type === 'directory') {
+          const children = container.querySelector(':scope > .tree-children');
+          const isCollapsed = row.classList.contains('collapsed');
+          if (isCollapsed) {
+            row.classList.remove('collapsed');
+            children.classList.remove('collapsed');
+            if (children.children.length === 0 || (children.children.length === 1 && children.children[0].classList.contains('tree-loading'))) {
+              const depth = parseInt(row.style.paddingLeft.match(/\d+/)[0] || 0);
+              loadDirectoryChildren(nodePath, children, Math.floor(depth / 14) + 1);
+            }
+          } else {
+            row.classList.add('collapsed');
+            children.classList.add('collapsed');
+          }
+        } else {
+          openFile(nodePath);
+          tree.querySelectorAll('.tree-node.active').forEach(n => n.classList.remove('active'));
+          row.classList.add('active');
+        }
+      });
+
+      tree.addEventListener('contextmenu', (e) => {
+        const container = e.target.closest('.tree-node-container');
+        if (!container) return;
+        e.preventDefault();
+        const row = container.querySelector(':scope > .tree-node');
+        const nodePath = container.dataset.path;
+        const type = row ? row.dataset.type : 'file';
+        showContextMenu(e.clientX, e.clientY, nodePath, type, container);
+      });
+    }
+
+    // ---- 右键菜单 ----
+    function showContextMenu(x, y, nodePath, type, container) {
+      const menu = $('contextMenu');
+      menu.innerHTML = '';
+      const items = [];
+      if (type === 'file') {
+        items.push({ label: '打开文件', action: () => openFile(nodePath) });
+        items.push({ label: '在文件夹中显示', action: () => { if (shell) shell.showItemInFolder(nodePath); else log('shell 不可用，无法打开文件夹', 'warn'); } });
+      } else {
+        items.push({ label: '展开/折叠', action: () => { const row = container.querySelector(':scope > .tree-node'); if (row) row.click(); } });
+        items.push({ label: '在文件夹中显示', action: () => { if (shell) shell.openPath(nodePath); else log('shell 不可用', 'warn'); } });
+      }
+      items.push({ divider: true });
+      items.push({ label: '复制路径', action: () => {
+        try {
+          if (electron && electron.clipboard) electron.clipboard.writeText(nodePath);
+          else navigator.clipboard.writeText(nodePath);
+          showToast('路径已复制', 'success', 1500);
+        } catch (err) { log('复制路径失败: ' + err.message, 'error'); }
+      }});
+      items.push({ label: '刷新', action: () => renderFileTree() });
+
+      items.forEach(item => {
+        if (item.divider) {
+          const div = document.createElement('div');
+          div.className = 'context-menu-divider';
+          menu.appendChild(div);
+        } else {
+          const el = document.createElement('div');
+          el.className = 'context-menu-item';
+          el.textContent = item.label;
+          el.addEventListener('click', () => {
+            item.action();
+            hideContextMenu();
+          });
+          menu.appendChild(el);
+        }
+      });
+      menu.classList.add('show');
+      menu.style.left = Math.min(x, window.innerWidth - menu.offsetWidth - 8) + 'px';
+      menu.style.top = Math.min(y, window.innerHeight - menu.offsetHeight - 8) + 'px';
+      log('显示右键菜单: ' + nodePath);
+    }
+
+    function hideContextMenu() {
+      $('contextMenu').classList.remove('show');
+    }
+
+    function getFileIcon(filename) {
+      const ext = (path ? path.extname(filename) : '.' + filename.split('.').pop()).toLowerCase();
+      const lang = EXT_LANG_MAP[ext] || 'plaintext';
+      const iconMap = {
+        python: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c-2 0-3 1-3 3v2h6V5c0-2-1-3-3-3Z"/><path d="M17 7H7c-2 0-3 1-3 3v3c0 2 1 3 3 3h10c2 0 3-1 3-3v-3c0-2-1-3-3-3Z"/></svg>',
+        javascript: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/></svg>',
+        html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 16-4-4 4-4"/><path d="m17 8 4 4-4 4"/><path d="M14 4l-4 16"/></svg>',
+        css: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10h16"/><path d="M4 14h16"/></svg>',
+        json: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>'
+      };
+      return iconMap[lang] || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/></svg>';
+    }
+
+    // ---- 标签页（增量更新） ----
+    function createTab(name, filePath, content, language) {
+      const lang = language || getLanguageForFile(filePath, name);
+      const model = monaco.editor.createModel(content || '', lang);
+      const tab = {
+        id: state.nextId++, name, path: filePath,
+        model, dirty: false, savedContent: content || '',
+        viewState: null, language: lang, element: null
+      };
+      state.tabs.push(tab);
+      state.activeId = tab.id;
+      appendTabElement(tab);
+      switchToTab(tab.id);
+      log(`创建标签页: ${name} (${lang})`);
+      return tab;
+    }
+
+    function getLanguageForFile(filePath, name) {
+      const filename = name || (filePath ? path.basename(filePath) : '');
+      const ext = (path ? path.extname(filename) : '.' + filename.split('.').pop()).toLowerCase();
+      if (filename.toLowerCase() === 'dockerfile') return 'dockerfile';
+      return EXT_LANG_MAP[ext] || 'plaintext';
+    }
+
+    function switchToTab(id) {
+      const cur = getActiveTab();
+      if (cur && monacoEditor) cur.viewState = monacoEditor.saveViewState();
+      state.activeId = id;
+      const tab = getActiveTab();
+      if (tab && monacoEditor) {
+        monacoEditor.setModel(tab.model);
+        if (tab.viewState) monacoEditor.restoreViewState(tab.viewState);
+        monacoEditor.focus();
+        updateBreadcrumbs();
+        updateStatusBar();
+      }
+      updateTabsActiveState();
+      updateEditorEmpty();
+      if (tab) log('切换到标签页: ' + tab.name);
+    }
+
+    async function closeTab(id) {
+      const idx = state.tabs.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      const tab = state.tabs[idx];
+      if (tab.dirty) {
+        const choice = await confirmDialog({
+          title: '未保存的更改',
+          message: `"${tab.name}" 有未保存的更改，是否保存？`,
+          tone: 'warning', confirmText: '保存', cancelText: '不保存'
+        });
+        if (choice) await saveTab(tab);
+      }
+      if (state.activeId === id) {
+        const next = state.tabs[idx + 1] || state.tabs[idx - 1];
+        state.activeId = next ? next.id : null;
+      }
+      tab.model.dispose();
+      if (tab.element && tab.element.parentNode) tab.element.remove();
+      state.tabs.splice(idx, 1);
+      log('关闭标签页: ' + tab.name);
+      if (state.activeId) {
+        switchToTab(state.activeId);
+      } else {
+        if (monacoEditor) monacoEditor.setModel(null);
+        updateBreadcrumbs();
+        updateStatusBar();
+        updateEditorEmpty();
+      }
+    }
+
+    async function closeAllTabs() {
+      while (state.tabs.length > 0) {
+        await closeTab(state.tabs[0].id);
+      }
+      log('全部标签页已关闭');
+    }
+
+    function getActiveTab() {
+      return state.tabs.find(t => t.id === state.activeId) || null;
+    }
+
+    function appendTabElement(tab) {
+      const tabs = $('tabs');
+      tabs.style.display = 'flex';
+      const el = document.createElement('div');
+      el.className = 'tab' + (tab.id === state.activeId ? ' active' : '');
+      el.title = tab.path || tab.name;
+      el.dataset.tabId = tab.id;
+      el.innerHTML = `<span class="tab-name">${escapeHtml(tab.name)}</span><span class="tab-close">×</span>`;
+      el.addEventListener('click', (e) => {
+        if (e.target.classList.contains('tab-close')) return;
+        switchToTab(tab.id);
+      });
+      el.querySelector('.tab-close').addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeTab(tab.id);
+      });
+      tabs.appendChild(el);
+      tab.element = el;
+    }
+
+    function updateTabElement(tab) {
+      if (!tab.element) return;
+      const nameSpan = tab.element.querySelector('.tab-name');
+      if (nameSpan) {
+        nameSpan.innerHTML = escapeHtml(tab.name) + (tab.dirty ? '<span class="tab-dirty"></span>' : '');
+      }
+    }
+
+    function updateTabsActiveState() {
+      for (const tab of state.tabs) {
+        if (tab.element) {
+          tab.element.classList.toggle('active', tab.id === state.activeId);
+        }
+      }
+    }
+
+    function updateEditorEmpty() {
+      $('editorEmpty').style.display = state.tabs.length === 0 ? 'flex' : 'none';
+      if (state.tabs.length === 0) $('tabs').style.display = 'none';
+    }
+
+    // ---- 文件操作 ----
+    function newFile() {
+      createTab('未命名-' + state.nextId, null, '', 'plaintext');
+      log('新建文件');
+    }
+
+    function openFile(filePath) {
+      if (!fs) { showToast('非 Electron 环境无法打开文件', 'warning'); return; }
+      try {
+        const existing = state.tabs.find(t => t.path === filePath);
+        if (existing) { switchToTab(existing.id); return; }
+        const content = fs.readFileSync(filePath, 'utf-8');
+        const name = path.basename(filePath);
+        createTab(name, filePath, content);
+        showToast(`已打开 ${name}`, 'success', 1500);
+      } catch (err) {
+        log('打开文件失败: ' + err.message, 'error');
+        showToast('打开失败: ' + err.message, 'error');
+      }
+    }
+
+    function openFilesDialog() {
+      if (!isElectron || !ipcRenderer) { showToast('需要 Electron 环境', 'warning'); return; }
+      ipcRenderer.invoke('dialog:showOpenDialog', {
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: '所有文件', extensions: ['*'] }]
+      }).then(result => {
+        if (!result.canceled && result.filePaths) result.filePaths.forEach(openFile);
+      }).catch(err => {
+        log('打开文件对话框失败: ' + err.message, 'error');
+        showToast('打开失败: ' + err.message, 'error');
+      });
+    }
+
+    function openFolderDialog() {
+      if (!isElectron || !ipcRenderer) { showToast('需要 Electron 环境', 'warning'); return; }
+      ipcRenderer.invoke('dialog:showOpenDialog', { properties: ['openDirectory'] })
+        .then(result => {
+          if (!result.canceled && result.filePaths && result.filePaths[0]) {
+            saveWorkspace(result.filePaths[0]);
+            showToast('已打开: ' + path.basename(result.filePaths[0]), 'success');
+          }
+        }).catch(err => {
+          log('打开文件夹对话框失败: ' + err.message, 'error');
+          showToast('打开失败: ' + err.message, 'error');
+        });
+    }
+
+    function saveTab(tab) {
+      if (!tab) tab = getActiveTab();
+      if (!tab) return Promise.resolve();
+      if (!tab.path) return saveTabAs(tab);
+      try {
+        const content = tab.model.getValue();
+        fs.writeFileSync(tab.path, content, 'utf-8');
+        tab.savedContent = content;
+        tab.dirty = false;
+        updateTabElement(tab);
+        showToast(`已保存 ${tab.name}`, 'success', 1500);
+        log('保存文件: ' + tab.path);
+      } catch (err) {
+        log('保存文件失败: ' + err.message, 'error');
+        showToast('保存失败: ' + err.message, 'error');
+      }
+      return Promise.resolve();
+    }
+
+    function saveTabAs(tab) {
+      if (!isElectron || !ipcRenderer) { showToast('需要 Electron 环境', 'warning'); return Promise.resolve(); }
+      return ipcRenderer.invoke('dialog:showSaveDialog', {
+        defaultPath: tab.name,
+        filters: [{ name: '所有文件', extensions: ['*'] }]
+      }).then(result => {
+        if (!result.canceled && result.filePath) {
+          tab.path = result.filePath;
+          tab.name = path.basename(result.filePath);
+          tab.language = getLanguageForFile(result.filePath);
+          monaco.editor.setModelLanguage(tab.model, tab.language);
+          return saveTab(tab);
+        }
+      }).catch(err => {
+        log('另存为失败: ' + err.message, 'error');
+        showToast('保存失败: ' + err.message, 'error');
+      });
+    }
+
+    function saveAll() {
+      for (const tab of state.tabs) if (tab.dirty) saveTab(tab);
+      log('全部保存完成');
+    }
+
+    // ---- 运行代码 ----
+    function runCode() {
+      const tab = getActiveTab();
+      if (!tab) { showToast('没有打开的文件', 'warning'); return; }
+      if (tab.dirty) saveTab(tab);
+      const config = RUN_CONFIG[tab.language];
+      if (!config) { showToast(`暂不支持运行 ${tab.language}`, 'warning'); return; }
+      if (!tab.path) { showToast('请先保存文件', 'warning'); return; }
+
+      showPanel('terminal');
+      clearTerminal();
+      appendTerminal(`> ${config.label}: ${tab.path}\n`, 'info');
+      log('运行代码: ' + tab.path);
+
+      try {
+        state.runningProcess = child_process.spawn(config.cmd, config.args(tab.path), {
+          cwd: path.dirname(tab.path),
+          shell: process.platform === 'win32'
+        });
+        state.runningProcess.stdout.on('data', (d) => appendTerminal(d.toString(), 'stdout'));
+        state.runningProcess.stderr.on('data', (d) => appendTerminal(d.toString(), 'stderr'));
+        state.runningProcess.on('close', (code) => {
+          appendTerminal(`\n[进程退出，代码 ${code}]\n`, code === 0 ? 'success' : 'stderr');
+          state.runningProcess = null;
+          log(`进程退出，代码 ${code}`, code === 0 ? 'info' : 'warn');
+        });
+        state.runningProcess.on('error', (err) => {
+          appendTerminal(`\n[运行错误] ${err.message}\n`, 'stderr');
+          state.runningProcess = null;
+          log('运行错误: ' + err.message, 'error');
+        });
+      } catch (err) {
+        appendTerminal(`\n[启动失败] ${err.message}\n`, 'stderr');
+        log('启动进程失败: ' + err.message, 'error');
+      }
+    }
+
+    function stopRun() {
+      if (state.runningProcess) {
+        try { state.runningProcess.kill(); appendTerminal('\n[已停止]\n', 'info'); } catch (e) {}
+        state.runningProcess = null;
+        log('停止运行');
+      }
+    }
+
+    // ---- 终端 ----
+    function appendTerminal(text, type = 'stdout') {
+      const section = $('terminalSection');
+      const lines = text.split('\n');
+      for (const line of lines) {
+        const p = document.createElement('div');
+        p.className = `term-line term-${type}`;
+        p.textContent = line;
+        section.appendChild(p);
+      }
+      while (section.children.length > 5000) section.removeChild(section.firstChild);
+      section.scrollTop = section.scrollHeight;
+    }
+
+    function clearTerminal() { $('terminalSection').innerHTML = ''; }
+
+    // ---- 面包屑 ----
+    function updateBreadcrumbs() {
+      const tab = getActiveTab();
+      const bc = $('breadcrumbs');
+      bc.innerHTML = '';
+      if (!tab || !tab.path) { bc.style.display = 'none'; return; }
+      bc.style.display = 'flex';
+      const rel = path.relative(state.workspace, tab.path);
+      const parts = rel.split(path.sep).filter(Boolean);
+      parts.unshift(path.basename(state.workspace));
+      parts.push(tab.name);
+      parts.forEach((part, i) => {
+        const crumb = document.createElement('span');
+        crumb.className = 'crumb';
+        crumb.textContent = part;
+        bc.appendChild(crumb);
+        if (i < parts.length - 1) {
+          const sep = document.createElement('span');
+          sep.className = 'crumb-separator';
+          sep.textContent = '>';
+          bc.appendChild(sep);
+        }
+      });
+    }
+
+    // ---- 状态栏 ----
+    function updateStatusBar() {
+      const tab = getActiveTab();
+      if (!tab || !monacoEditor) {
+        $('statusPosition').textContent = 'Ln 1, Col 1';
+        $('statusLanguage').textContent = '纯文本';
+        return;
+      }
+      const pos = monacoEditor.getPosition();
+      $('statusPosition').textContent = `Ln ${pos.lineNumber}, Col ${pos.column}`;
+      $('statusLanguage').textContent = tab.language === 'plaintext' ? '纯文本' : tab.language;
+    }
+
+    // ---- 视图切换 ----
+    function setActiveView(view) {
+      state.activeView = view;
+      document.querySelectorAll('.activity-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.view === view);
+      });
+      document.querySelectorAll('.sidebar-section').forEach(el => {
+        el.classList.toggle('active', el.dataset.section === view);
+      });
+      log('切换视图: ' + view);
+    }
+
+    function toggleSidebar() {
+      state.sidebarVisible = !state.sidebarVisible;
+      $('sidebar').classList.toggle('hidden', !state.sidebarVisible);
+      app.classList.toggle('sidebar-hidden', !state.sidebarVisible);
+      log('切换侧边栏: ' + (state.sidebarVisible ? '显示' : '隐藏'));
+    }
+
+    function togglePanel() {
+      state.panelVisible = !state.panelVisible;
+      $('panel').classList.toggle('hidden', !state.panelVisible);
+      app.classList.toggle('panel-hidden', !state.panelVisible);
+      log('切换底部面板: ' + (state.panelVisible ? '显示' : '隐藏'));
+    }
+
+    function showPanel(name) {
+      state.panelVisible = true;
+      state.activePanel = name;
+      $('panel').classList.remove('hidden');
+      app.classList.remove('panel-hidden');
+      document.querySelectorAll('.panel-tab').forEach(el => el.classList.toggle('active', el.dataset.panel === name));
+      document.querySelectorAll('.panel-section').forEach(el => el.classList.toggle('active', el.dataset.panel === name));
+      log('显示面板: ' + name);
+    }
+
+    // ---- 搜索（异步分片，不阻塞 UI） ----
+    let searchTimer = null;
+    function performSearch(query) {
+      const results = $('searchResults');
+      clearTimeout(searchTimer);
+      if (!query.trim()) {
+        results.innerHTML = '<div class="search-empty">输入关键字开始搜索</div>';
+        return;
+      }
+      if (!fs || !state.workspace) {
+        results.innerHTML = '<div class="search-empty">未打开文件夹</div>';
+        return;
+      }
+      results.innerHTML = '<div class="search-empty">搜索中...</div>';
+      const found = [];
+      const files = [];
+      try { collectFiles(state.workspace, files, 0); } catch (err) { log('搜索收集失败: ' + err.message, 'error'); }
+
+      let idx = 0;
+      state.searchCancelled = false;
+      function searchChunk() {
+        if (state.searchCancelled) return;
+        const end = Math.min(idx + SEARCH_CHUNK_SIZE, files.length);
+        for (let i = idx; i < end; i++) {
+          try {
+            const content = fs.readFileSync(files[i], 'utf-8');
+            const lines = content.split('\n');
+            for (let j = 0; j < lines.length; j++) {
+              if (lines[j].includes(query)) {
+                found.push({ path: files[i], line: j + 1, text: lines[j].trim() });
+                if (found.length >= MAX_SEARCH_RESULTS) break;
+              }
+            }
+          } catch (e) {}
+          if (found.length >= MAX_SEARCH_RESULTS) break;
+        }
+        idx = end;
+        if (found.length >= MAX_SEARCH_RESULTS || idx >= files.length) {
+          renderSearchResults(found, query);
+        } else {
+          const empty = results.querySelector('.search-empty');
+          if (empty) empty.textContent = `搜索中... ${idx}/${files.length}（已找到 ${found.length}）`;
+          searchTimer = setTimeout(searchChunk, 0);
+        }
+      }
+      searchChunk();
+    }
+
+    function collectFiles(dir, files, depth) {
+      if (depth > MAX_TREE_DEPTH) return;
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === '代码修改日志') continue;
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          collectFiles(fullPath, files, depth + 1);
+        } else {
+          files.push(fullPath);
+        }
+      }
+    }
+
+    function renderSearchResults(found, query) {
+      const results = $('searchResults');
+      if (found.length === 0) {
+        results.innerHTML = '<div class="search-empty">未找到结果</div>';
+        return;
+      }
+      results.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      for (const r of found) {
+        const el = document.createElement('div');
+        el.className = 'search-result-item';
+        const relPath = path.relative(state.workspace, r.path);
+        el.innerHTML = `<div><div class="search-result-file">${escapeHtml(relPath)}</div><div class="search-result-line">Ln ${r.line}: ${escapeHtml(r.text)}</div></div>`;
+        el.addEventListener('click', () => {
+          openFile(r.path);
+          setTimeout(() => {
+            const tab = getActiveTab();
+            if (tab && monacoEditor) {
+              monacoEditor.setPosition({ lineNumber: r.line, column: 1 });
+              monacoEditor.revealLineInCenter(r.line);
+            }
+          }, 150);
+        });
+        frag.appendChild(el);
+      }
+      results.appendChild(frag);
+      log(`搜索 "${query}" 找到 ${found.length} 个结果`);
+    }
+
+    // ---- 主题 ----
+    function toggleTheme() {
+      state.theme = state.theme === 'crowl-light' ? 'crowl-dark' : 'crowl-light';
+      if (monacoEditor) monacoEditor.updateOptions({ theme: state.theme });
+      document.body.classList.toggle('theme-dark', state.theme === 'crowl-dark');
+      $('statusTheme').textContent = state.theme === 'crowl-light' ? '浅色' : '深色';
+      log('切换主题: ' + state.theme);
+    }
+
+    // ---- 字体缩放 ----
+    function zoomIn() { state.fontSize = Math.min(state.fontSize + 1, 24); if (monacoEditor) monacoEditor.updateOptions({ fontSize: state.fontSize }); }
+    function zoomOut() { state.fontSize = Math.max(state.fontSize - 1, 10); if (monacoEditor) monacoEditor.updateOptions({ fontSize: state.fontSize }); }
+    function resetZoom() { state.fontSize = 14; if (monacoEditor) monacoEditor.updateOptions({ fontSize: state.fontSize }); }
+
+    // ---- 键盘快捷键 ----
+    function handleKeyDown(e) {
+      const ctrl = e.ctrlKey || e.metaKey;
+      const shift = e.shiftKey;
+      const key = e.key.toLowerCase();
+      if (ctrl && key === 'n') { e.preventDefault(); newFile(); }
+      else if (ctrl && key === 'o' && !shift) { e.preventDefault(); openFilesDialog(); }
+      else if (ctrl && shift && key === 'o') { e.preventDefault(); openFolderDialog(); }
+      else if (ctrl && key === 's' && !shift) { e.preventDefault(); saveTab(); }
+      else if (ctrl && key === 'w') { e.preventDefault(); closeTab(state.activeId); }
+      else if (ctrl && key === 'b') { e.preventDefault(); toggleSidebar(); }
+      else if (ctrl && key === 'j') { e.preventDefault(); togglePanel(); }
+      else if (key === 'f5') { e.preventDefault(); runCode(); }
+      else if (shift && key === 'f5') { e.preventDefault(); stopRun(); }
+      else if (ctrl && key === 'enter') { e.preventDefault(); runCode(); }
+      else if (key === 'escape' && state.runningProcess) { e.preventDefault(); stopRun(); }
+      else if (ctrl && shift && key === 'e') { e.preventDefault(); setActiveView('explorer'); }
+      else if (ctrl && shift && key === 'f') { e.preventDefault(); setActiveView('search'); }
+      else if (ctrl && key === '`') { e.preventDefault(); showPanel('terminal'); }
+      else if (ctrl && key === '=') { e.preventDefault(); zoomIn(); }
+      else if (ctrl && key === '-') { e.preventDefault(); zoomOut(); }
+      else if (ctrl && key === '0') { e.preventDefault(); resetZoom(); }
+    }
+
+    // ---- 菜单 ----
+    function initMenus() {
+      const menubar = $('menubar');
+      let openMenu = null;
+
+      menubar.addEventListener('click', (e) => {
+        const actionItem = e.target.closest('.menu-dropdown-item');
+        if (actionItem && !actionItem.classList.contains('disabled')) {
+          handleAction(actionItem.dataset.action);
+          if (openMenu) { openMenu.classList.remove('open'); openMenu = null; }
+          return;
+        }
+        const item = e.target.closest('.menu-item');
+        if (!item) return;
+        if (openMenu === item) {
+          item.classList.remove('open');
+          openMenu = null;
+        } else {
+          if (openMenu) openMenu.classList.remove('open');
+          item.classList.add('open');
+          openMenu = item;
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.menu-item') && openMenu) {
+          openMenu.classList.remove('open');
+          openMenu = null;
+        }
+      });
+    }
+
+    function handleAction(action) {
+      log('执行操作: ' + action);
+      switch (action) {
+        case 'newFile': newFile(); break;
+        case 'openFile': openFilesDialog(); break;
+        case 'openFolder': openFolderDialog(); break;
+        case 'save': saveTab(); break;
+        case 'saveAll': saveAll(); break;
+        case 'closeTab': closeTab(state.activeId); break;
+        case 'closeAll': closeAllTabs(); break;
+        case 'undo': if (monacoEditor) monacoEditor.trigger('keyboard', 'undo'); break;
+        case 'redo': if (monacoEditor) monacoEditor.trigger('keyboard', 'redo'); break;
+        case 'find': if (monacoEditor) monacoEditor.trigger('keyboard', 'actions.find'); break;
+        case 'replace': if (monacoEditor) monacoEditor.trigger('keyboard', 'editor.action.startFindReplaceAction'); break;
+        case 'format': if (monacoEditor) monacoEditor.trigger('keyboard', 'editor.action.formatDocument'); break;
+        case 'toggleSidebar': toggleSidebar(); break;
+        case 'togglePanel': togglePanel(); break;
+        case 'toggleTerminal': showPanel('terminal'); break;
+        case 'zoomIn': zoomIn(); break;
+        case 'zoomOut': zoomOut(); break;
+        case 'resetZoom': resetZoom(); break;
+        case 'run': runCode(); break;
+        case 'stopRun': stopRun(); break;
+        case 'keyboardShortcuts': showToast('Ctrl+N 新建 | Ctrl+O 打开 | Ctrl+S 保存 | Ctrl+Enter 运行 | Esc 停止', 'info', 5000); break;
+        case 'about': showToast(APP_NAME + ' 基于 Monaco Editor', 'info', 3000); break;
+        case 'refreshExplorer': renderFileTree(); showToast('已刷新', 'success'); break;
+        case 'collapseAll': collapseAllTree(); break;
+        case 'clearTerminal': clearTerminal(); break;
+      }
+    }
+
+    function collapseAllTree() {
+      const tree = $('fileTree');
+      tree.querySelectorAll('.tree-node-container > .tree-node:not(.collapsed)').forEach((row, i) => {
+        if (i === 0) return;
+        const container = row.parentElement;
+        const children = container.querySelector(':scope > .tree-children');
+        row.classList.add('collapsed');
+        if (children) children.classList.add('collapsed');
+      });
+      log('全部折叠文件树');
+    }
+
+    // ---- 活动栏 ----
+    function initActivityBar() {
+      document.querySelectorAll('.activity-item').forEach(item => {
+        item.addEventListener('click', () => {
+          const view = item.dataset.view;
+          if (state.activeView === view && state.sidebarVisible) {
+            toggleSidebar();
+          } else {
+            setActiveView(view);
+            if (!state.sidebarVisible) toggleSidebar();
+          }
+        });
+      });
+    }
+
+    // ---- 面板标签 ----
+    function initPanelTabs() {
+      document.querySelectorAll('.panel-tab').forEach(tab => {
+        tab.addEventListener('click', () => showPanel(tab.dataset.panel));
+      });
+    }
+
+    // ---- resize（requestAnimationFrame 节流） ----
+    function initResizers() {
+      let isResizingSidebar = false;
+      let isResizingPanel = false;
+      let rafId = null;
+      let lastClientX = 0, lastClientY = 0;
+      let startClientX = 0, startClientY = 0;
+      let startWidth = 0, startHeight = 0;
+
+      function applyResize() {
+        rafId = null;
+        if (isResizingSidebar) {
+          const newWidth = Math.max(140, Math.min(420, startWidth + (lastClientX - startClientX)));
+          $('sidebar').style.width = newWidth + 'px';
+          document.documentElement.style.setProperty('--sidebar-width', newWidth + 'px');
+        }
+        if (isResizingPanel) {
+          const maxHeight = Math.min(window.innerHeight * 0.5, 500);
+          const newHeight = Math.max(100, Math.min(maxHeight, startHeight - (lastClientY - startClientY)));
+          $('panel').style.height = newHeight + 'px';
+          document.documentElement.style.setProperty('--panel-height', newHeight + 'px');
+        }
+      }
+
+      function onMove(e) {
+        if (!isResizingSidebar && !isResizingPanel) return;
+        lastClientX = e.clientX;
+        lastClientY = e.clientY;
+        if (rafId === null) rafId = requestAnimationFrame(applyResize);
+      }
+
+      $('sidebarResizer').addEventListener('mousedown', (e) => {
+        isResizingSidebar = true;
+        startClientX = e.clientX;
+        startWidth = $('sidebar').getBoundingClientRect().width;
+        $('sidebarResizer').classList.add('active');
+        e.preventDefault();
+        log('开始调整侧边栏宽度');
+      });
+      $('panelResizer').addEventListener('mousedown', (e) => {
+        isResizingPanel = true;
+        startClientY = e.clientY;
+        startHeight = $('panel').getBoundingClientRect().height;
+        $('panelResizer').classList.add('active');
+        e.preventDefault();
+        log('开始调整底部面板高度');
+      });
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', () => {
+        isResizingSidebar = false;
+        isResizingPanel = false;
+        $('sidebarResizer').classList.remove('active');
+        $('panelResizer').classList.remove('active');
+        if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; applyResize(); }
+      });
+    }
+
+    // ---- 拖拽打开 ----
+    function initDragAndDrop() {
+      const overlay = $('dropOverlay');
+      window.addEventListener('dragover', (e) => { e.preventDefault(); overlay.classList.add('show'); });
+      window.addEventListener('dragleave', (e) => { if (e.relatedTarget === null) overlay.classList.remove('show'); });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        overlay.classList.remove('show');
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          for (const file of e.dataTransfer.files) openFile(file.path);
+        }
+      });
+    }
+
+    // ---- 状态栏 ----
+    function initStatusBar() {
+      $('statusTheme').addEventListener('click', toggleTheme);
+    }
+
+    // ---- 搜索输入 ----
+    function initSearch() {
+      const input = $('searchInput');
+      let debounceTimer = null;
+      input.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => performSearch(input.value), 300);
+      });
+    }
+
+    // ---- 工具栏按钮 ----
+    function initToolbarButtons() {
+      document.querySelectorAll('.icon-btn[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => handleAction(btn.dataset.action));
+      });
+    }
+
+    // ---- 应用启动 ----
+    function initApp() {
+      log(APP_NAME + ' 启动');
+      initMenus();
+      initActivityBar();
+      initPanelTabs();
+      initResizers();
+      initDragAndDrop();
+      initStatusBar();
+      initSearch();
+      initFileTreeEvents();
+      initToolbarButtons();
+      document.addEventListener('keydown', handleKeyDown);
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#contextMenu')) hideContextMenu();
+      });
+
+      window.__initMonacoAfterLoader__ = function() {
+        try { initMonaco(); } catch (e) { showToast('初始化异常: ' + e.message, 'error', 0); }
+      };
+      window.__onMonacoLoadFailed__ = function(reason) { showToast('加载失败: ' + reason, 'error', 0); };
+      if (window.__MONACO_LOADER_READY__) window.__initMonacoAfterLoader__();
+
+      if (isElectron && ipcRenderer) {
+        ipcRenderer.on('before-close', async () => {
+          const dirtyTabs = state.tabs.filter(t => t.dirty);
+          if (dirtyTabs.length > 0) {
+            const ok = await confirmDialog({
+              title: '确认关闭',
+              message: `有 ${dirtyTabs.length} 个文件未保存，是否继续关闭？`,
+              tone: 'warning', confirmText: '继续关闭', cancelText: '取消'
+            });
+            if (!ok) return;
+          }
+          ipcRenderer.send('close-allowed');
+        });
+      }
+      log('应用初始化完成');
+    }
+
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
