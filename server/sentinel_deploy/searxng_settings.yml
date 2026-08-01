@@ -1,0 +1,21 @@
+use_default_settings: true
+
+server:
+  bind_address: "0.0.0.0"
+  port: 8080
+  image_proxy: true
+  secret_key: "sentinel-osint-2026-secret-key-7f8a9b2c"
+
+search:
+  formats:
+    - html
+    - json
+  autocomplete: ""
+
+redis:
+  url: redis://host.docker.internal:6379/2
+
+outgoing:
+  request_timeout: 10.0
+  max_request_timeout: 15.0
+  useragent_suffix: "SENTINEL-OSINT"

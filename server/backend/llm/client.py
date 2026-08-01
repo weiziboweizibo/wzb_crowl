@@ -236,15 +236,16 @@ class LMStudioClient:
         self.model = mcfg.get("served_name", cfg.DEFAULT_MODEL)
         self.base_url = f"http://XXX.XX.XX.XX:{cfg.LMSTUDIO_PORT}/v1"
         self.api_key = cfg.API_KEY
-        # 超时：工具调用 + 多模态截图推理可能很慢，默认 600s
-        self.timeout = 600.0
+        # 超时：UI-TARS 视觉推理可能较慢，默认 300s（与项目约束一致）
+        self.timeout = 300.0
         # 上下文窗口：先从模型配置取 fallback，启动时尝试拉取真实值
         self.context_window = mcfg.get("context_length", mcfg.get("max_model_len", 32768))
-        # 思考模式：qwen3.x 系列开启
+        # 思考模式：qwen3.x 在 LM Studio 中默认开启 thinking 会严重拖慢首 token 与生成速度，
+        # 因此通过 extra_body 强制关闭，避免简单任务耗时从 ~2s 飙升到 ~90s。
         self.enable_thinking = mcfg.get("enable_thinking", True)
-        # 生成参数
+        # 生成参数：max_tokens 与项目约束保持一致，防止工具调用链被截断
         self.temperature = 0.7
-        self.max_tokens = 2048
+        self.max_tokens = 32768
 
         self.client = OpenAI(
             base_url=self.base_url,
@@ -262,8 +263,14 @@ class LMStudioClient:
         self._load_real_context_window()
         logger.info(
             f"[LLM] 初始化完成: base_url={self.base_url}, model={self.model}, "
-            f"context_window={self.context_window}, thinking={self.enable_thinking}"
+            f"context_window={self.context_window}, max_tokens={self.max_tokens}, "
+            f"extra_body={self._get_extra_body()}"
         )
+
+        # 模型预热：后台线程发送一个极短请求，让 llama-server 完成首次推理准备，
+        # 显著降低后续真实对话的首 token 延迟。
+        if getattr(cfg, "LLM_WARMUP_ENABLED", False):
+            threading.Thread(target=self._warmup_model, daemon=True).start()
 
     # ============================================
     # context_window 自动获取
@@ -366,6 +373,48 @@ class LMStudioClient:
 
         return None
 
+    def _warmup_model(self):
+        """模型预热：发送一个极短请求，让 llama-server 完成首次推理准备。
+
+        预热在后台线程执行，不阻塞客户端初始化；失败仅记录日志，不影响正常使用。
+        配置项（config.py）：
+          - LLM_WARMUP_ENABLED: 是否启用
+          - LLM_WARMUP_MAX_TOKENS: 预热请求最大生成 token 数（默认 2）
+          - LLM_WARMUP_PROMPT: 预热提示词（默认 "hi"）
+        """
+        prompt = getattr(cfg, "LLM_WARMUP_PROMPT", "hi")
+        max_tokens = getattr(cfg, "LLM_WARMUP_MAX_TOKENS", 2)
+
+        # 等待模型管理器完成模型加载（最多 60 秒）
+        try:
+            from model_manager import model_manager as mgr
+            deadline = time.time() + 60
+            while time.time() < deadline:
+                if mgr.is_running:
+                    break
+                time.sleep(0.5)
+            if not mgr.is_running:
+                logger.info("[LLM warmup] 模型未加载，跳过预热")
+                return
+        except Exception as e:
+            logger.debug(f"[LLM warmup] 检查模型状态失败: {e}")
+
+        _start = time.time()
+        try:
+            self.client.chat.completions.create(
+                model=self.model,
+                messages=[{"role": "user", "content": prompt}],
+                max_tokens=max_tokens,
+                temperature=0.0,
+                timeout=self.timeout,
+                extra_body=self._get_extra_body(),
+            )
+            logger.info(f"[LLM warmup] 预热完成，耗时 {time.time() - _start:.2f}s")
+        except Exception as e:
+            logger.warning(
+                f"[LLM warmup] 预热失败（不影响正常使用）: {type(e).__name__}: {str(e)[:200]}"
+            )
+
     def get_context_window(self) -> int:
         """返回当前上下文窗口长度。"""
         return self.context_window
@@ -379,14 +428,12 @@ class LMStudioClient:
         }
 
     def _get_extra_body(self) -> Optional[dict]:
-        """根据配置返回 extra_body（思考模式开关）。
+        """返回 extra_body，强制关闭 qwen3.x 思考模式。
 
-        qwen3.x 系列需要显式传 {"enable_thinking": False} 才能真正禁用思考模式，
-        否则 LM Studio 会按模型默认配置（通常为 thinking=on）执行，
-        导致简单任务耗时从 ~10s 飙升到 ~90s 并消耗大量 max_tokens。
+        实测：qwen3.6@iq4_xs 在 LM Studio 中若按模型默认开启 thinking，
+        首 token 延迟会从 <1s 增加到 10~30s，生成速度从 80+ tok/s 跌到 <1 tok/s。
+        因此无论配置如何，始终显式传 {"enable_thinking": False}。
         """
-        if self.enable_thinking:
-            return {"enable_thinking": True, "preserve_thinking": True}
         return {"enable_thinking": False}
 
     # ============================================

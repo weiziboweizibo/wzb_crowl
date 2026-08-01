@@ -28,7 +28,8 @@
   border: 1px solid var(--border);
   border-left: 3px solid var(--primary);
   box-shadow: var(--shadow-lg);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -38,6 +39,8 @@
   animation: crowl-toast-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   overflow: hidden;
+  transform: translateZ(0);
+  contain: layout style;
 }
 
 .crowl-toast.crowl-toast-leaving {
@@ -117,12 +120,14 @@
   inset: 0;
   background: rgba(15, 23, 42, 0.35);
   backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   z-index: 10001;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
   animation: crowl-modal-fade-in 0.18s ease;
+  contain: layout style;
 }
 @keyframes crowl-modal-fade-in {
   from { opacity: 0; }
@@ -141,6 +146,8 @@
   display: flex;
   flex-direction: column;
   animation: crowl-modal-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateZ(0);
+  contain: layout style;
 }
 @keyframes crowl-modal-in {
   from { opacity: 0; transform: scale(0.94) translateY(-8px); }
@@ -233,6 +240,7 @@
   inset: 0;
   background: rgba(255, 255, 255, 0.7);
   backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   z-index: 9998;
   display: flex;
   flex-direction: column;
@@ -240,6 +248,7 @@
   justify-content: center;
   gap: 16px;
   animation: crowl-modal-fade-in 0.15s ease;
+  contain: layout style;
 }
 .crowl-loading-overlay .crowl-loading-spinner {
   width: 42px;
@@ -369,3 +378,289 @@
 }
 .crowl-statusbar-item .status-dot { width: 6px; height: 6px; }
 .crowl-statusbar-spacer { flex: 1; }
+
+/* ============================================================
+ * 真实进度条组件 (.crowl-progress)
+ * 用于耗时任务（模型推理、文件加载、上传下载等）
+ * 提供：百分比模式 / 不确定模式 / 取消按钮 / 副文本
+ * ============================================================ */
+.crowl-progress-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(6px) saturate(140%);
+  -webkit-backdrop-filter: blur(6px) saturate(140%);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: crowl-modal-fade-in 0.18s ease;
+  contain: layout style;
+}
+.crowl-progress {
+  width: 100%;
+  max-width: 440px;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(59, 130, 246, 0.06);
+  padding: 22px 24px 20px;
+  animation: crowl-progress-in 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+  transform: translateZ(0);
+  contain: layout style;
+}
+.crowl-progress::before {
+  /* 顶部光带：科技感装饰 */
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--primary), var(--accent), var(--primary), transparent);
+  background-size: 200% 100%;
+  animation: crowl-progress-topbeam 2.4s linear infinite;
+  opacity: 0.85;
+}
+@keyframes crowl-progress-in {
+  from { opacity: 0; transform: scale(0.94) translateY(-12px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes crowl-progress-topbeam {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+.crowl-progress-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.crowl-progress-icon {
+  width: 36px; height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--accent-bg) 100%);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--primary);
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.18);
+}
+.crowl-progress-icon svg { width: 20px; height: 20px; }
+.crowl-progress-titlewrap { flex: 1; min-width: 0; }
+.crowl-progress-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crowl-progress-subtitle {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crowl-progress-cancel {
+  flex-shrink: 0;
+  width: 28px; height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: var(--bg-tertiary);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+.crowl-progress-cancel:hover {
+  background: var(--error-light);
+  color: var(--error);
+  transform: rotate(90deg);
+}
+.crowl-progress-cancel:disabled {
+  opacity: 0.4; cursor: not-allowed; transform: none;
+}
+.crowl-progress-cancel:disabled:hover {
+  background: var(--bg-tertiary); color: var(--text-tertiary);
+}
+
+/* 进度条轨道 */
+.crowl-progress-track {
+  position: relative;
+  height: 8px;
+  background: var(--bg-tertiary);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.crowl-progress-fill {
+  position: absolute;
+  top: 0; left: 0; bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, var(--primary) 0%, var(--primary-light) 50%, var(--accent) 100%);
+  border-radius: 8px;
+  transition: width 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.45);
+  overflow: hidden;
+}
+.crowl-progress-fill::after {
+  /* 扫光：让进度条有流动感 */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.45) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: crowl-progress-shine 1.6s linear infinite;
+}
+@keyframes crowl-progress-shine {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100%); }
+}
+
+/* 不确定模式：滑块来回滑动（使用伪元素 transform 替代 left，避免布局抖动） */
+.crowl-progress-fill.crowl-progress-indeterminate {
+  width: 100% !important;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+.crowl-progress-fill.crowl-progress-indeterminate::after {
+  animation: none;
+  opacity: 0;
+}
+.crowl-progress-fill.crowl-progress-indeterminate::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; height: 100%; width: 35%;
+  background: linear-gradient(90deg, var(--primary) 0%, var(--primary-light) 50%, var(--accent) 100%);
+  border-radius: 8px;
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.45);
+  animation: crowl-progress-indeterminate 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  will-change: transform;
+}
+@keyframes crowl-progress-indeterminate {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(calc(100% / 0.35 + 100%)); }
+}
+
+/* 完成态：填满 + 绿色 */
+.crowl-progress-fill.crowl-progress-done {
+  width: 100% !important;
+  background: linear-gradient(90deg, var(--success) 0%, #34D399 100%);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+  animation: none;
+}
+.crowl-progress-fill.crowl-progress-done::after { animation: none; opacity: 0; }
+
+/* 错误态：填满 + 红色 + 抖动 */
+.crowl-progress-fill.crowl-progress-error {
+  width: 100% !important;
+  background: linear-gradient(90deg, var(--error) 0%, #F87171 100%);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+  animation: none;
+}
+.crowl-progress-fill.crowl-progress-error::after { animation: none; opacity: 0; }
+.crowl-progress.crowl-progress-shake {
+  animation: crowl-progress-shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+@keyframes crowl-progress-shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-3px); }
+  40%, 60% { transform: translateX(3px); }
+}
+
+/* 进度数值与百分比行 */
+.crowl-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  gap: 12px;
+}
+.crowl-progress-status {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crowl-progress-percent {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--primary-dark);
+  letter-spacing: -0.3px;
+}
+.crowl-progress.crowl-progress-done .crowl-progress-percent { color: var(--success); }
+.crowl-progress.crowl-progress-error .crowl-progress-percent { color: var(--error); }
+
+/* 子任务列表（可选） */
+.crowl-progress-tasks {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.crowl-progress-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  padding: 4px 6px;
+  border-radius: 6px;
+  transition: background var(--transition-fast);
+}
+.crowl-progress-task:hover { background: var(--bg-tertiary); }
+.crowl-progress-task-icon {
+  width: 14px; height: 14px;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-tertiary);
+}
+.crowl-progress-task.crowl-task-active .crowl-progress-task-icon {
+  color: var(--primary);
+}
+.crowl-progress-task.crowl-task-active {
+  color: var(--text-primary);
+  font-weight: 500;
+  background: var(--primary-bg);
+}
+.crowl-progress-task.crowl-task-done .crowl-progress-task-icon {
+  color: var(--success);
+}
+.crowl-progress-task.crowl-task-done {
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-tertiary);
+  text-decoration-thickness: 1px;
+}
+.crowl-progress-task.crowl-task-error .crowl-progress-task-icon {
+  color: var(--error);
+}
+.crowl-progress-task.crowl-task-error {
+  color: var(--error);
+}
+.crowl-progress-task-label {
+  flex: 1; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* 完成态淡出 */
+.crowl-progress-overlay.crowl-progress-leaving {
+  animation: crowl-progress-out 0.22s ease forwards;
+}
+@keyframes crowl-progress-out {
+  from { opacity: 1; }
+  to   { opacity: 0; transform: scale(0.96); }
+}

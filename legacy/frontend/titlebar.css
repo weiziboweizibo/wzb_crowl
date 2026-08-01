@@ -20,6 +20,38 @@
   user-select: none;
   z-index: 9999;
   box-shadow: 0 1px 3px rgba(59, 130, 246, 0.04);
+  /* 默认隐藏标题栏与窗口控制按钮，靠近顶部时通过触发条显示 */
+  opacity: 0;
+  transform: translate3d(0, -12px, 0);
+  pointer-events: none;
+  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform, opacity;
+  contain: layout style;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* 鼠标悬停触发条或标题栏本身时显示 */
+.crowl-titlebar.visible,
+.crowl-titlebar:hover {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.08);
+}
+
+/* 顶部感应条：极窄但可捕获鼠标，实现“靠近显示” */
+.crowl-titlebar-trigger {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  z-index: 10000;
+  pointer-events: auto;
+  background: transparent;
 }
 
 .crowl-titlebar-title {
@@ -101,7 +133,37 @@
   cursor: not-allowed;
 }
 
-/* 窗口内容区域需要下移，避免被标题栏遮挡 */
+/* 标题栏默认隐藏，不再占用布局空间；显示时以覆盖方式呈现 */
 body.with-crowl-titlebar {
-  padding-top: 36px;
+  padding-top: 0;
+}
+
+/* 标题栏底部微光：科技感 */
+.crowl-titlebar::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.35), var(--accent, #06B6D4), rgba(59, 130, 246, 0.35), transparent);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.crowl-titlebar.visible::after,
+.crowl-titlebar:hover::after {
+  opacity: 1;
+}
+
+/* 窗口控制按钮：更细腻的 hover 反馈 */
+.crowl-titlebar-btn {
+  transition: background 0.15s cubic-bezier(0.4, 0, 0.2, 1),
+              color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform, background, color;
+}
+.crowl-titlebar-btn:hover {
+  transform: scale(1.05);
+}
+.crowl-titlebar-btn:active {
+  transform: scale(0.93);
 }

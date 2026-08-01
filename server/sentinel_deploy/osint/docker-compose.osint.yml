@@ -1,0 +1,111 @@
+version: "3.9"
+
+networks:
+  sentinel_net:
+    external: true
+    name: sentinel_net
+
+services:
+  spiderfoot:
+    image: ghcr.io/smicallef/spiderfoot:4.0
+    container_name: sentinel-spiderfoot
+    ports:
+      - "5001:5001"
+    volumes:
+      - /opt/osint_hot/spiderfoot:/var/lib/spiderfoot
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 8G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: sentinel-flaresolverr
+    ports:
+      - "8191:8191"
+    environment:
+      LOG_LEVEL: info
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  dump-hub:
+    image: ghcr.io/dump-hub/dump-hub:latest
+    container_name: sentinel-dump-hub
+    ports:
+      - "8001:8001"
+    environment:
+      ELASTICSEARCH_URL: http://es:9200
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 16G
+    networks:
+      - sentinel_net
+    depends_on:
+      - es
+    restart: unless-stopped
+
+  leaky:
+    image: ghcr.io/leaky/leaky:latest
+    container_name: sentinel-leaky
+    ports:
+      - "8002:8002"
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 8G
+    networks:
+      - sentinel_net
+    depends_on:
+      - mongo
+    restart: unless-stopped
+
+  es:
+    image: elasticsearch:8.13.0
+    container_name: sentinel-es
+    ports:
+      - "9200:9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms8g -Xmx8g"
+    volumes:
+      - /opt/osint_hot/es:/usr/share/elasticsearch/data
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 16G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7
+    container_name: sentinel-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - /opt/osint_hot/mongo:/data/db
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 8G
+    networks:
+      - sentinel_net
+    restart: unless-stopped

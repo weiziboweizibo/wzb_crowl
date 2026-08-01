@@ -1,0 +1,127 @@
+version: "3.9"
+
+# SENTINEL-OSINT 生产环境 Docker Compose
+# 跳过已有的 PostgreSQL(5432) / Redis(6379) / MinIO(9000冲突)
+# 只启动有公开镜像的验证服务
+
+networks:
+  sentinel_net:
+    driver: bridge
+
+services:
+  # ============================================
+  # 基础设施（Neo4j + Milvus + SearXNG）
+  # ============================================
+  neo4j:
+    image: neo4j:5-community-ubi9
+    container_name: sentinel-neo4j
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      NEO4J_AUTH: neo4j/password
+      NEO4J_server_memory_heap_initial__size: 4g
+      NEO4J_server_memory_heap_max__size: 16g
+      NEO4J_server_memory_pagecache_size: 4g
+    volumes:
+      - /opt/sentinel/neo4j:/data
+    deploy:
+      resources:
+        limits:
+          cpus: "8"
+          memory: 24G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  milvus:
+    image: milvusdb/milvus:v2.4.13
+    container_name: sentinel-milvus
+    ports:
+      - "19530:19530"
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      COMMON_STORAGETYPE: local
+    volumes:
+      - /opt/sentinel/milvus:/var/lib/milvus
+    command: ["milvus", "run", "standalone"]
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 16G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  searxng:
+    image: searxng/searxng:latest
+    container_name: sentinel-searxng
+    ports:
+      - "8080:8080"
+    volumes:
+      - /opt/sentinel/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 4G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  # ============================================
+  # OSINT 工具（FlareSolverr + ES + Mongo）
+  # ============================================
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: sentinel-flaresolverr
+    ports:
+      - "8191:8191"
+    environment:
+      LOG_LEVEL: info
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  es:
+    image: elasticsearch:8.13.0
+    container_name: sentinel-es
+    ports:
+      - "9200:9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms4g -Xmx4g"
+    volumes:
+      - /opt/sentinel/es:/usr/share/elasticsearch/data
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 8G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7
+    container_name: sentinel-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - /opt/sentinel/mongo:/data/db
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 4G
+    networks:
+      - sentinel_net
+    restart: unless-stopped

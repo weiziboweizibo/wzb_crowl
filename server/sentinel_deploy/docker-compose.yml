@@ -1,0 +1,14 @@
+version: "3.9"
+
+# SENTINEL-OSINT 顶层编排：合并基础设施层、OSINT 工具层、多模态层、Agent 层、前端层
+networks:
+  sentinel_net:
+    external: true
+    name: sentinel_net
+
+include:
+  - ./infra/docker-compose.infra.yml
+  - ./osint/docker-compose.osint.yml
+  - ./mm/docker-compose.mm.yml
+  - ./agent/docker-compose.agent.yml
+  - ./frontend/docker-compose.frontend.yml

@@ -1,0 +1,1 @@
+{"model":"qwen3.6","messages":[{"role":"user","content":"你好，简短回复"}],"max_tokens":100,"stream":false}

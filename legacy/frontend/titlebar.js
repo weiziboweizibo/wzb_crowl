@@ -92,6 +92,33 @@
     document.body.appendChild(titlebar);
     document.body.classList.add('with-crowl-titlebar');
 
+    // 顶部感应条：鼠标靠近顶部时显示标题栏
+    const trigger = document.createElement('div');
+    trigger.className = 'crowl-titlebar-trigger';
+    trigger.title = '靠近顶部显示标题栏';
+    document.body.appendChild(trigger);
+
+    let hideTimer = null;
+    const SHOW_DELAY = 0;
+    const HIDE_DELAY = 250;
+
+    function showTitlebar() {
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+      titlebar.classList.add('visible');
+    }
+
+    function hideTitlebar() {
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        titlebar.classList.remove('visible');
+      }, HIDE_DELAY);
+    }
+
+    trigger.addEventListener('mouseenter', showTitlebar);
+    trigger.addEventListener('mouseleave', hideTitlebar);
+    titlebar.addEventListener('mouseenter', showTitlebar);
+    titlebar.addEventListener('mouseleave', hideTitlebar);
+
     // 初始化最大化状态
     async function initMaximizedState() {
       if (!ipcRenderer) return;

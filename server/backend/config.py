@@ -36,7 +36,7 @@ MODELS = {
         "max_model_len": 262144,
         "gpu_memory_utilization": 0.95,
         "max_num_seqs": 64,
-        "enable_thinking": True,
+        "enable_thinking": False,
         "served_name": "qwen3.6",
         "vram_estimate_gb": 18.5,
         # LM Studio load 参数
@@ -49,6 +49,10 @@ MODELS = {
         "context_length": 262144,
         # 并行 slot 数量（减少 KV cache 占用，从 4 降到 1 是关键优化）
         "parallel": 1,
+        # llama.cpp 推理 batch size，较大的 batch 可提升 prompt 处理与生成吞吐
+        "batch_size": 512,
+        # 是否启用 Flash Attention（llama-server --flash-attn），显著降低显存占用并加速长上下文
+        "flash_attention": True,
         # 空闲多久后自动卸载（秒）。LM Studio 要求至少为 1；
         # 实测超过 1 周的 TTL 会导致 llama-server 崩溃，因此使用 604800（7 天）。
         # 配合 periodic_cleanup 中的自动重载机制，可近似实现"常加载"。
@@ -120,6 +124,18 @@ LMSTUDIO_DAEMON_PORT = 1234
 
 # LM Studio 启动超时（秒）
 LMSTUDIO_STARTUP_TIMEOUT = 300
+
+# ============================================
+# SSE 流式响应批策略（针对远程部署优化）
+# ============================================
+SSE_BATCH_CHAR_THRESHOLD = int(os.environ.get("SSE_BATCH_CHAR_THRESHOLD", "128"))
+SSE_BATCH_FLUSH_INTERVAL_MS = float(os.environ.get("SSE_BATCH_FLUSH_INTERVAL_MS", "60"))
+SSE_BATCH_MAX_AGE_MS = float(os.environ.get("SSE_BATCH_MAX_AGE_MS", "120"))
+
+# 模型预热（降低首 token 延迟）
+LLM_WARMUP_ENABLED = os.environ.get("LLM_WARMUP_ENABLED", "true").lower() in ("1", "true", "yes")
+LLM_WARMUP_MAX_TOKENS = int(os.environ.get("LLM_WARMUP_MAX_TOKENS", "2"))
+LLM_WARMUP_PROMPT = os.environ.get("LLM_WARMUP_PROMPT", "hi")
 
 # 默认加载的模型
 DEFAULT_MODEL = "qwen3.6"

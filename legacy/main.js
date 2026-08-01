@@ -1,91 +1,85 @@
-const { app, BrowserWindow, ipcMain, Menu, Tray, dialog, session } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, Tray, dialog, session, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
 
-// ---- 全局状态 ----
+// ---- 鍏ㄥ眬鐘舵€?----
 let settingsWindow;
 let chatWindow;
 let introWindow;
 let monitorWindow;
-let visualizationWindow;  // 可视化窗口
-let cloudDriveWindow;   // 网盘窗口
-let extensionsWindow;   // 扩展软件面板窗口
-let petWindow;          // Electron 渲染模式下的角色窗口
+let visualizationWindow;  // 鍙鍖栫獥鍙?let cloudDriveWindow;   // 缃戠洏绐楀彛
+let extensionsWindow;   // 鎵╁睍杞欢闈㈡澘绐楀彛
+let petWindow;          // Electron 娓叉煋妯″紡涓嬬殑瑙掕壊绐楀彛
 let tray = null;
 let ueProcess = null;
 
-// ---- 网盘 runner 路径（相对于 __dirname，迁移友好）----
+// ---- 缃戠洏 runner 璺緞锛堢浉瀵逛簬 __dirname锛岃縼绉诲弸濂斤級----
 const CLOUD_DRIVE_RUNNER = path.join(__dirname, 'backend', 'cloud_drive', 'runner.py');
-// Python 解释器：优先使用项目内 venv，回退到系统 python
+// Python 瑙ｉ噴鍣細浼樺厛浣跨敤椤圭洰鍐?venv锛屽洖閫€鍒扮郴缁?python
 const PYTHON_EXE = process.env.PET_PYTHON_EXE || (
   process.platform === 'win32' ? 'python' : 'python3'
 );
-// ---- 音乐中心 Go 后端桥接 ----
+// ---- 闊充箰涓績 Go 鍚庣妗ユ帴 ----
 const { startMusicBackend, stopMusicBackend } = require('./music_bridge');
 
 // ================================================================
-// 点击音效（原生菜单/系统操作触发）
-// 主进程无法直接播放音频，通过 IPC 通知渲染进程播放
+// 鐐瑰嚮闊虫晥锛堝師鐢熻彍鍗?绯荤粺鎿嶄綔瑙﹀彂锛?// 涓昏繘绋嬫棤娉曠洿鎺ユ挱鏀鹃煶棰戯紝閫氳繃 IPC 閫氱煡娓叉煋杩涚▼鎾斁
 // ================================================================
 
 function playClickSound(win) {
   try {
-    // 优先向触发菜单的窗口发送播放请求
-    if (win && !win.isDestroyed()) {
+    // 浼樺厛鍚戣Е鍙戣彍鍗曠殑绐楀彛鍙戦€佹挱鏀捐姹?    if (win && !win.isDestroyed()) {
       win.webContents.send('play-click-sound');
       return;
     }
-    // 否则向任意可见窗口发送（兜底）
-    for (const w of BrowserWindow.getAllWindows()) {
+    // 鍚﹀垯鍚戜换鎰忓彲瑙佺獥鍙ｅ彂閫侊紙鍏滃簳锛?    for (const w of BrowserWindow.getAllWindows()) {
       if (!w.isDestroyed() && w.isVisible()) {
         w.webContents.send('play-click-sound');
         return;
       }
     }
   } catch (e) {
-    // 忽略发送失败，不影响菜单功能
-  }
+    // 蹇界暐鍙戦€佸け璐ワ紝涓嶅奖鍝嶈彍鍗曞姛鑳?  }
 }
 
-// 运行模式: 'pet'=仅角色窗口(由启动器调用), 'ui'=完整托盘+UI(独立运行)
+// 杩愯妯″紡: 'pet'=浠呰鑹茬獥鍙?鐢卞惎鍔ㄥ櫒璋冪敤), 'ui'=瀹屾暣鎵樼洏+UI(鐙珛杩愯)
 const args = process.argv.slice(2);
 const isPetMode = args.includes('--mode=pet');
 
 // ================================================================
-// UE5 渲染器子进程管理
+// UE5 娓叉煋鍣ㄥ瓙杩涚▼绠＄悊
 // ================================================================
 
 const UE_EXE_PATH = path.join(__dirname, 'ue_project', 'Dist', 'DesktopPet.exe');
 
 function launchUERenderer() {
   if (!fs.existsSync(UE_EXE_PATH)) {
-    console.error('[UE] 打包文件不存在:', UE_EXE_PATH);
-    console.error('[UE] 请先在 UE5.8 Editor 中执行 File → Package Project → Windows');
+    console.error('[UE] 鎵撳寘鏂囦欢涓嶅瓨鍦?', UE_EXE_PATH);
+    console.error('[UE] 璇峰厛鍦?UE5.8 Editor 涓墽琛?File 鈫?Package Project 鈫?Windows');
     return null;
   }
 
   if (ueProcess) {
-    console.log('[UE] 渲染器已在运行, PID:', ueProcess.pid);
+    console.log('[UE] 娓叉煋鍣ㄥ凡鍦ㄨ繍琛? PID:', ueProcess.pid);
     return ueProcess;
   }
 
   ueProcess = spawn(UE_EXE_PATH, [], {
     stdio: 'ignore',
     detached: true,
-    windowsHide: false  // 显示 UE 窗口（透明覆盖窗口）
-  });
+    windowsHide: false  // 鏄剧ず UE 绐楀彛锛堥€忔槑瑕嗙洊绐楀彛锛?  });
 
-  ueProcess.unref();  // 让 UE 进程独立于 Electron 生命周期
-  console.log('[UE] 渲染器已启动, PID:', ueProcess.pid);
+  ueProcess.unref();  // 璁?UE 杩涚▼鐙珛浜?Electron 鐢熷懡鍛ㄦ湡
+  console.log('[UE] 娓叉煋鍣ㄥ凡鍚姩, PID:', ueProcess.pid);
 
   ueProcess.on('exit', (code) => {
-    console.log(`[UE] 渲染器退出, code: ${code}`);
+    console.log(`[UE] 娓叉煋鍣ㄩ€€鍑? code: ${code}`);
     ueProcess = null;
   });
 
   ueProcess.on('error', (err) => {
-    console.error('[UE] 启动失败:', err.message);
+    console.error('[UE] 鍚姩澶辫触:', err.message);
     ueProcess = null;
   });
 
@@ -100,11 +94,11 @@ function killUERenderer() {
 }
 
 // ================================================================
-// 系统托盘（无主窗口模式下的控制中心）
+// 绯荤粺鎵樼洏锛堟棤涓荤獥鍙ｆā寮忎笅鐨勬帶鍒朵腑蹇冿級
 // ================================================================
 
 function createTray() {
-  // 使用 fox 图标（如果没有则用默认）
+  // 浣跨敤 fox 鍥炬爣锛堝鏋滄病鏈夊垯鐢ㄩ粯璁わ級
   const iconPath = path.join(__dirname, 'icon.png');
 
   tray = new Tray(iconPath);
@@ -113,38 +107,38 @@ function createTray() {
   const trayItems = [];
   if (isPetMode) {
     trayItems.push({
-      label: '显示角色',
+      label: '鏄剧ず瑙掕壊',
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow); createPetWindow(); }
     });
   }
   trayItems.push(
     {
-      label: '聊天',
+      label: '鑱婂ぉ',
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow); openChatWindow(); }
     },
     {
-      label: '设置',
+      label: '璁剧疆',
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow); openSettingsWindow(); }
     },
     {
-      label: '简介',
+      label: '绠€浠?,
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow); openIntroWindow(); }
     },
     {
-      label: '检测面板',
+      label: '妫€娴嬮潰鏉?,
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow); openMonitorWindow(); }
     },
     {
-      label: '模型可视化',
+      label: '妯″瀷鍙鍖?,
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow); openVisualizationWindow(); }
     },
     {
-      label: '扩展软件',
+      label: '鎵╁睍杞欢',
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow); openExtensionsWindow(); }
     },
     { type: 'separator' },
     {
-      label: '重启渲染器',
+      label: '閲嶅惎娓叉煋鍣?,
       click: (menuItem, focusedWindow) => {
         playClickSound(focusedWindow);
         killUERenderer();
@@ -153,7 +147,7 @@ function createTray() {
     },
     { type: 'separator' },
     {
-      label: '退出',
+      label: '閫€鍑?,
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow); app.quit(); }
     }
   );
@@ -161,17 +155,16 @@ function createTray() {
   const contextMenu = Menu.buildFromTemplate(trayItems);
   tray.setContextMenu(contextMenu);
 
-  // 双击托盘图标打开聊天窗口
+  // 鍙屽嚮鎵樼洏鍥炬爣鎵撳紑鑱婂ぉ绐楀彛
   tray.on('double-click', () => openChatWindow());
 }
 
 // ================================================================
-// Electron 渲染模式角色窗口（无边框透明背景）
-// ================================================================
+// Electron 娓叉煋妯″紡瑙掕壊绐楀彛锛堟棤杈规閫忔槑鑳屾櫙锛?// ================================================================
 
 function createPetWindow() {
   if (petWindow && !petWindow.isDestroyed()) {
-    // 窗口处于隐藏状态时恢复显示，而非重复创建
+    // 绐楀彛澶勪簬闅愯棌鐘舵€佹椂鎭㈠鏄剧ず锛岃€岄潪閲嶅鍒涘缓
     if (!petWindow.isVisible()) {
       petWindow.show();
     }
@@ -180,8 +173,8 @@ function createPetWindow() {
   }
 
   petWindow = new BrowserWindow({
-    width: 400,
-    height: 500,
+    width: 800,
+    height: 1000,
     resizable: false,
     minimizable: false,
     maximizable: false,
@@ -203,11 +196,11 @@ function createPetWindow() {
 
   petWindow.on('closed', () => { petWindow = null; });
 
-  // 角色窗口右键菜单由 renderer.js 通过 IPC 'show-context-menu' 触发，统一在 IPC 处理器中构建
+  // 瑙掕壊绐楀彛鍙抽敭鑿滃崟鐢?renderer.js 閫氳繃 IPC 'show-context-menu' 瑙﹀彂锛岀粺涓€鍦?IPC 澶勭悊鍣ㄤ腑鏋勫缓
 }
 
 // ================================================================
-// 设置窗口
+// 璁剧疆绐楀彛
 // ================================================================
 
 function openSettingsWindow() {
@@ -243,35 +236,52 @@ function openSettingsWindow() {
 }
 
 // ================================================================
-// 聊天窗口
+// 鑱婂ぉ绐楀彛
 // ================================================================
 
+// 鍚屾鑱婂ぉ绐楀彛鐨勫彲璋冩暣澶у皬鐘舵€?// 鏈€澶у寲/鍏ㄥ睆鏃跺畬鍏ㄩ攣瀹氬昂瀵稿苟绉婚櫎杈圭紭 resize 鍏夋爣锛涜繕鍘熷悗鎭㈠鍙皟鏁村ぇ灏?function syncChatWindowResizable() {
+  if (!chatWindow || chatWindow.isDestroyed()) return;
+  // 鑱婂ぉ绐楀彛姘镐箙涓嶅彲璋冩暣澶у皬锛堝缁堝～鍏呭睆骞曪級锛屽彧闇€纭繚灏哄姝ｇ‘
+  fillChatWindowToScreen();
+}
+
+// 鐢?setBounds 濉厖灞忓箷宸ヤ綔鍖猴紝鏇夸唬 maximize()銆?// maximize() 浼氳 Windows 杩涘叆鍘熺敓"鏈€澶у寲"鐘舵€侊紝璇ョ姸鎬佽嚜甯?resize 杈规锛?// 鍗充娇 resizable: false 涔熸棤娉曞畬鍏ㄧЩ闄よ竟缂?resize 鍏夋爣锛圗lectron 宸茬煡 bug锛夈€?// setBounds 鍙敼鍙樼獥鍙ｄ綅缃?灏哄锛屼笉鏀瑰彉绐楀彛鐘舵€侊紝閰嶅悎 resizable: false 鍙交搴曟秷闄?resize 鍖哄煙銆?function fillChatWindowToScreen() {
+  if (!chatWindow || chatWindow.isDestroyed()) return;
+  try {
+    const cursorPoint = screen.getCursorScreenPoint();
+    const display = screen.getDisplayNearestPoint(cursorPoint) || screen.getPrimaryDisplay();
+    chatWindow.setBounds(display.workArea, false);
+    console.log(`[CHAT_WINDOW] 濉厖鍒板睆骞曞伐浣滃尯: ${display.workArea.width}x${display.workArea.height} @ (${display.workArea.x},${display.workArea.y})`);
+  } catch (e) {
+    // 鍏滃簳锛氫娇鐢ㄤ富鏄剧ず鍣?    const primary = screen.getPrimaryDisplay();
+    chatWindow.setBounds(primary.workArea, false);
+    console.log(`[CHAT_WINDOW] 濉厖鍒颁富灞忓箷宸ヤ綔鍖?鍏滃簳): ${primary.workArea.width}x${primary.workArea.height}`);
+  }
+}
+
 function openChatWindow() {
-  // 单例复用：窗口已存在则显示并聚焦（支持从隐藏状态恢复）
+  // 鍗曚緥澶嶇敤锛氱獥鍙ｅ凡瀛樺湪鍒欐樉绀哄苟鑱氱劍锛堟敮鎸佷粠闅愯棌鐘舵€佹仮澶嶏級
   if (chatWindow && !chatWindow.isDestroyed()) {
     if (!chatWindow.isVisible()) {
-      console.log('[CHAT_WINDOW] 从隐藏状态恢复显示（SSE 流未中断）');
+      console.log('[CHAT_WINDOW] 浠庨殣钘忕姸鎬佹仮澶嶆樉绀猴紙SSE 娴佹湭涓柇锛?);
       chatWindow.show();
+      fillChatWindowToScreen();
     } else {
-      console.log('[CHAT_WINDOW] 窗口已可见，聚焦');
+      console.log('[CHAT_WINDOW] 绐楀彛宸插彲瑙侊紝鑱氱劍');
     }
     chatWindow.focus();
     chatWindow.moveTop();
     return;
   }
 
-  // 尺寸：原 450x600 放大为 225% 宽 / 150% 高
-  console.log('[CHAT_WINDOW] 创建新聊天窗口 (透明, 1013x900)');
+  // 灏哄锛氬師 450x600 鏀惧ぇ涓?225% 瀹?/ 150% 楂?  console.log('[CHAT_WINDOW] 鍒涘缓鏂拌亰澶╃獥鍙?(閫忔槑, 1013x900)');
   chatWindow = new BrowserWindow({
     width: Math.round(450 * 2.25),    // 1013
     height: Math.round(600 * 1.5),    // 900
-    resizable: true,
-    minWidth: Math.round(360 * 2.25), // 810
-    minHeight: Math.round(400 * 1.5), // 600
-    frame: false,
-    transparent: true,               // 透明背景，让桌面/宠物透过显示
-    // transparent: true 时不要设置 backgroundColor，否则 Windows 上可能不透明
-    hasShadow: false,                 // 透明窗口关闭系统阴影，由内嵌卡片自行绘制
+    resizable: false,                 // 姘镐箙涓嶅彲璋冩暣澶у皬锛氳亰澶╃獥鍙ｅ缁堝～鍏呭睆骞?    frame: false,
+    thickFrame: false,               // 绂佺敤绯荤粺杈规璋冩暣鍖哄煙
+    transparent: true,               // 閫忔槑鑳屾櫙锛岃妗岄潰/瀹犵墿閫忚繃鏄剧ず
+    hasShadow: false,                 // 閫忔槑绐楀彛鍏抽棴绯荤粺闃村奖
     webPreferences: {
       nodeIntegration: true,
       nodeIntegrationInSubFrames: true,
@@ -283,23 +293,40 @@ function openChatWindow() {
 
   chatWindow.loadFile('chat.html');
   chatWindow.once('ready-to-show', () => {
-    console.log('[CHAT_WINDOW] 页面就绪，显示窗口');
+    console.log('[CHAT_WINDOW] 椤甸潰灏辩华锛屽～鍏呭埌灞忓箷宸ヤ綔鍖?);
+    // 涓嶄娇鐢?maximize()锛氬師鐢熸渶澶у寲鐘舵€佷細寮曞叆涓嶅彲绉婚櫎鐨?resize 杈规锛圗lectron 宸茬煡 bug锛?    fillChatWindowToScreen();
     chatWindow.show();
     chatWindow.focus();
     chatWindow.moveTop();
   });
   attachMaximizeListeners(chatWindow);
-  // 注意：聊天窗口的关闭按钮实际触发 hide()，不会触发 'closed' 事件
-  // 仅在应用退出或窗口被强制销毁时才会触发 'closed'
+
+  // 姘镐箙闃绘 resize锛氱獥鍙ｅ缁堝～鍏呭睆骞曪紝鐢ㄦ埛涓嶉渶瑕佽皟鏁村ぇ灏?  chatWindow.on('will-resize', (e) => {
+    e.preventDefault();
+  });
+
+  // Windows 缁堟瀬闃叉姢锛氭嫤鎴?WM_NCHITTEST锛屽缁堣繑鍥?HTCLIENT銆?  // 绐楀彛姘镐箙 resizable: false + thickFrame: false锛屼笉瀛樺湪闇€瑕?resize 鐨勫満鏅紝
+  // 鍥犳鎶婃墍鏈夎竟缂樺懡涓祴璇曞己鍒惰瘑鍒负瀹㈡埛鍖猴紝褰诲簳娑堥櫎 resize 鍏夋爣銆?  // 涔嬪墠浠呭湪 isMaximized() 鏃惰繑鍥?HTCLIENT锛屼絾鏀圭敤 setBounds 鍚庣獥鍙ｄ笉鍐嶅浜?  // maximized 鐘舵€侊紝瀵艰嚧 hook 杩斿洖 undefined锛孍lectron 榛樿 handler 浠嶇劧杩斿洖
+  // resize 鍛戒腑鍖虹爜 鈫?杈圭紭鍑虹幇 resize 鍏夋爣銆?  if (process.platform === 'win32') {
+    const WM_NCHITTEST = 0x0084;
+    const HTCLIENT = 1;
+    chatWindow.hookWindowMessage(WM_NCHITTEST, () => {
+      return HTCLIENT;
+    });
+  }
+
+  // 鐩戝惉鏄剧ず鍣ㄥ垎杈ㄧ巼鍙樺寲锛岄噸鏂板～鍏呭睆骞?  chatWindow.on('restore', () => fillChatWindowToScreen());
+
+  // 娉ㄦ剰锛氳亰澶╃獥鍙ｇ殑鍏抽棴鎸夐挳瀹為檯瑙﹀彂 hide()锛屼笉浼氳Е鍙?'closed' 浜嬩欢
+  // 浠呭湪搴旂敤閫€鍑烘垨绐楀彛琚己鍒堕攢姣佹椂鎵嶄細瑙﹀彂 'closed'
   chatWindow.on('closed', () => {
-    console.log('[CHAT_WINDOW] 窗口已销毁');
+    console.log('[CHAT_WINDOW] 绐楀彛宸查攢姣?);
     chatWindow = null;
   });
 }
 
 // ================================================================
-// 简介窗口
-// ================================================================
+// 绠€浠嬬獥鍙?// ================================================================
 
 function openIntroWindow() {
   if (introWindow && !introWindow.isDestroyed()) {
@@ -335,8 +362,7 @@ function openIntroWindow() {
 }
 
 // ================================================================
-// 检测面板窗口
-// ================================================================
+// 妫€娴嬮潰鏉跨獥鍙?// ================================================================
 
 function openMonitorWindow() {
   if (monitorWindow && !monitorWindow.isDestroyed()) {
@@ -372,8 +398,7 @@ function openMonitorWindow() {
 }
 
 // ================================================================
-// 可视化窗口（模型工作图谱）
-// ================================================================
+// 鍙鍖栫獥鍙ｏ紙妯″瀷宸ヤ綔鍥捐氨锛?// ================================================================
 
 function openVisualizationWindow() {
   if (visualizationWindow && !visualizationWindow.isDestroyed()) {
@@ -409,7 +434,7 @@ function openVisualizationWindow() {
 }
 
 // ================================================================
-// 网盘窗口
+// 缃戠洏绐楀彛
 // ================================================================
 
 function openCloudDriveWindow() {
@@ -439,17 +464,17 @@ function openCloudDriveWindow() {
     cloudDriveWindow.show();
     cloudDriveWindow.focus();
     cloudDriveWindow.moveTop();
-    console.log('[cloud-drive] 网盘窗口已打开');
+    console.log('[cloud-drive] 缃戠洏绐楀彛宸叉墦寮€');
   });
   attachMaximizeListeners(cloudDriveWindow);
   cloudDriveWindow.on('closed', () => {
-    console.log('[cloud-drive] 网盘窗口已关闭');
+    console.log('[cloud-drive] 缃戠洏绐楀彛宸插叧闂?);
     cloudDriveWindow = null;
   });
 }
 
 // ================================================================
-// 扩展软件面板窗口
+// 鎵╁睍杞欢闈㈡澘绐楀彛
 // ================================================================
 
 function openExtensionsWindow() {
@@ -479,63 +504,62 @@ function openExtensionsWindow() {
     extensionsWindow.show();
     extensionsWindow.focus();
     extensionsWindow.moveTop();
-    console.log('[extensions] 扩展软件面板已打开');
+    console.log('[extensions] 鎵╁睍杞欢闈㈡澘宸叉墦寮€');
   });
   attachMaximizeListeners(extensionsWindow);
   extensionsWindow.on('closed', () => {
-    console.log('[extensions] 扩展软件面板已关闭');
+    console.log('[extensions] 鎵╁睍杞欢闈㈡澘宸插叧闂?);
     extensionsWindow = null;
   });
 }
 
 // ================================================================
-// 新版 Studio 工具窗口（Electron 重写版）
+// 鏂扮増 Studio 宸ュ叿绐楀彛锛圗lectron 閲嶅啓鐗堬級
 // ================================================================
 
-// 多实例工具窗口管理：toolId → BrowserWindow
+// 澶氬疄渚嬪伐鍏风獥鍙ｇ鐞嗭細toolId 鈫?BrowserWindow
 const newStudioWindows = new Map();
 
-// 工具元数据：toolId → { title, width, height, minWidth, minHeight }
+// 宸ュ叿鍏冩暟鎹細toolId 鈫?{ title, width, height, minWidth, minHeight }
 const NEW_STUDIO_TOOLS = {
-  te:    { title: '文本编辑器',     width: 1000, height: 680, minWidth: 600, minHeight: 400 },
-  cc:    { title: '代码统计',       width: 900,  height: 600, minWidth: 560, minHeight: 400 },
-  im:    { title: '图片查看器',     width: 1100, height: 720, minWidth: 640, minHeight: 440 },
-  so:    { title: '音频播放器',     width: 900,  height: 640, minWidth: 520, minHeight: 400 },
-  ma:    { title: '函数绘制器',     width: 1100, height: 720, minWidth: 640, minHeight: 440 },
-  cz:    { title: '7z压缩工具',     width: 900,  height: 600, minWidth: 520, minHeight: 400 },
-  wi:    { title: '网络浏览器',     width: 1200, height: 800, minWidth: 720, minHeight: 480 },
-  fp:    { title: '文件行数压缩',   width: 900,  height: 640, minWidth: 520, minHeight: 400 },
-  mu:    { title: '简谱绘制器',     width: 1100, height: 720, minWidth: 640, minHeight: 440 },
-  yipin: { title: '音频分割',       width: 1100, height: 720, minWidth: 640, minHeight: 440 },
-  co:    { title: '代码编辑器',     width: 1200, height: 760, minWidth: 720, minHeight: 480 },
-  li:    { title: '表格编辑器',     width: 1200, height: 760, minWidth: 720, minHeight: 480 },
-  db:    { title: '数据库管理器',   width: 1200, height: 760, minWidth: 720, minHeight: 480 },
-  cl:    { title: '网络爬虫',       width: 1100, height: 720, minWidth: 640, minHeight: 440 },
-  pc:    { title: '爬虫工具',       width: 900,  height: 640, minWidth: 520, minHeight: 400 },
-  si:    { title: '扫描工具',       width: 900,  height: 640, minWidth: 520, minHeight: 400 },
-  cg:    { title: '硬件检测器',     width: 1100, height: 720, minWidth: 640, minHeight: 440 },
-  lp:    { title: '录屏工具',       width: 900,  height: 640, minWidth: 520, minHeight: 400 },
-  vi:    { title: '视频帧提取',     width: 1100, height: 720, minWidth: 640, minHeight: 440 },
-  ai:    { title: '对话助手',       width: 900,  height: 680, minWidth: 520, minHeight: 440 },
-  vl:    { title: '视觉识别',       width: 1100, height: 720, minWidth: 640, minHeight: 440 },
-  at:    { title: '机器学习训练',   width: 1200, height: 760, minWidth: 720, minHeight: 480 },
-  bl:    { title: '3D模型查看器',   width: 1200, height: 800, minWidth: 720, minHeight: 480 },
-  ed:    { title: '电路设计',       width: 1200, height: 800, minWidth: 720, minHeight: 480 },
-  sc:    { title: '安全监控',       width: 1100, height: 720, minWidth: 640, minHeight: 440 },
-  bd:    { title: 'B站视频下载',    width: 1100, height: 720, minWidth: 720, minHeight: 480 },
+  te:    { title: '鏂囨湰缂栬緫鍣?,     width: 1000, height: 680, minWidth: 600, minHeight: 400 },
+  cc:    { title: '浠ｇ爜缁熻',       width: 900,  height: 600, minWidth: 560, minHeight: 400 },
+  im:    { title: '鍥剧墖鏌ョ湅鍣?,     width: 1100, height: 720, minWidth: 640, minHeight: 440 },
+  so:    { title: '闊抽鎾斁鍣?,     width: 900,  height: 640, minWidth: 520, minHeight: 400 },
+  ma:    { title: '鍑芥暟缁樺埗鍣?,     width: 1100, height: 720, minWidth: 640, minHeight: 440 },
+  cz:    { title: '7z鍘嬬缉宸ュ叿',     width: 900,  height: 600, minWidth: 520, minHeight: 400 },
+  wi:    { title: '缃戠粶娴忚鍣?,     width: 1200, height: 800, minWidth: 720, minHeight: 480 },
+  fp:    { title: '鏂囦欢琛屾暟鍘嬬缉',   width: 900,  height: 640, minWidth: 520, minHeight: 400 },
+  mu:    { title: '绠€璋辩粯鍒跺櫒',     width: 1100, height: 720, minWidth: 640, minHeight: 440 },
+  yipin: { title: '闊抽鍒嗗壊',       width: 1100, height: 720, minWidth: 640, minHeight: 440 },
+  co:    { title: '浠ｇ爜缂栬緫鍣?,     width: 1200, height: 760, minWidth: 720, minHeight: 480 },
+  li:    { title: '琛ㄦ牸缂栬緫鍣?,     width: 1200, height: 760, minWidth: 720, minHeight: 480 },
+  db:    { title: '鏁版嵁搴撶鐞嗗櫒',   width: 1200, height: 760, minWidth: 720, minHeight: 480 },
+  cl:    { title: '缃戠粶鐖櫕',       width: 1100, height: 720, minWidth: 640, minHeight: 440 },
+  pc:    { title: '鐖櫕宸ュ叿',       width: 900,  height: 640, minWidth: 520, minHeight: 400 },
+  si:    { title: '鎵弿宸ュ叿',       width: 900,  height: 640, minWidth: 520, minHeight: 400 },
+  cg:    { title: '纭欢妫€娴嬪櫒',     width: 1100, height: 720, minWidth: 640, minHeight: 440 },
+  lp:    { title: '褰曞睆宸ュ叿',       width: 900,  height: 640, minWidth: 520, minHeight: 400 },
+  vi:    { title: '瑙嗛甯ф彁鍙?,     width: 1100, height: 720, minWidth: 640, minHeight: 440 },
+  ai:    { title: '瀵硅瘽鍔╂墜',       width: 900,  height: 680, minWidth: 520, minHeight: 440 },
+  vl:    { title: '瑙嗚璇嗗埆',       width: 1100, height: 720, minWidth: 640, minHeight: 440 },
+  at:    { title: '鏈哄櫒瀛︿範璁粌',   width: 1200, height: 760, minWidth: 720, minHeight: 480 },
+  bl:    { title: '3D妯″瀷鏌ョ湅鍣?,   width: 1200, height: 800, minWidth: 720, minHeight: 480 },
+  ed:    { title: '鐢佃矾璁捐',       width: 1200, height: 800, minWidth: 720, minHeight: 480 },
+  sc:    { title: '瀹夊叏鐩戞帶',       width: 1100, height: 720, minWidth: 640, minHeight: 440 },
+  bd:    { title: 'B绔欒棰戜笅杞?,    width: 1100, height: 720, minWidth: 720, minHeight: 480 },
   claude:{ title: 'Claude Code',   width: 900,  height: 700, minWidth: 600, minHeight: 480 },
   oc:    { title: 'OpenClaw',      width: 800,  height: 650, minWidth: 520, minHeight: 440 },
-  os:    { title: '情报检索系统',  width: 1280, height: 800, minWidth: 800, minHeight: 540 },
+  os:    { title: '鎯呮姤妫€绱㈢郴缁?,  width: 1280, height: 800, minWidth: 800, minHeight: 540 },
 };
 
 function openNewStudioTool(toolId) {
   if (!NEW_STUDIO_TOOLS[toolId]) {
-    console.error('[new-studio] 未知工具:', toolId);
+    console.error('[new-studio] 鏈煡宸ュ叿:', toolId);
     return;
   }
 
-  // 已打开则聚焦
-  const existing = newStudioWindows.get(toolId);
+  // 宸叉墦寮€鍒欒仛鐒?  const existing = newStudioWindows.get(toolId);
   if (existing && !existing.isDestroyed()) {
     existing.focus();
     existing.moveTop();
@@ -564,11 +588,11 @@ function openNewStudioTool(toolId) {
     win.show();
     win.focus();
     win.moveTop();
-    console.log(`[new-studio] ${meta.title} 窗口已打开 (toolId=${toolId})`);
+    console.log(`[new-studio] ${meta.title} 绐楀彛宸叉墦寮€ (toolId=${toolId})`);
   });
   attachMaximizeListeners(win);
   win.on('closed', () => {
-    console.log(`[new-studio] ${meta.title} 窗口已关闭 (toolId=${toolId})`);
+    console.log(`[new-studio] ${meta.title} 绐楀彛宸插叧闂?(toolId=${toolId})`);
     newStudioWindows.delete(toolId);
   });
 
@@ -576,9 +600,7 @@ function openNewStudioTool(toolId) {
 }
 
 // ================================================================
-// 音乐播放控制 HTTP 服务（端口 9091）
-// 供 MCP 音乐工具调用，通过 IPC 转发指令到 so.html 播放器
-// ================================================================
+// 闊充箰鎾斁鎺у埗 HTTP 鏈嶅姟锛堢鍙?9091锛?// 渚?MCP 闊充箰宸ュ叿璋冪敤锛岄€氳繃 IPC 杞彂鎸囦护鍒?so.html 鎾斁鍣?// ================================================================
 const http = require('http');
 
 function startMusicControlServer() {
@@ -594,7 +616,7 @@ function startMusicControlServer() {
       return;
     }
 
-    const urlObj = new URL(req.url, 'http://XXX.XX.XX.XX:9091');
+    const urlObj = new URL(req.url, 'http://127.0.0.1:9091');
     const reqPath = urlObj.pathname;
 
     let body = '';
@@ -604,17 +626,17 @@ function startMusicControlServer() {
         const data = body ? JSON.parse(body) : {};
         handleMusicControl(reqPath, data, res);
       } catch (e) {
-        respondJSON(res, 400, { ok: false, error: `JSON 解析失败: ${e.message}` });
+        respondJSON(res, 400, { ok: false, error: `JSON 瑙ｆ瀽澶辫触: ${e.message}` });
       }
     });
   });
 
-  server.listen(9091, 'XXX.XX.XX.XX', () => {
-    console.log('[music-control] 播放控制服务已启动: http://XXX.XX.XX.XX:9091');
+  server.listen(9091, '127.0.0.1', () => {
+    console.log('[music-control] 鎾斁鎺у埗鏈嶅姟宸插惎鍔? http://127.0.0.1:9091');
   });
 
   server.on('error', (err) => {
-    console.error('[music-control] 播放控制服务启动失败:', err.message);
+    console.error('[music-control] 鎾斁鎺у埗鏈嶅姟鍚姩澶辫触:', err.message);
   });
 }
 
@@ -631,14 +653,12 @@ function ensureSoWindow() {
   let soWin = getSoWindow();
   if (!soWin || soWin.isDestroyed()) {
     openNewStudioTool('so');
-    return null; // 窗口正在打开，返回 null 表示需要等待
-  }
+    return null; // 绐楀彛姝ｅ湪鎵撳紑锛岃繑鍥?null 琛ㄧず闇€瑕佺瓑寰?  }
   return soWin;
 }
 
 function handleMusicControl(reqPath, data, res) {
-  // GET 请求（如 /status）直接处理
-  const method = data._method || 'POST';
+  // GET 璇锋眰锛堝 /status锛夌洿鎺ュ鐞?  const method = data._method || 'POST';
 
   switch (reqPath) {
     case '/status': {
@@ -647,8 +667,7 @@ function handleMusicControl(reqPath, data, res) {
         respondJSON(res, 200, { ok: true, window_open: false, playing: false });
         return;
       }
-      // 通过 executeJavaScript 获取播放器状态
-      soWin.webContents.executeJavaScript(`(function() {
+      // 閫氳繃 executeJavaScript 鑾峰彇鎾斁鍣ㄧ姸鎬?      soWin.webContents.executeJavaScript(`(function() {
         try {
           return JSON.stringify({
             playing: state.playing,
@@ -672,7 +691,7 @@ function handleMusicControl(reqPath, data, res) {
           const parsed = JSON.parse(result);
           respondJSON(res, 200, { ok: true, window_open: true, ...parsed });
         } catch (e) {
-          respondJSON(res, 200, { ok: true, window_open: true, error: '状态解析失败' });
+          respondJSON(res, 200, { ok: true, window_open: true, error: '鐘舵€佽В鏋愬け璐? });
         }
       }).catch(err => {
         respondJSON(res, 200, { ok: true, window_open: true, error: err.message });
@@ -684,8 +703,7 @@ function handleMusicControl(reqPath, data, res) {
       // data: { song: {id, source, name, artist, ...}, list: [...], index: number }
       const soWin = ensureSoWindow();
       if (!soWin) {
-        // 窗口正在打开，等待加载完成后发送
-        setTimeout(() => {
+        // 绐楀彛姝ｅ湪鎵撳紑锛岀瓑寰呭姞杞藉畬鎴愬悗鍙戦€?        setTimeout(() => {
           const win = getSoWindow();
           if (win && !win.isDestroyed()) {
             win.webContents.once('did-finish-load', () => {
@@ -693,165 +711,159 @@ function handleMusicControl(reqPath, data, res) {
             });
           }
         }, 500);
-        respondJSON(res, 200, { ok: true, message: '音乐中心正在打开，播放请求已排队' });
+        respondJSON(res, 200, { ok: true, message: '闊充箰涓績姝ｅ湪鎵撳紑锛屾挱鏀捐姹傚凡鎺掗槦' });
         return;
       }
       soWin.webContents.send('music:play', data);
-      respondJSON(res, 200, { ok: true, message: '播放指令已发送' });
+      respondJSON(res, 200, { ok: true, message: '鎾斁鎸囦护宸插彂閫? });
       break;
     }
 
     case '/stop': {
       const soWin = getSoWindow();
       if (!soWin || soWin.isDestroyed()) {
-        respondJSON(res, 200, { ok: false, error: '音乐中心未打开' });
+        respondJSON(res, 200, { ok: false, error: '闊充箰涓績鏈墦寮€' });
         return;
       }
       soWin.webContents.send('music:stop', {});
-      respondJSON(res, 200, { ok: true, message: '停止播放指令已发送' });
+      respondJSON(res, 200, { ok: true, message: '鍋滄鎾斁鎸囦护宸插彂閫? });
       break;
     }
 
     case '/pause': {
       const soWin = getSoWindow();
       if (!soWin || soWin.isDestroyed()) {
-        respondJSON(res, 200, { ok: false, error: '音乐中心未打开' });
+        respondJSON(res, 200, { ok: false, error: '闊充箰涓績鏈墦寮€' });
         return;
       }
       soWin.webContents.send('music:pause', {});
-      respondJSON(res, 200, { ok: true, message: '暂停指令已发送' });
+      respondJSON(res, 200, { ok: true, message: '鏆傚仠鎸囦护宸插彂閫? });
       break;
     }
 
     case '/resume': {
       const soWin = getSoWindow();
       if (!soWin || soWin.isDestroyed()) {
-        respondJSON(res, 200, { ok: false, error: '音乐中心未打开' });
+        respondJSON(res, 200, { ok: false, error: '闊充箰涓績鏈墦寮€' });
         return;
       }
       soWin.webContents.send('music:resume', {});
-      respondJSON(res, 200, { ok: true, message: '继续播放指令已发送' });
+      respondJSON(res, 200, { ok: true, message: '缁х画鎾斁鎸囦护宸插彂閫? });
       break;
     }
 
     case '/seek': {
-      // data.time: "2:30" 或 150（秒）
-      const soWin = getSoWindow();
+      // data.time: "2:30" 鎴?150锛堢锛?      const soWin = getSoWindow();
       if (!soWin || soWin.isDestroyed()) {
-        respondJSON(res, 200, { ok: false, error: '音乐中心未打开' });
+        respondJSON(res, 200, { ok: false, error: '闊充箰涓績鏈墦寮€' });
         return;
       }
       soWin.webContents.send('music:seek', { time: data.time });
-      respondJSON(res, 200, { ok: true, message: `跳转到 ${data.time} 指令已发送` });
+      respondJSON(res, 200, { ok: true, message: `璺宠浆鍒?${data.time} 鎸囦护宸插彂閫乣 });
       break;
     }
 
     case '/next': {
       const soWin = getSoWindow();
       if (!soWin || soWin.isDestroyed()) {
-        respondJSON(res, 200, { ok: false, error: '音乐中心未打开' });
+        respondJSON(res, 200, { ok: false, error: '闊充箰涓績鏈墦寮€' });
         return;
       }
       soWin.webContents.send('music:next', {});
-      respondJSON(res, 200, { ok: true, message: '下一首指令已发送' });
+      respondJSON(res, 200, { ok: true, message: '涓嬩竴棣栨寚浠ゅ凡鍙戦€? });
       break;
     }
 
     case '/prev': {
       const soWin = getSoWindow();
       if (!soWin || soWin.isDestroyed()) {
-        respondJSON(res, 200, { ok: false, error: '音乐中心未打开' });
+        respondJSON(res, 200, { ok: false, error: '闊充箰涓績鏈墦寮€' });
         return;
       }
       soWin.webContents.send('music:prev', {});
-      respondJSON(res, 200, { ok: true, message: '上一首指令已发送' });
+      respondJSON(res, 200, { ok: true, message: '涓婁竴棣栨寚浠ゅ凡鍙戦€? });
       break;
     }
 
     case '/loop_mode': {
-      // data.mode: 'all'（列表循环） | 'one'（单曲循环） | 'none'（顺序播放）
+      // data.mode: 'all'锛堝垪琛ㄥ惊鐜級 | 'one'锛堝崟鏇插惊鐜級 | 'none'锛堥『搴忔挱鏀撅級
       const soWin = getSoWindow();
       if (!soWin || soWin.isDestroyed()) {
-        respondJSON(res, 200, { ok: false, error: '音乐中心未打开' });
+        respondJSON(res, 200, { ok: false, error: '闊充箰涓績鏈墦寮€' });
         return;
       }
       soWin.webContents.send('music:loop_mode', { mode: data.mode });
-      const modeName = data.mode === 'all' ? '列表循环' : data.mode === 'one' ? '单曲循环' : '顺序播放';
-      respondJSON(res, 200, { ok: true, message: `播放模式已设置为: ${modeName}` });
+      const modeName = data.mode === 'all' ? '鍒楄〃寰幆' : data.mode === 'one' ? '鍗曟洸寰幆' : '椤哄簭鎾斁';
+      respondJSON(res, 200, { ok: true, message: `鎾斁妯″紡宸茶缃负: ${modeName}` });
       break;
     }
 
     default:
-      respondJSON(res, 404, { ok: false, error: `未知路径: ${reqPath}` });
+      respondJSON(res, 404, { ok: false, error: `鏈煡璺緞: ${reqPath}` });
   }
 }
 
 // ================================================================
-// 应用生命周期
+// 搴旂敤鐢熷懡鍛ㄦ湡
 // ================================================================
 
 app.whenReady().then(async () => {
-  // 启动音乐中心 Go 后端
+  // 鍚姩闊充箰涓績 Go 鍚庣
   try {
     const musicBackendOk = await startMusicBackend();
     if (!musicBackendOk) {
-      console.error('[APP] 音乐中心后端启动失败');
+      console.error('[APP] 闊充箰涓績鍚庣鍚姩澶辫触');
     }
   } catch (e) {
-    console.error('[APP] 启动音乐中心后端时出错:', e.message);
+    console.error('[APP] 鍚姩闊充箰涓績鍚庣鏃跺嚭閿?', e.message);
   }
 
-  // 启动音乐播放控制 HTTP 服务（供 MCP 音乐工具调用）
-  try {
+  // 鍚姩闊充箰鎾斁鎺у埗 HTTP 鏈嶅姟锛堜緵 MCP 闊充箰宸ュ叿璋冪敤锛?  try {
     startMusicControlServer();
   } catch (e) {
-    console.error('[APP] 音乐播放控制服务启动失败:', e.message);
+    console.error('[APP] 闊充箰鎾斁鎺у埗鏈嶅姟鍚姩澶辫触:', e.message);
   }
 
   // ================================================================
-  // 权限处理器：允许聊天窗口访问麦克风（getUserMedia）
-  // 其他权限按默认拒绝，保证安全
+  // 鏉冮檺澶勭悊鍣細鍏佽鑱婂ぉ绐楀彛璁块棶楹﹀厠椋庯紙getUserMedia锛?  // 鍏朵粬鏉冮檺鎸夐粯璁ゆ嫆缁濓紝淇濊瘉瀹夊叏
   // ================================================================
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
     if (permission === 'media') {
-      console.log('[Permission] 授予麦克风权限: media');
+      console.log('[Permission] 鎺堜簣楹﹀厠椋庢潈闄? media');
       callback(true);
     } else {
-      console.log(`[Permission] 拒绝权限: ${permission}`);
+      console.log(`[Permission] 鎷掔粷鏉冮檺: ${permission}`);
       callback(false);
     }
   });
 
-  // 同时处理权限校验（避免 already-granted 状态被拒绝）
-  session.defaultSession.setPermissionCheckHandler((webContents, permission) => {
+  // 鍚屾椂澶勭悊鏉冮檺鏍￠獙锛堥伩鍏?already-granted 鐘舵€佽鎷掔粷锛?  session.defaultSession.setPermissionCheckHandler((webContents, permission) => {
     if (permission === 'media') {
       return true;
     }
     return false;
   });
 
-  // 始终创建系统托盘（无论哪种模式），保证用户随时可通过托盘控制应用
+  // 濮嬬粓鍒涘缓绯荤粺鎵樼洏锛堟棤璁哄摢绉嶆ā寮忥級锛屼繚璇佺敤鎴烽殢鏃跺彲閫氳繃鎵樼洏鎺у埗搴旂敤
   createTray();
 
   if (isPetMode) {
-    // 由 C++ 启动器调用：创建角色窗口
+    // 鐢?C++ 鍚姩鍣ㄨ皟鐢細鍒涘缓瑙掕壊绐楀彛
     createPetWindow();
-    console.log('[DesktopPet] Electron 角色窗口已启动（pet 模式，含托盘）');
+    console.log('[DesktopPet] Electron 瑙掕壊绐楀彛宸插惎鍔紙pet 妯″紡锛屽惈鎵樼洏锛?);
   } else {
-    // 独立运行：UE5 渲染器 + Electron UI
+    // 鐙珛杩愯锛歎E5 娓叉煋鍣?+ Electron UI
     launchUERenderer();
-    console.log('[DesktopPet] 应用已启动 — 托盘 + UE渲染器 + Electron UI');
+    console.log('[DesktopPet] 搴旂敤宸插惎鍔?鈥?鎵樼洏 + UE娓叉煋鍣?+ Electron UI');
   }
 });
 
 app.on('window-all-closed', () => {
-  // pet 模式下角色窗口关闭即退出应用
-  if (isPetMode) {
+  // pet 妯″紡涓嬭鑹茬獥鍙ｅ叧闂嵆閫€鍑哄簲鐢?  if (isPetMode) {
     app.quit();
     return;
   }
-  // UI 模式下托盘仍在，不自动退出
-});
+  // UI 妯″紡涓嬫墭鐩樹粛鍦紝涓嶈嚜鍔ㄩ€€鍑?});
 
 app.on('before-quit', () => {
   killUERenderer();
@@ -859,14 +871,14 @@ app.on('before-quit', () => {
 });
 
 app.on('activate', () => {
-  // macOS dock 点击时打开聊天窗口
+  // macOS dock 鐐瑰嚮鏃舵墦寮€鑱婂ぉ绐楀彛
   if (BrowserWindow.getAllWindows().length === 0) {
     openChatWindow();
   }
 });
 
 // ============================================
-// IPC - 文件对话框（供 new_studio 等工具窗口调用）
+// IPC - 鏂囦欢瀵硅瘽妗嗭紙渚?new_studio 绛夊伐鍏风獥鍙ｈ皟鐢級
 // ============================================
 ipcMain.handle('dialog:showOpenDialog', async (event, options) => {
   const win = BrowserWindow.fromWebContents(event.sender);
@@ -874,7 +886,7 @@ ipcMain.handle('dialog:showOpenDialog', async (event, options) => {
     const result = await dialog.showOpenDialog(win || undefined, options);
     return result;
   } catch (e) {
-    console.error('[dialog:showOpenDialog] 失败:', e.message);
+    console.error('[dialog:showOpenDialog] 澶辫触:', e.message);
     return { canceled: true, error: e.message };
   }
 });
@@ -885,13 +897,13 @@ ipcMain.handle('dialog:showSaveDialog', async (event, options) => {
     const result = await dialog.showSaveDialog(win || undefined, options);
     return result;
   } catch (e) {
-    console.error('[dialog:showSaveDialog] 失败:', e.message);
+    console.error('[dialog:showSaveDialog] 澶辫触:', e.message);
     return { canceled: true, error: e.message };
   }
 });
 
 // ============================================
-// IPC - 窗口控制
+// IPC - 绐楀彛鎺у埗
 // ============================================
 ipcMain.on('close-app', () => app.quit());
 ipcMain.on('open-settings', () => openSettingsWindow());
@@ -900,15 +912,14 @@ ipcMain.on('open-intro', () => openIntroWindow());
 ipcMain.on('open-visualization', () => openVisualizationWindow());
 ipcMain.on('open-cloud-drive', () => openCloudDriveWindow());
 ipcMain.on('open-new-studio-tool', (event, toolId) => {
-  console.log(`[new-studio] 收到打开请求: ${toolId}`);
+  console.log(`[new-studio] 鏀跺埌鎵撳紑璇锋眰: ${toolId}`);
   openNewStudioTool(toolId);
 });
 
-// ---- 扩展软件：启动 pet 目录下的 Python 工具 ----
-// 工具目录（相对于 __dirname，迁移友好）
+// ---- 鎵╁睍杞欢锛氬惎鍔?pet 鐩綍涓嬬殑 Python 宸ュ叿 ----
+// 宸ュ叿鐩綍锛堢浉瀵逛簬 __dirname锛岃縼绉诲弸濂斤級
 const PET_TOOLS_DIR = path.join(__dirname, 'pet');
-// 已知的 pet 工具白名单（防止任意命令执行）
-const PET_TOOLS_WHITELIST = new Set([
+// 宸茬煡鐨?pet 宸ュ叿鐧藉悕鍗曪紙闃叉浠绘剰鍛戒护鎵ц锛?const PET_TOOLS_WHITELIST = new Set([
   'bl.py', 'co.py', 'cz.py', 'im.py', 'li.py', 'so.py',
   'yipin_ui.py', 'te.py', 'vi.py', 'cl.py', 'at.py', 'ai.py',
   'wi.py', 'ma.py', 'cg.py', 'ed.py', 'lp.py', 'mu.py',
@@ -917,22 +928,22 @@ const PET_TOOLS_WHITELIST = new Set([
 ]);
 
 ipcMain.handle('launch-pet-tool', async (event, toolFile) => {
-  // 安全检查：仅允许白名单内的工具
+  // 瀹夊叏妫€鏌ワ細浠呭厑璁哥櫧鍚嶅崟鍐呯殑宸ュ叿
   if (!PET_TOOLS_WHITELIST.has(toolFile)) {
-    const msg = `[extensions] 拒绝执行未授权的工具: ${toolFile}`;
+    const msg = `[extensions] 鎷掔粷鎵ц鏈巿鏉冪殑宸ュ叿: ${toolFile}`;
     console.error(msg);
-    return { ok: false, error: '未授权的工具' };
+    return { ok: false, error: '鏈巿鏉冪殑宸ュ叿' };
   }
 
   const toolPath = path.join(PET_TOOLS_DIR, toolFile);
   if (!fs.existsSync(toolPath)) {
-    const msg = `[extensions] 工具文件不存在: ${toolPath}`;
+    const msg = `[extensions] 宸ュ叿鏂囦欢涓嶅瓨鍦? ${toolPath}`;
     console.error(msg);
-    return { ok: false, error: '工具文件不存在' };
+    return { ok: false, error: '宸ュ叿鏂囦欢涓嶅瓨鍦? };
   }
 
   try {
-    console.log(`[extensions] 启动 pet 工具: ${toolFile} (cwd=${PET_TOOLS_DIR})`);
+    console.log(`[extensions] 鍚姩 pet 宸ュ叿: ${toolFile} (cwd=${PET_TOOLS_DIR})`);
     const child = spawn(PYTHON_EXE, [toolFile], {
       cwd: PET_TOOLS_DIR,
       env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
@@ -942,16 +953,16 @@ ipcMain.handle('launch-pet-tool', async (event, toolFile) => {
     });
 
     child.on('error', (err) => {
-      console.error(`[extensions] 工具 ${toolFile} 启动失败:`, err.message);
+      console.error(`[extensions] 宸ュ叿 ${toolFile} 鍚姩澶辫触:`, err.message);
     });
 
     child.on('exit', (code) => {
-      console.log(`[extensions] 工具 ${toolFile} 退出, code=${code}`);
+      console.log(`[extensions] 宸ュ叿 ${toolFile} 閫€鍑? code=${code}`);
     });
 
     return { ok: true, pid: child.pid };
   } catch (e) {
-    console.error(`[extensions] 启动工具 ${toolFile} 异常:`, e.message);
+    console.error(`[extensions] 鍚姩宸ュ叿 ${toolFile} 寮傚父:`, e.message);
     return { ok: false, error: e.message };
   }
 });
@@ -970,7 +981,7 @@ ipcMain.on('set-ignore-mouse-events', (event, ignore, options) => {
 });
 
 // ============================================
-// IPC - 自定义标题栏窗口控制
+// IPC - 鑷畾涔夋爣棰樻爮绐楀彛鎺у埗
 // ============================================
 
 ipcMain.on('window-minimize', (event) => {
@@ -993,13 +1004,11 @@ ipcMain.on('window-maximize-toggle', (event) => {
 ipcMain.on('window-close', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win) return;
-  // 短暂延迟关闭窗口，让前端点击音效有时间播放
-  setTimeout(() => {
+  // 鐭殏寤惰繜鍏抽棴绐楀彛锛岃鍓嶇鐐瑰嚮闊虫晥鏈夋椂闂存挱鏀?  setTimeout(() => {
     if (win.isDestroyed()) return;
-    // 聊天窗口：隐藏而非销毁，保持后台 SSE 流式连接不断开
-    // 这样关闭后未完成的对话依旧在后台输出，重新打开时继续显示
-    if (win === chatWindow) {
-      console.log('[CHAT_WINDOW] 关闭按钮触发 hide()（保持 SSE 流不断开）');
+    // 鑱婂ぉ绐楀彛锛氶殣钘忚€岄潪閿€姣侊紝淇濇寔鍚庡彴 SSE 娴佸紡杩炴帴涓嶆柇寮€
+    // 杩欐牱鍏抽棴鍚庢湭瀹屾垚鐨勫璇濅緷鏃у湪鍚庡彴杈撳嚭锛岄噸鏂版墦寮€鏃剁户缁樉绀?    if (win === chatWindow) {
+      console.log('[CHAT_WINDOW] 鍏抽棴鎸夐挳瑙﹀彂 hide()锛堜繚鎸?SSE 娴佷笉鏂紑锛?);
       win.hide();
     } else {
       win.close();
@@ -1007,14 +1016,14 @@ ipcMain.on('window-close', (event) => {
   }, 120);
 });
 
-// 查询窗口是否已最大化（供标题栏按钮图标切换）
+// 鏌ヨ绐楀彛鏄惁宸叉渶澶у寲锛堜緵鏍囬鏍忔寜閽浘鏍囧垏鎹級
 ipcMain.handle('window-is-maximized', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win) return false;
   return win.isMaximized();
 });
 
-// 监听窗口最大化/还原事件，通知渲染进程更新按钮图标
+// 鐩戝惉绐楀彛鏈€澶у寲/杩樺師浜嬩欢锛岄€氱煡娓叉煋杩涚▼鏇存柊鎸夐挳鍥炬爣
 function attachMaximizeListeners(win) {
   if (!win) return;
   win.on('maximize', () => {
@@ -1026,19 +1035,30 @@ function attachMaximizeListeners(win) {
 }
 
 // ============================================
-// IPC - 设置同步
+// IPC - 璁剧疆鍚屾
 // ============================================
 
 const defaultSettings = {
   modelScale: 28,
+  msaaSamples: 8,
+  ssaaMultiplier: 8,
   ambientLightIntensity: 3.5,
   directionalLightIntensity: 2.8,
   fillLightIntensity: 1.8,
-  msaaSamples: 8,
-  ssaaMultiplier: 8, // 兼容旧字段，与 msaaSamples 保持一致
-  chatApiUrl: 'http://XXX.XX.XX.XX:12345/v1',
-  chatApiKey: 'password',
-  chatModel: 'qwen3.6@iq4_xs'
+  fillColor: 0xaaccff,
+  animSpeed: 1.0,
+  enableBreath: true,
+  enablePassthrough: true,
+  showFps: false,
+  chatApiUrl: 'http://127.0.0.1:12345/v1',
+  chatApiKey: 'lm-studio',
+  chatModel: 'qwen3.6@iq4_xs',
+  chatTemperature: 0.7,
+  fontScale: 1.0,
+  serverUrl: 'http://XXX.XX.XX.XX:9000',
+  serverApiKey: 'password',
+  serverMode: 'auto',
+  renderMode: 'threejs'
 };
 
 let currentSettings = { ...defaultSettings };
@@ -1047,10 +1067,15 @@ ipcMain.handle('get-settings', () => currentSettings);
 
 ipcMain.on('update-settings', (event, newSettings) => {
   currentSettings = { ...currentSettings, ...newSettings };
-  console.log('[设置] 已更新:', JSON.stringify(newSettings));
-  // 广播设置变更给所有窗口（角色窗口 renderer.js 监听 'settings-changed'）
-  for (const win of BrowserWindow.getAllWindows()) {
+  console.log('[璁剧疆] 宸叉洿鏂?', JSON.stringify(newSettings));
+  // 骞挎挱璁剧疆鍙樻洿缁欐墍鏈夌獥鍙ｏ紙瑙掕壊绐楀彛 renderer.js 鐩戝惉 'settings-changed'锛?  for (const win of BrowserWindow.getAllWindows()) {
     win.webContents.send('settings-changed', currentSettings);
+  }
+});
+
+// 瀹炴椂棰勮锛氫笉鎸佷箙鍖栵紝浠呭箍鎾綋鍓嶇紪杈戜腑鐨勮缃€?ipcMain.on('preview-settings', (event, previewSettings) => {
+  for (const win of BrowserWindow.getAllWindows()) {
+    win.webContents.send('settings-preview', previewSettings);
   }
 });
 
@@ -1058,32 +1083,32 @@ function buildPetContextMenu(win) {
   const isTopmost = win && !win.isDestroyed() && win.isAlwaysOnTop();
   return [
     {
-      label: '聊天',
+      label: '鑱婂ぉ',
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow || win); openChatWindow(); }
     },
     {
-      label: isTopmost ? '取消置顶' : '开启置顶',
+      label: isTopmost ? '鍙栨秷缃《' : '寮€鍚疆椤?,
       click: (menuItem, focusedWindow) => {
         playClickSound(focusedWindow || win);
         if (win && !win.isDestroyed()) {
           const newTopmost = !win.isAlwaysOnTop();
           win.setAlwaysOnTop(newTopmost);
-          console.log(`[PET] 窗口置顶状态切换为: ${newTopmost}`);
+          console.log(`[PET] 绐楀彛缃《鐘舵€佸垏鎹负: ${newTopmost}`);
         }
       }
     },
     { type: 'separator' },
     {
-      label: '关闭此窗口',
+      label: '鍏抽棴姝ょ獥鍙?,
       click: (menuItem, focusedWindow) => {
         playClickSound(focusedWindow || win);
-        // 角色窗口关闭会触发 window-all-closed 导致完全退出，改为隐藏保留托盘
+        // 瑙掕壊绐楀彛鍏抽棴浼氳Е鍙?window-all-closed 瀵艰嚧瀹屽叏閫€鍑猴紝鏀逛负闅愯棌淇濈暀鎵樼洏
         win.hide();
       }
     },
     { type: 'separator' },
     {
-      label: '完全退出',
+      label: '瀹屽叏閫€鍑?,
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow || win); app.quit(); }
     }
   ];
@@ -1093,34 +1118,34 @@ function buildDefaultContextMenu(win) {
   const menuItems = [];
   if (isPetMode && win === petWindow) {
     menuItems.push({
-      label: '显示角色',
+      label: '鏄剧ず瑙掕壊',
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow || win); createPetWindow(); }
     });
   }
   menuItems.push(
     {
-      label: '聊天',
+      label: '鑱婂ぉ',
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow || win); openChatWindow(); }
     },
     {
-      label: '设置',
+      label: '璁剧疆',
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow || win); openSettingsWindow(); }
     },
     {
-      label: '简介',
+      label: '绠€浠?,
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow || win); openIntroWindow(); }
     },
     {
-      label: '检测面板',
+      label: '妫€娴嬮潰鏉?,
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow || win); openMonitorWindow(); }
     },
     {
-      label: '扩展软件',
+      label: '鎵╁睍杞欢',
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow || win); openExtensionsWindow(); }
     },
     { type: 'separator' },
     {
-      label: '关闭此窗口',
+      label: '鍏抽棴姝ょ獥鍙?,
       click: (menuItem, focusedWindow) => {
         playClickSound(focusedWindow || win);
         win.close();
@@ -1128,15 +1153,14 @@ function buildDefaultContextMenu(win) {
     },
     { type: 'separator' },
     {
-      label: '完全退出',
+      label: '瀹屽叏閫€鍑?,
       click: (menuItem, focusedWindow) => { playClickSound(focusedWindow || win); app.quit(); }
     }
   );
   return menuItems;
 }
 
-// 右键菜单（聊天/设置窗口 + 角色窗口）
-ipcMain.on('show-context-menu', (event) => {
+// 鍙抽敭鑿滃崟锛堣亰澶?璁剧疆绐楀彛 + 瑙掕壊绐楀彛锛?ipcMain.on('show-context-menu', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win) return;
 
@@ -1146,38 +1170,33 @@ ipcMain.on('show-context-menu', (event) => {
   menu.popup({
     window: win,
     callback: () => {
-      // 菜单关闭后通知 renderer 重置右键状态
-      win.webContents.send('context-menu-closed');
+      // 鑿滃崟鍏抽棴鍚庨€氱煡 renderer 閲嶇疆鍙抽敭鐘舵€?      win.webContents.send('context-menu-closed');
     }
   });
 });
 
 // ================================================================
-// IPC - 网盘 (cloud_drive)
+// IPC - 缃戠洏 (cloud_drive)
 //
-// 任务管理（TaskManager）：
-//   - 任务生命周期：pending → running → paused / completed / failed / stopped
-//   - 任务元数据持久化到磁盘（tasks.json），关闭网盘窗口后任务继续运行
-//   - 重新打开窗口时通过 cloud-drive:task-list 拉取当前所有任务
-//   - 进度/状态变更通过 cloud-drive:task-update 事件实时推送给窗口
+// 浠诲姟绠＄悊锛圱askManager锛夛細
+//   - 浠诲姟鐢熷懡鍛ㄦ湡锛歱ending 鈫?running 鈫?paused / completed / failed / stopped
+//   - 浠诲姟鍏冩暟鎹寔涔呭寲鍒扮鐩橈紙tasks.json锛夛紝鍏抽棴缃戠洏绐楀彛鍚庝换鍔＄户缁繍琛?//   - 閲嶆柊鎵撳紑绐楀彛鏃堕€氳繃 cloud-drive:task-list 鎷夊彇褰撳墠鎵€鏈変换鍔?//   - 杩涘害/鐘舵€佸彉鏇撮€氳繃 cloud-drive:task-update 浜嬩欢瀹炴椂鎺ㄩ€佺粰绐楀彛
 //
-// 单次调用（list/delete/rename/quota/health）：
-//   - 通过 runCloudDriveRunner 一次性 spawn runner.py，等待 stdout 结果
+// 鍗曟璋冪敤锛坙ist/delete/rename/quota/health锛夛細
+//   - 閫氳繃 runCloudDriveRunner 涓€娆℃€?spawn runner.py锛岀瓑寰?stdout 缁撴灉
 // ================================================================
 
-// 任务持久化目录（与 Python 端 TASK_STATE_DIR 同一处）
+// 浠诲姟鎸佷箙鍖栫洰褰曪紙涓?Python 绔?TASK_STATE_DIR 鍚屼竴澶勶級
 const TASKS_DIR = path.join(__dirname, 'backend', 'data', 'cloud_drive', 'tasks');
 const TASKS_REGISTRY = path.join(TASKS_DIR, 'tasks.json');
 
 /**
- * 任务管理器：管理上传/下载任务的完整生命周期
- * - 任务状态跨窗口生命周期持久化（关闭网盘窗口后任务继续运行）
- * - 支持暂停/恢复/停止/删除/重试
- * - 下载支持断点续传（通过 runner.py 的 --state-file）
- */
+ * 浠诲姟绠＄悊鍣細绠＄悊涓婁紶/涓嬭浇浠诲姟鐨勫畬鏁寸敓鍛藉懆鏈? * - 浠诲姟鐘舵€佽法绐楀彛鐢熷懡鍛ㄦ湡鎸佷箙鍖栵紙鍏抽棴缃戠洏绐楀彛鍚庝换鍔＄户缁繍琛岋級
+ * - 鏀寔鏆傚仠/鎭㈠/鍋滄/鍒犻櫎/閲嶈瘯
+ * - 涓嬭浇鏀寔鏂偣缁紶锛堥€氳繃 runner.py 鐨?--state-file锛? */
 class TaskManager {
   constructor() {
-    this.tasks = new Map(); // task_id → task object
+    this.tasks = new Map(); // task_id 鈫?task object
     this._ensureDir();
     this._loadRegistry();
   }
@@ -1188,7 +1207,7 @@ class TaskManager {
         fs.mkdirSync(TASKS_DIR, { recursive: true });
       }
     } catch (e) {
-      console.error('[cloud-drive:tasks] 创建任务目录失败:', e);
+      console.error('[cloud-drive:tasks] 鍒涘缓浠诲姟鐩綍澶辫触:', e);
     }
   }
 
@@ -1197,19 +1216,19 @@ class TaskManager {
       if (fs.existsSync(TASKS_REGISTRY)) {
         const data = JSON.parse(fs.readFileSync(TASKS_REGISTRY, 'utf8'));
         for (const t of data.tasks || []) {
-          // 应用重启后，运行中的任务进程已不存在，标记为 paused
+          // 搴旂敤閲嶅惎鍚庯紝杩愯涓殑浠诲姟杩涚▼宸蹭笉瀛樺湪锛屾爣璁颁负 paused
           if (t.status === 'running') {
             t.status = 'paused';
-            t.note = '应用重启后转为暂停，可点击恢复继续';
+            t.note = '搴旂敤閲嶅惎鍚庤浆涓烘殏鍋滐紝鍙偣鍑绘仮澶嶇户缁?;
           }
           t.child = null;
           t.child_pid = null;
           this.tasks.set(t.id, t);
         }
-        console.log(`[cloud-drive:tasks] 加载 ${this.tasks.size} 个任务`);
+        console.log(`[cloud-drive:tasks] 鍔犺浇 ${this.tasks.size} 涓换鍔);
       }
     } catch (e) {
-      console.error('[cloud-drive:tasks] 加载任务注册表失败:', e);
+      console.error('[cloud-drive:tasks] 鍔犺浇浠诲姟娉ㄥ唽琛ㄥけ璐?', e);
     }
   }
 
@@ -1229,7 +1248,7 @@ class TaskManager {
       fs.writeFileSync(tmp, JSON.stringify({ tasks }, null, 2));
       fs.renameSync(tmp, TASKS_REGISTRY);
     } catch (e) {
-      console.error('[cloud-drive:tasks] 保存任务注册表失败:', e);
+      console.error('[cloud-drive:tasks] 淇濆瓨浠诲姟娉ㄥ唽琛ㄥけ璐?', e);
     }
   }
 
@@ -1246,7 +1265,7 @@ class TaskManager {
       this._ensureDir();
       fs.writeFileSync(this._ctrlFilePath(taskId), JSON.stringify({ action }));
     } catch (e) {
-      console.error(`[cloud-drive:tasks] 写控制文件失败: ${e.message}`);
+      console.error(`[cloud-drive:tasks] 鍐欐帶鍒舵枃浠跺け璐? ${e.message}`);
     }
   }
 
@@ -1258,8 +1277,7 @@ class TaskManager {
   }
 
   /**
-   * 创建新任务
-   * @param {string} type - 'upload' | 'download'
+   * 鍒涘缓鏂颁换鍔?   * @param {string} type - 'upload' | 'download'
    * @param {object} params - {filename, file_id, source_path, dest_dir}
    * @returns {string} task_id
    */
@@ -1294,17 +1312,16 @@ class TaskManager {
   }
 
   /**
-   * 启动任务（spawn runner.py）
-   */
+   * 鍚姩浠诲姟锛坰pawn runner.py锛?   */
   startTask(taskId) {
     const task = this.tasks.get(taskId);
     if (!task) return false;
     if (task.child) {
-      console.warn(`[cloud-drive:tasks] 任务 ${taskId} 已有运行中的子进程`);
+      console.warn(`[cloud-drive:tasks] 浠诲姟 ${taskId} 宸叉湁杩愯涓殑瀛愯繘绋媊);
       return false;
     }
 
-    // 构造 runner 参数
+    // 鏋勯€?runner 鍙傛暟
     const runnerArgs = ['--task-id', taskId];
     if (task.type === 'download') {
       runnerArgs.push('--state-file', this._stateFilePath(taskId));
@@ -1323,7 +1340,7 @@ class TaskManager {
     this._clearControl(taskId);
     this._saveRegistry();
 
-    console.log(`[cloud-drive:tasks] 启动任务 ${taskId}: python ${CLOUD_DRIVE_RUNNER} ${runnerArgs.join(' ')}`);
+    console.log(`[cloud-drive:tasks] 鍚姩浠诲姟 ${taskId}: python ${CLOUD_DRIVE_RUNNER} ${runnerArgs.join(' ')}`);
     let child;
     try {
       child = spawn(PYTHON_EXE, [CLOUD_DRIVE_RUNNER, ...runnerArgs], {
@@ -1332,9 +1349,9 @@ class TaskManager {
         windowsHide: true,
       });
     } catch (e) {
-      console.error(`[cloud-drive:tasks] spawn 失败: ${e.message}`);
+      console.error(`[cloud-drive:tasks] spawn 澶辫触: ${e.message}`);
       task.status = 'failed';
-      task.error = `无法启动 Python runner: ${e.message}`;
+      task.error = `鏃犳硶鍚姩 Python runner: ${e.message}`;
       this._saveRegistry();
       this._notifyWindows(taskId);
       return false;
@@ -1377,8 +1394,7 @@ class TaskManager {
     });
 
     const onExit = (code, signal) => {
-      // 处理 stderr 残留的最后一行
-      if (stderrBuf.trim()) {
+      // 澶勭悊 stderr 娈嬬暀鐨勬渶鍚庝竴琛?      if (stderrBuf.trim()) {
         try {
           const evt = JSON.parse(stderrBuf.trim());
           this._handleEvent(taskId, evt);
@@ -1387,31 +1403,30 @@ class TaskManager {
         }
       }
 
-      console.log(`[cloud-drive:${taskId}] runner 退出 code=${code} signal=${signal || ''}`);
+      console.log(`[cloud-drive:${taskId}] runner 閫€鍑?code=${code} signal=${signal || ''}`);
 
       const t = this.tasks.get(taskId);
       if (!t) return;
       t.child = null;
       t.child_pid = null;
 
-      // 如果状态仍是 running（未收到 completed/paused/stopped/error 事件）
-      if (t.status === 'running') {
+      // 濡傛灉鐘舵€佷粛鏄?running锛堟湭鏀跺埌 completed/paused/stopped/error 浜嬩欢锛?      if (t.status === 'running') {
         if (code === 0) {
-          // 尝试从 stdout 解析结果
+          // 灏濊瘯浠?stdout 瑙ｆ瀽缁撴灉
           try {
             const result = JSON.parse(stdoutBuf.trim());
             t.result = result;
             t.status = 'completed';
             t.completed_at = Date.now();
-            console.log(`[cloud-drive:${taskId}] 任务完成（从 stdout 推断）`);
+            console.log(`[cloud-drive:${taskId}] 浠诲姟瀹屾垚锛堜粠 stdout 鎺ㄦ柇锛塦);
           } catch (e) {
             t.status = 'failed';
-            t.error = 'runner 退出但无有效结果';
-            console.error(`[cloud-drive:${taskId}] stdout 解析失败: ${stdoutBuf.slice(0, 200)}`);
+            t.error = 'runner 閫€鍑轰絾鏃犳湁鏁堢粨鏋?;
+            console.error(`[cloud-drive:${taskId}] stdout 瑙ｆ瀽澶辫触: ${stdoutBuf.slice(0, 200)}`);
           }
         } else {
           t.status = 'failed';
-          t.error = `runner 异常退出 code=${code}`;
+          t.error = `runner 寮傚父閫€鍑?code=${code}`;
         }
       }
       this._saveRegistry();
@@ -1420,9 +1435,9 @@ class TaskManager {
 
     child.on('close', onExit);
     child.on('error', (err) => {
-      console.error(`[cloud-drive:${taskId}] 进程错误: ${err.message}`);
+      console.error(`[cloud-drive:${taskId}] 杩涚▼閿欒: ${err.message}`);
       t.status = 'failed';
-      t.error = `进程错误: ${err.message}`;
+      t.error = `杩涚▼閿欒: ${err.message}`;
       t.child = null;
       t.child_pid = null;
       this._saveRegistry();
@@ -1467,15 +1482,15 @@ class TaskManager {
         break;
       case 'paused':
         task.status = 'paused';
-        task.note = evt.reason || '已暂停';
+        task.note = evt.reason || '宸叉殏鍋?;
         break;
       case 'stopped':
         task.status = 'stopped';
-        task.note = evt.reason || '已停止';
+        task.note = evt.reason || '宸插仠姝?;
         break;
       case 'interrupted':
         task.status = 'paused';
-        task.note = '进程被中断';
+        task.note = '杩涚▼琚腑鏂?;
         break;
     }
     this._saveRegistry();
@@ -1490,8 +1505,7 @@ class TaskManager {
           cloudDriveWindow.webContents.send('cloud-drive:task-update', this._publicTask(task));
         }
       } catch (e) {
-        // 窗口可能已关闭
-      }
+        // 绐楀彛鍙兘宸插叧闂?      }
     }
   }
 
@@ -1512,7 +1526,7 @@ class TaskManager {
     if (!task) return false;
     if (task.status !== 'running') return false;
     this._writeControl(taskId, 'pause');
-    console.log(`[cloud-drive:tasks] 暂停任务 ${taskId}（已写控制文件）`);
+    console.log(`[cloud-drive:tasks] 鏆傚仠浠诲姟 ${taskId}锛堝凡鍐欐帶鍒舵枃浠讹級`);
     return true;
   }
 
@@ -1520,7 +1534,7 @@ class TaskManager {
     const task = this.tasks.get(taskId);
     if (!task) return false;
     if (task.status !== 'paused' && task.status !== 'stopped' && task.status !== 'failed') return false;
-    // 清理控制文件并重启 runner
+    // 娓呯悊鎺у埗鏂囦欢骞堕噸鍚?runner
     this._clearControl(taskId);
     return this.startTask(taskId);
   }
@@ -1530,13 +1544,13 @@ class TaskManager {
     if (!task) return false;
     if (task.status === 'running') {
       this._writeControl(taskId, 'stop');
-      // 5 秒后强杀
+      // 5 绉掑悗寮烘潃
       setTimeout(() => {
         const t = this.tasks.get(taskId);
         if (t && t.child && t.status === 'running') {
           try { t.child.kill('SIGKILL'); } catch (e) {}
           t.status = 'stopped';
-          t.note = '强制停止';
+          t.note = '寮哄埗鍋滄';
           this._saveRegistry();
           this._notifyWindows(taskId);
         }
@@ -1553,8 +1567,7 @@ class TaskManager {
     const task = this.tasks.get(taskId);
     if (!task) return false;
     if (task.child) {
-      // 先停止
-      this._writeControl(taskId, 'stop');
+      // 鍏堝仠姝?      this._writeControl(taskId, 'stop');
       setTimeout(() => {
         if (task.child) {
           try { task.child.kill('SIGKILL'); } catch (e) {}
@@ -1586,8 +1599,7 @@ class TaskManager {
     const task = this.tasks.get(taskId);
     if (!task) return false;
     if (task.status !== 'failed' && task.status !== 'stopped') return false;
-    // 重置状态
-    task.status = 'pending';
+    // 閲嶇疆鐘舵€?    task.status = 'pending';
     task.error = null;
     task.result = null;
     task.note = null;
@@ -1599,10 +1611,9 @@ class TaskManager {
       cpu_percent: 0, cpu_avg: 0,
       ts: 0,
     };
-    // 重试时清理状态文件（重新开始；上传本来就不支持续传，下载也可以选择从头开始）
-    // 但下载如果已有部分进度，可以选择续传——这里给用户保留进度
-    // 简化：失败重试时清理状态，完全重新开始
-    this._removeTaskFiles(taskId);
+    // 閲嶈瘯鏃舵竻鐞嗙姸鎬佹枃浠讹紙閲嶆柊寮€濮嬶紱涓婁紶鏈潵灏变笉鏀寔缁紶锛屼笅杞戒篃鍙互閫夋嫨浠庡ご寮€濮嬶級
+    // 浣嗕笅杞藉鏋滃凡鏈夐儴鍒嗚繘搴︼紝鍙互閫夋嫨缁紶鈥斺€旇繖閲岀粰鐢ㄦ埛淇濈暀杩涘害
+    // 绠€鍖栵細澶辫触閲嶈瘯鏃舵竻鐞嗙姸鎬侊紝瀹屽叏閲嶆柊寮€濮?    this._removeTaskFiles(taskId);
     this._saveRegistry();
     return this.startTask(taskId);
   }
@@ -1617,11 +1628,11 @@ class TaskManager {
   }
 
   clearAll() {
-    /** 清空所有任务：停止运行中进程、删除任务记录和状态文件 */
+    /** 娓呯┖鎵€鏈変换鍔★細鍋滄杩愯涓繘绋嬨€佸垹闄や换鍔¤褰曞拰鐘舵€佹枃浠?*/
     const taskIds = Array.from(this.tasks.keys());
-    console.log(`[cloud-drive:tasks] 清空所有任务，共 ${taskIds.length} 个`);
+    console.log(`[cloud-drive:tasks] 娓呯┖鎵€鏈変换鍔★紝鍏?${taskIds.length} 涓猔);
 
-    // 1. 停止所有运行中任务
+    // 1. 鍋滄鎵€鏈夎繍琛屼腑浠诲姟
     for (const taskId of taskIds) {
       const task = this.tasks.get(taskId);
       if (!task) continue;
@@ -1632,40 +1643,39 @@ class TaskManager {
         } catch (e) {}
       }
       task.status = 'stopped';
-      task.note = '一键清空网盘时停止';
+      task.note = '涓€閿竻绌虹綉鐩樻椂鍋滄';
     }
 
-    // 2. 清空内存中的任务列表
+    // 2. 娓呯┖鍐呭瓨涓殑浠诲姟鍒楄〃
     this.tasks.clear();
 
-    // 3. 删除任务状态目录下所有文件
-    try {
+    // 3. 鍒犻櫎浠诲姟鐘舵€佺洰褰曚笅鎵€鏈夋枃浠?    try {
       if (fs.existsSync(TASKS_DIR)) {
         for (const entry of fs.readdirSync(TASKS_DIR)) {
           const fullPath = path.join(TASKS_DIR, entry);
           try {
             fs.unlinkSync(fullPath);
-            console.log(`[cloud-drive:tasks] 删除状态文件: ${entry}`);
+            console.log(`[cloud-drive:tasks] 鍒犻櫎鐘舵€佹枃浠? ${entry}`);
           } catch (e) {
-            console.error(`[cloud-drive:tasks] 删除状态文件失败 ${entry}:`, e.message);
+            console.error(`[cloud-drive:tasks] 鍒犻櫎鐘舵€佹枃浠跺け璐?${entry}:`, e.message);
           }
         }
       }
     } catch (e) {
-      console.error('[cloud-drive:tasks] 清空任务状态目录失败:', e.message);
+      console.error('[cloud-drive:tasks] 娓呯┖浠诲姟鐘舵€佺洰褰曞け璐?', e.message);
     }
 
-    // 4. 保存空注册表
+    // 4. 淇濆瓨绌烘敞鍐岃〃
     this._saveRegistry();
 
-    // 5. 通知所有窗口任务已清空
+    // 5. 閫氱煡鎵€鏈夌獥鍙ｄ换鍔″凡娓呯┖
     this._notifyClearAll();
 
     return true;
   }
 
   _notifyClearAll() {
-    /** 通知所有网盘窗口任务列表已清空 */
+    /** 閫氱煡鎵€鏈夌綉鐩樼獥鍙ｄ换鍔″垪琛ㄥ凡娓呯┖ */
     for (const win of BrowserWindow.getAllWindows()) {
       if (!win.isDestroyed()) {
         try {
@@ -1679,16 +1689,15 @@ class TaskManager {
 const taskManager = new TaskManager();
 
 /**
- * 通用网盘 runner 调用器（用于一次性命令：list/delete/rename/quota/health）
- * @param {string[]} args - 传给 runner.py 的参数（不含 python 和脚本路径）
- * @param {string|null} opId - 操作 ID（用于关联日志），无日志需求可传 null
- * @returns {Promise<object>} - 解析后的 stdout JSON
+ * 閫氱敤缃戠洏 runner 璋冪敤鍣紙鐢ㄤ簬涓€娆℃€у懡浠わ細list/delete/rename/quota/health锛? * @param {string[]} args - 浼犵粰 runner.py 鐨勫弬鏁帮紙涓嶅惈 python 鍜岃剼鏈矾寰勶級
+ * @param {string|null} opId - 鎿嶄綔 ID锛堢敤浜庡叧鑱旀棩蹇楋級锛屾棤鏃ュ織闇€姹傚彲浼?null
+ * @returns {Promise<object>} - 瑙ｆ瀽鍚庣殑 stdout JSON
  */
 function runCloudDriveRunner(args, opId = null) {
   return new Promise((resolve, reject) => {
     const tag = opId ? `[cloud-drive:${opId}]` : '[cloud-drive]';
     const fullArgs = [CLOUD_DRIVE_RUNNER, ...args];
-    console.log(`${tag} 启动 runner: ${PYTHON_EXE} ${fullArgs.join(' ')}`);
+    console.log(`${tag} 鍚姩 runner: ${PYTHON_EXE} ${fullArgs.join(' ')}`);
 
     let child;
     try {
@@ -1698,8 +1707,8 @@ function runCloudDriveRunner(args, opId = null) {
         windowsHide: true,
       });
     } catch (e) {
-      console.error(`${tag} spawn 失败: ${e.message}`);
-      reject(new Error(`无法启动 Python runner: ${e.message}`));
+      console.error(`${tag} spawn 澶辫触: ${e.message}`);
+      reject(new Error(`鏃犳硶鍚姩 Python runner: ${e.message}`));
       return;
     }
 
@@ -1715,19 +1724,18 @@ function runCloudDriveRunner(args, opId = null) {
 
     child.stderr.on('data', (chunk) => {
       stderrBuf += chunk.toString('utf8');
-      // 按行切分（保留不完整行到下次）
-      const nlIdx = stderrBuf.lastIndexOf('\n');
+      // 鎸夎鍒囧垎锛堜繚鐣欎笉瀹屾暣琛屽埌涓嬫锛?      const nlIdx = stderrBuf.lastIndexOf('\n');
       if (nlIdx !== -1) {
         const complete = stderrBuf.slice(0, nlIdx);
         stderrBuf = stderrBuf.slice(nlIdx + 1);
         for (const line of complete.split('\n')) {
           if (!line.trim()) continue;
           stderrLines.push(line);
-          // 尝试解析为 JSON Lines 事件
+          // 灏濊瘯瑙ｆ瀽涓?JSON Lines 浜嬩欢
           try {
             const evt = JSON.parse(line);
             if (evt.event === 'error') {
-              console.error(`${tag} runner 报错: ${evt.message}`);
+              console.error(`${tag} runner 鎶ラ敊: ${evt.message}`);
               if (evt.traceback) {
                 console.error(`${tag} traceback:\n${evt.traceback}`);
               }
@@ -1735,8 +1743,7 @@ function runCloudDriveRunner(args, opId = null) {
               console.log(`${tag} [${evt.level}] ${evt.message}`);
             }
           } catch (e) {
-            // 非 JSON 行直接作为日志输出
-            console.log(`${tag} [runner] ${line}`);
+            // 闈?JSON 琛岀洿鎺ヤ綔涓烘棩蹇楄緭鍑?            console.log(`${tag} [runner] ${line}`);
           }
         }
       }
@@ -1745,34 +1752,31 @@ function runCloudDriveRunner(args, opId = null) {
     child.on('error', (err) => {
       if (exited) return;
       exited = true;
-      console.error(`${tag} 进程错误: ${err.message}`);
-      reject(new Error(`Python runner 进程错误: ${err.message}`));
+      console.error(`${tag} 杩涚▼閿欒: ${err.message}`);
+      reject(new Error(`Python runner 杩涚▼閿欒: ${err.message}`));
     });
 
     child.on('close', (code, signal) => {
       if (exited) return;
       exited = true;
-      console.log(`${tag} runner 退出 code=${code} signal=${signal || ''}`);
+      console.log(`${tag} runner 閫€鍑?code=${code} signal=${signal || ''}`);
 
-      // 处理 stderr 残留的最后一行
-      if (stderrBuf.trim()) {
+      // 澶勭悊 stderr 娈嬬暀鐨勬渶鍚庝竴琛?      if (stderrBuf.trim()) {
         const line = stderrBuf.trim();
         stderrLines.push(line);
         try {
           const evt = JSON.parse(line);
           if (evt.event === 'error') {
-            console.error(`${tag} runner 报错: ${evt.message}`);
+            console.error(`${tag} runner 鎶ラ敊: ${evt.message}`);
           }
         } catch (e) {
           console.log(`${tag} [runner] ${line}`);
         }
       }
 
-      // 解析 stdout 最终结果
-      const stdoutText = stdoutBuf.trim();
+      // 瑙ｆ瀽 stdout 鏈€缁堢粨鏋?      const stdoutText = stdoutBuf.trim();
       if (!stdoutText) {
-        // 尝试从 stderr 中提取最后一个 error 事件，给出更友好的错误信息
-        let lastErrorMsg = null;
+        // 灏濊瘯浠?stderr 涓彁鍙栨渶鍚庝竴涓?error 浜嬩欢锛岀粰鍑烘洿鍙嬪ソ鐨勯敊璇俊鎭?        let lastErrorMsg = null;
         for (let i = stderrLines.length - 1; i >= 0; i--) {
           try {
             const evt = JSON.parse(stderrLines[i]);
@@ -1784,119 +1788,112 @@ function runCloudDriveRunner(args, opId = null) {
               break;
             }
           } catch (e) {
-            // 忽略非 JSON 行
-          }
+            // 蹇界暐闈?JSON 琛?          }
         }
         const errDetail = lastErrorMsg
           ? lastErrorMsg
-          : (stderrLines.length ? stderrLines.join('\n') : '(无 stderr 输出)');
-        console.error(`${tag} 无 stdout 结果。stderr: ${errDetail}`);
-        reject(new Error(`runner 执行失败 (${code}): ${errDetail}`));
+          : (stderrLines.length ? stderrLines.join('\n') : '(鏃?stderr 杈撳嚭)');
+        console.error(`${tag} 鏃?stdout 缁撴灉銆俿tderr: ${errDetail}`);
+        reject(new Error(`runner 鎵ц澶辫触 (${code}): ${errDetail}`));
         return;
       }
 
       try {
         resultParsed = JSON.parse(stdoutText);
       } catch (e) {
-        console.error(`${tag} stdout 不是合法 JSON: ${stdoutText}`);
-        reject(new Error(`runner 输出解析失败: ${e.message}`));
+        console.error(`${tag} stdout 涓嶆槸鍚堟硶 JSON: ${stdoutText}`);
+        reject(new Error(`runner 杈撳嚭瑙ｆ瀽澶辫触: ${e.message}`));
         return;
       }
 
       if (code !== 0) {
-        // runner 以非零退出，但已输出结果（一般是部分成功）
-        console.warn(`${tag} runner 退出码非零但已输出结果: code=${code}`);
+        // runner 浠ラ潪闆堕€€鍑猴紝浣嗗凡杈撳嚭缁撴灉锛堜竴鑸槸閮ㄥ垎鎴愬姛锛?        console.warn(`${tag} runner 閫€鍑虹爜闈為浂浣嗗凡杈撳嚭缁撴灉: code=${code}`);
       }
-      console.log(`${tag} runner 完成: ${JSON.stringify(resultParsed).slice(0, 200)}`);
+      console.log(`${tag} runner 瀹屾垚: ${JSON.stringify(resultParsed).slice(0, 200)}`);
       resolve(resultParsed);
     });
   });
 }
 
-// ============ 单次命令 IPC（list/delete/rename/quota/health） ============
+// ============ 鍗曟鍛戒护 IPC锛坙ist/delete/rename/quota/health锛?============
 
-// 列出所有文件
-ipcMain.handle('cloud-drive:list', async (event) => {
-  console.log('[cloud-drive] 调用 list');
+// 鍒楀嚭鎵€鏈夋枃浠?ipcMain.handle('cloud-drive:list', async (event) => {
+  console.log('[cloud-drive] 璋冪敤 list');
   try {
     const result = await runCloudDriveRunner(['list']);
-    console.log(`[cloud-drive] list 完成: count=${result.count || 0}`);
+    console.log(`[cloud-drive] list 瀹屾垚: count=${result.count || 0}`);
     return result;
   } catch (e) {
-    console.error(`[cloud-drive] list 失败: ${e.message}`);
+    console.error(`[cloud-drive] list 澶辫触: ${e.message}`);
     return { error: e.message, files: [], quota: null, count: 0 };
   }
 });
 
-// 删除文件
+// 鍒犻櫎鏂囦欢
 ipcMain.handle('cloud-drive:delete', async (event, fileId) => {
-  console.log(`[cloud-drive] 调用 delete: ${fileId}`);
-  if (!fileId) return { error: '缺少参数: fileId', deleted: false };
+  console.log(`[cloud-drive] 璋冪敤 delete: ${fileId}`);
+  if (!fileId) return { error: '缂哄皯鍙傛暟: fileId', deleted: false };
   try {
     const result = await runCloudDriveRunner(['delete', fileId]);
-    console.log(`[cloud-drive] delete 完成: deleted=${result.deleted}`);
+    console.log(`[cloud-drive] delete 瀹屾垚: deleted=${result.deleted}`);
     return result;
   } catch (e) {
-    console.error(`[cloud-drive] delete 失败: ${e.message}`);
+    console.error(`[cloud-drive] delete 澶辫触: ${e.message}`);
     return { error: e.message, deleted: false };
   }
 });
 
-// 重命名文件
-ipcMain.handle('cloud-drive:rename', async (event, fileId, newName) => {
-  console.log(`[cloud-drive] 调用 rename: id=${fileId} → ${newName}`);
-  if (!fileId || !newName) return { error: '缺少参数: fileId 或 newName' };
+// 閲嶅懡鍚嶆枃浠?ipcMain.handle('cloud-drive:rename', async (event, fileId, newName) => {
+  console.log(`[cloud-drive] 璋冪敤 rename: id=${fileId} 鈫?${newName}`);
+  if (!fileId || !newName) return { error: '缂哄皯鍙傛暟: fileId 鎴?newName' };
   try {
     const result = await runCloudDriveRunner(['rename', fileId, newName]);
-    console.log(`[cloud-drive] rename 完成`);
+    console.log(`[cloud-drive] rename 瀹屾垚`);
     return result;
   } catch (e) {
-    console.error(`[cloud-drive] rename 失败: ${e.message}`);
+    console.error(`[cloud-drive] rename 澶辫触: ${e.message}`);
     return { error: e.message };
   }
 });
 
-// 服务器健康检查
-ipcMain.handle('cloud-drive:health', async (event) => {
-  console.log('[cloud-drive] 调用 health');
+// 鏈嶅姟鍣ㄥ仴搴锋鏌?ipcMain.handle('cloud-drive:health', async (event) => {
+  console.log('[cloud-drive] 璋冪敤 health');
   try {
     const result = await runCloudDriveRunner(['health']);
-    console.log(`[cloud-drive] health 完成: status=${result.status || 'unknown'}`);
+    console.log(`[cloud-drive] health 瀹屾垚: status=${result.status || 'unknown'}`);
     return result;
   } catch (e) {
-    console.error(`[cloud-drive] health 失败: ${e.message}`);
+    console.error(`[cloud-drive] health 澶辫触: ${e.message}`);
     return { error: e.message, status: 'error' };
   }
 });
 
-// 选择目录（用于下载目标选择）
-ipcMain.handle('cloud-drive:select-directory', async (event) => {
-  console.log('[cloud-drive] 调用 select-directory');
+// 閫夋嫨鐩綍锛堢敤浜庝笅杞界洰鏍囬€夋嫨锛?ipcMain.handle('cloud-drive:select-directory', async (event) => {
+  console.log('[cloud-drive] 璋冪敤 select-directory');
   try {
     const result = await dialog.showOpenDialog({
-      title: '选择下载保存位置',
+      title: '閫夋嫨涓嬭浇淇濆瓨浣嶇疆',
       properties: ['openDirectory', 'createDirectory'],
     });
     if (result.canceled || result.filePaths.length === 0) {
-      console.log('[cloud-drive] select-directory: 用户取消');
+      console.log('[cloud-drive] select-directory: 鐢ㄦ埛鍙栨秷');
       return { canceled: true, path: null };
     }
     const selected = result.filePaths[0];
-    console.log(`[cloud-drive] select-directory 完成: ${selected}`);
+    console.log(`[cloud-drive] select-directory 瀹屾垚: ${selected}`);
     return { canceled: false, path: selected };
   } catch (e) {
-    console.error(`[cloud-drive] select-directory 失败: ${e.message}`);
+    console.error(`[cloud-drive] select-directory 澶辫触: ${e.message}`);
     return { error: e.message, canceled: true, path: null };
   }
 });
 
-// ============ 任务管理 IPC（上传/下载作为长任务） ============
+// ============ 浠诲姟绠＄悊 IPC锛堜笂浼?涓嬭浇浣滀负闀夸换鍔★級 ============
 
-// 上传文件/文件夹（创建任务，立即返回 task_id）
-ipcMain.handle('cloud-drive:upload', async (event, filePath, filename) => {
-  console.log(`[cloud-drive] 调用 upload: ${filePath}`);
+// 涓婁紶鏂囦欢/鏂囦欢澶癸紙鍒涘缓浠诲姟锛岀珛鍗宠繑鍥?task_id锛?ipcMain.handle('cloud-drive:upload', async (event, filePath, filename) => {
+  console.log(`[cloud-drive] 璋冪敤 upload: ${filePath}`);
   if (!filePath) {
-    return { error: '缺少参数: filePath' };
+    return { error: '缂哄皯鍙傛暟: filePath' };
   }
   try {
     const taskId = taskManager.createTask('upload', {
@@ -1904,19 +1901,18 @@ ipcMain.handle('cloud-drive:upload', async (event, filePath, filename) => {
       filename: filename || filePath.split(/[\\/]/).pop(),
     });
     taskManager.startTask(taskId);
-    console.log(`[cloud-drive:${taskId}] upload 任务已创建`);
+    console.log(`[cloud-drive:${taskId}] upload 浠诲姟宸插垱寤篳);
     return { task_id: taskId };
   } catch (e) {
-    console.error(`[cloud-drive] upload 创建任务失败: ${e.message}`);
+    console.error(`[cloud-drive] upload 鍒涘缓浠诲姟澶辫触: ${e.message}`);
     return { error: e.message };
   }
 });
 
-// 下载文件（创建任务，立即返回 task_id）
-ipcMain.handle('cloud-drive:download', async (event, fileId, destDir, filename) => {
-  console.log(`[cloud-drive] 调用 download: id=${fileId} → ${destDir}`);
+// 涓嬭浇鏂囦欢锛堝垱寤轰换鍔★紝绔嬪嵆杩斿洖 task_id锛?ipcMain.handle('cloud-drive:download', async (event, fileId, destDir, filename) => {
+  console.log(`[cloud-drive] 璋冪敤 download: id=${fileId} 鈫?${destDir}`);
   if (!fileId || !destDir) {
-    return { error: '缺少参数: fileId 或 destDir' };
+    return { error: '缂哄皯鍙傛暟: fileId 鎴?destDir' };
   }
   try {
     const taskId = taskManager.createTask('download', {
@@ -1925,62 +1921,59 @@ ipcMain.handle('cloud-drive:download', async (event, fileId, destDir, filename) 
       filename: filename || fileId,
     });
     taskManager.startTask(taskId);
-    console.log(`[cloud-drive:${taskId}] download 任务已创建`);
+    console.log(`[cloud-drive:${taskId}] download 浠诲姟宸插垱寤篳);
     return { task_id: taskId };
   } catch (e) {
-    console.error(`[cloud-drive] download 创建任务失败: ${e.message}`);
+    console.error(`[cloud-drive] download 鍒涘缓浠诲姟澶辫触: ${e.message}`);
     return { error: e.message };
   }
 });
 
-// 列出所有任务（用于网盘窗口打开时拉取当前任务列表）
+// 鍒楀嚭鎵€鏈変换鍔★紙鐢ㄤ簬缃戠洏绐楀彛鎵撳紑鏃舵媺鍙栧綋鍓嶄换鍔″垪琛級
 ipcMain.handle('cloud-drive:task-list', async (event) => {
   return { tasks: taskManager.listTasks() };
 });
 
-// 暂停任务
+// 鏆傚仠浠诲姟
 ipcMain.handle('cloud-drive:task-pause', async (event, taskId) => {
-  console.log(`[cloud-drive:${taskId}] 调用 task-pause`);
+  console.log(`[cloud-drive:${taskId}] 璋冪敤 task-pause`);
   const ok = taskManager.pauseTask(taskId);
   return { ok };
 });
 
-// 恢复任务
+// 鎭㈠浠诲姟
 ipcMain.handle('cloud-drive:task-resume', async (event, taskId) => {
-  console.log(`[cloud-drive:${taskId}] 调用 task-resume`);
+  console.log(`[cloud-drive:${taskId}] 璋冪敤 task-resume`);
   const ok = taskManager.resumeTask(taskId);
   return { ok };
 });
 
-// 停止任务
+// 鍋滄浠诲姟
 ipcMain.handle('cloud-drive:task-stop', async (event, taskId) => {
-  console.log(`[cloud-drive:${taskId}] 调用 task-stop`);
+  console.log(`[cloud-drive:${taskId}] 璋冪敤 task-stop`);
   const ok = taskManager.stopTask(taskId);
   return { ok };
 });
 
-// 删除任务（同时停止运行中的子进程）
-ipcMain.handle('cloud-drive:task-delete', async (event, taskId) => {
-  console.log(`[cloud-drive:${taskId}] 调用 task-delete`);
+// 鍒犻櫎浠诲姟锛堝悓鏃跺仠姝㈣繍琛屼腑鐨勫瓙杩涚▼锛?ipcMain.handle('cloud-drive:task-delete', async (event, taskId) => {
+  console.log(`[cloud-drive:${taskId}] 璋冪敤 task-delete`);
   const ok = taskManager.deleteTask(taskId);
   return { ok };
 });
 
-// 重试失败/已停止的任务
+// 閲嶈瘯澶辫触/宸插仠姝㈢殑浠诲姟
 ipcMain.handle('cloud-drive:task-retry', async (event, taskId) => {
-  console.log(`[cloud-drive:${taskId}] 调用 task-retry`);
+  console.log(`[cloud-drive:${taskId}] 璋冪敤 task-retry`);
   const ok = taskManager.retryTask(taskId);
   return { ok };
 });
 
-// 一键清空网盘：停止所有任务 + 清理本地缓存 + 清空服务端文件
-ipcMain.handle('cloud-drive:clear-all', async (event, owner = null) => {
-  console.log('[cloud-drive] 调用 clear-all');
+// 涓€閿竻绌虹綉鐩橈細鍋滄鎵€鏈変换鍔?+ 娓呯悊鏈湴缂撳瓨 + 娓呯┖鏈嶅姟绔枃浠?ipcMain.handle('cloud-drive:clear-all', async (event, owner = null) => {
+  console.log('[cloud-drive] 璋冪敤 clear-all');
   try {
-    // 1. 停止并清空所有任务
-    taskManager.clearAll();
+    // 1. 鍋滄骞舵竻绌烘墍鏈変换鍔?    taskManager.clearAll();
 
-    // 2. 调用 runner clear 清空服务端文件和本地工作目录临时文件
+    // 2. 璋冪敤 runner clear 娓呯┖鏈嶅姟绔枃浠跺拰鏈湴宸ヤ綔鐩綍涓存椂鏂囦欢
     const args = ['clear'];
     if (owner) args.push(owner);
     const result = await runCloudDriveRunner(args, 'clear');
@@ -1992,7 +1985,7 @@ ipcMain.handle('cloud-drive:clear-all', async (event, owner = null) => {
       local_cleared: result.local_cleared || [],
     };
   } catch (e) {
-    console.error('[cloud-drive] clear-all 失败:', e.message);
+    console.error('[cloud-drive] clear-all 澶辫触:', e.message);
     return { ok: false, error: e.message };
   }
 });

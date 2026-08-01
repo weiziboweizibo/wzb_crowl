@@ -1,26 +1,26 @@
-"""SENTINEL-OSINT 配置
+"""SENTINEL-OSINT 閰嶇疆
 
-从主后端 config.py 导入路径和密钥，避免硬编码绝对路径。
-所有 SENTINEL 专用常量集中在此文件中。
+浠庝富鍚庣 config.py 瀵煎叆璺緞鍜屽瘑閽ワ紝閬垮厤纭紪鐮佺粷瀵硅矾寰勩€?
+鎵€鏈?SENTINEL 涓撶敤甯搁噺闆嗕腑鍦ㄦ鏂囦欢涓€?
 """
 import sys
 from pathlib import Path
 
-# 从主后端 config 导入（位于父目录）
+# 浠庝富鍚庣 config 瀵煎叆锛堜綅浜庣埗鐩綍锛?
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import config as cfg
 
 # ============================================
-# 数据目录（复用主后端的 DATA_DIR）
+# 鏁版嵁鐩綍锛堝鐢ㄤ富鍚庣鐨?DATA_DIR锛?
 # ============================================
 SENTINEL_DATA_DIR = cfg.DATA_DIR / "sentinel"
 SENTINEL_DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-# SQLite 数据库路径
+# SQLite 鏁版嵁搴撹矾寰?
 SENTINEL_DB_PATH = SENTINEL_DATA_DIR / "sentinel.db"
 
 # ============================================
-# LLM 配置（通过统一后端代理调用 LM Studio）
+# LLM 閰嶇疆锛堥€氳繃缁熶竴鍚庣浠ｇ悊璋冪敤 LM Studio锛?
 # ============================================
 LLM_BASE_URL = f"http://localhost:{cfg.BACKEND_PORT}"
 LLM_API_KEY = cfg.API_KEY
@@ -30,42 +30,42 @@ LLM_TEMPERATURE = 0.7
 LLM_MAX_TOKENS = 2000
 
 # ============================================
-# SearXNG 配置（服务器上也运行 SearXNG）
+# SearXNG 閰嶇疆锛堟湇鍔″櫒涓婁篃杩愯 SearXNG锛?
 # ============================================
 SEARXNG_URL = "http://localhost:8888"
 
 # ============================================
-# OSINT 工具配置
+# OSINT 宸ュ叿閰嶇疆
 # ============================================
-TOOL_TIMEOUT = 300          # 单个工具执行超时（秒）
-MAX_CONCURRENT = 8          # 并发 sub-agent 数（EPYC 96C 可支持更多）
-RATE_LIMIT_PER_MIN = 80     # 全局限速
+TOOL_TIMEOUT = 300          # 鍗曚釜宸ュ叿鎵ц瓒呮椂锛堢锛?
+MAX_CONCURRENT = 8          # 骞跺彂 sub-agent 鏁帮紙EPYC 96C 鍙敮鎸佹洿澶氾級
+RATE_LIMIT_PER_MIN = 80     # 鍏ㄥ眬闄愰€?
 
 # ============================================
-# 调查配置
+# 璋冩煡閰嶇疆
 # ============================================
-MAX_REFLECTION_ROUNDS = 2   # 最多补刀轮次
-SUB_AGENT_TIMEOUT = 600     # 单个 sub-agent 超时（秒）
+MAX_REFLECTION_ROUNDS = 2   # 鏈€澶氳ˉ鍒€杞
+SUB_AGENT_TIMEOUT = 600     # 鍗曚釜 sub-agent 瓒呮椂锛堢锛?
 
 # ============================================
-# 调查维度 → Sub-Agent 映射
+# 璋冩煡缁村害 鈫?Sub-Agent 鏄犲皠
 # ============================================
 DIMENSION_AGENT_MAP = {
-    "账号": "username",
-    "邮箱": "email",
-    "泄露": "email",
-    "域名": "domain",
-    "人脸": "face",
+    "璐﹀彿": "username",
+    "閭": "email",
+    "娉勯湶": "email",
+    "鍩熷悕": "domain",
+    "浜鸿劯": "face",
     "ClearWeb": "clearweb",
     "clearweb": "clearweb",
     "Clearweb": "clearweb",
 }
 
-# 默认覆盖维度（LLM 失败时使用）
-DEFAULT_DIMENSIONS = ["账号", "邮箱", "域名", "人脸", "ClearWeb"]
+# 榛樿瑕嗙洊缁村害锛圠LM 澶辫触鏃朵娇鐢級
+DEFAULT_DIMENSIONS = ["璐﹀彿", "閭", "鍩熷悕", "浜鸿劯", "ClearWeb"]
 
 # ============================================
-# 多 LLM 实例配置（llama.cpp server 端口分工）
+# 澶?LLM 瀹炰緥閰嶇疆锛坙lama.cpp server 绔彛鍒嗗伐锛?
 # ============================================
 LLM_INSTANCES = {
     "writer":     {"port": 8005, "model": "qwen3-32b",     "gpu": True,  "ctx_size": 16384},
@@ -75,18 +75,18 @@ LLM_INSTANCES = {
 }
 
 # ============================================
-# Docker 基础设施服务 URL
+# Docker 鍩虹璁炬柦鏈嶅姟 URL
 # ============================================
-POSTGRES_DSN = "postgresql://postgres:osint_pass@localhost:5432/osint"
+POSTGRES_DSN = "postgresql://postgres:password@localhost:5432/osint"
 NEO4J_URL = "bolt://localhost:7687"
 NEO4J_USER = "neo4j"
-NEO4J_PASS = "osint_pass"
+NEO4J_PASS = "password"
 REDIS_URL = "redis://localhost:6379/2"
 MILVUS_HOST = "localhost"
 MILVUS_PORT = 19530
 
 # ============================================
-# OSINT 工具层服务 URL
+# OSINT 宸ュ叿灞傛湇鍔?URL
 # ============================================
 SPIDERFOOT_URL = "http://localhost:5001"
 FLARESOLVERR_URL = "http://localhost:8191"
@@ -95,31 +95,31 @@ LEAKY_URL = "http://localhost:8002"
 ELASTICSEARCH_URL = "http://localhost:9200"
 
 # ============================================
-# 多模态服务 URL
+# 澶氭ā鎬佹湇鍔?URL
 # ============================================
 COMPREFACE_URL = "http://localhost:3300"
-COMPREFACE_API_KEY = ""  # 从环境变量 COMPREFACE_API_KEY 读取
+COMPREFACE_API_KEY = ""  # 浠庣幆澧冨彉閲?COMPREFACE_API_KEY 璇诲彇
 WHISPER_URL = "http://localhost:8100"
 CLIP_URL = "http://localhost:8101"
 
 # ============================================
-# 合规配置
+# 鍚堣閰嶇疆
 # ============================================
-ETHICAL_GUARDRAILS_ENABLED = True  # 是否启用合规中间件
-RATE_LIMIT_PER_CASE = 60           # 每 case 每分钟请求数
-CASE_PURGE_DAYS = 90               # 过期 case 清理天数
-AUDIT_WORM = True                 # 审计日志 WORM（只追加）
+ETHICAL_GUARDRAILS_ENABLED = True  # 鏄惁鍚敤鍚堣涓棿浠?
+RATE_LIMIT_PER_CASE = 60           # 姣?case 姣忓垎閽熻姹傛暟
+CASE_PURGE_DAYS = 90               # 杩囨湡 case 娓呯悊澶╂暟
+AUDIT_WORM = True                 # 瀹¤鏃ュ織 WORM锛堝彧杩藉姞锛?
 
 # ============================================
-# Celery 配置
+# Celery 閰嶇疆
 # ============================================
 CELERY_BROKER_URL = "redis://localhost:6379/0"
 CELERY_RESULT_URL = "redis://localhost:6379/1"
-CELERY_WORKER_CONCURRENCY = 64     # EPYC 96C 吃 64C
-CELERY_RATE_LIMIT = "80/m"         # 全局限速
+CELERY_WORKER_CONCURRENCY = 64     # EPYC 96C 鍚?64C
+CELERY_RATE_LIMIT = "80/m"         # 鍏ㄥ眬闄愰€?
 
 # ============================================
-# VRAG 多跳配置
+# VRAG 澶氳烦閰嶇疆
 # ============================================
-VRAG_MAX_HOPS = 3                  # VRAG 最多递归跳数
-VRAG_ROI_THRESHOLD = 0.7          # ROI 分析阈值
+VRAG_MAX_HOPS = 3                  # VRAG 鏈€澶氶€掑綊璺虫暟
+VRAG_ROI_THRESHOLD = 0.7          # ROI 鍒嗘瀽闃堝€?

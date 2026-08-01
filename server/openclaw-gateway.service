@@ -1,0 +1,21 @@
+[Unit]
+Description=OpenClaw Gateway Service
+After=network.target petfox-backend.service
+Wants=petfox-backend.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/openclaw
+Environment=OPENCLAW_HOME=/root/openclaw
+Environment=OPENCLAW_STATE_DIR=/root/openclaw/.openclaw/state
+Environment=OPENCLAW_CONFIG_PATH=/root/openclaw/.openclaw/state/openclaw.json
+Environment=OPENCLAW_GATEWAY_TOKEN=password
+ExecStart=/usr/local/bin/openclaw gateway run --port 18789 --bind loopback --allow-unconfigured --token password
+Restart=on-failure
+RestartSec=10
+StandardOutput=append:/root/openclaw/openclaw-gateway.log
+StandardError=append:/root/openclaw/openclaw-gateway.log
+
+[Install]
+WantedBy=multi-user.target

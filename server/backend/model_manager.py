@@ -617,6 +617,8 @@ class ModelManager:
             ctx_len = mcfg.get("context_length", 32768)
             ttl = mcfg.get("ttl", 0)
             parallel = mcfg.get("parallel", 1)
+            batch_size = mcfg.get("batch_size", 512)
+            flash_attention = mcfg.get("flash_attention", True)
 
             self._log_lines.append(f"[{time.strftime('%H:%M:%S')}] 正在加载模型: {model_name}")
 
@@ -647,9 +649,18 @@ class ModelManager:
             if parallel and int(parallel) >= 1:
                 load_args.extend(["--parallel", str(int(parallel))])
 
+            # 性能优化参数：batch size 与 Flash Attention
+            # 部分旧版 lms 可能不支持，加载失败时会回退到不带这些参数的备用命令
+            perf_args = []
+            if batch_size and int(batch_size) >= 1:
+                perf_args.extend(["--batch-size", str(int(batch_size))])
+            if flash_attention:
+                perf_args.append("--flash-attn")
+            load_args.extend(perf_args)
+
             rc, out, err = self._run_lms(load_args, timeout=cfg_module.LMSTUDIO_STARTUP_TIMEOUT)
             if rc != 0:
-                # 尝试不带 --identifier 和 --parallel（旧版本可能不支持）
+                # 尝试不带 --identifier、--parallel 与性能参数（旧版本可能不支持）
                 load_args_alt = [
                     "load", "-y",
                     "--gpu", gpu_arg,

@@ -1,0 +1,414 @@
+:root {
+  --sa-primary: #3B82F6;
+  --sa-primary-light: #60A5FA;
+  --sa-primary-dark: #2563EB;
+  --sa-glow: rgba(59, 130, 246, 0.55);
+  --sa-glow-soft: rgba(96, 165, 250, 0.35);
+}
+
+/* Crowl startup animation overlay */
+#startup-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  opacity: 1;
+  background: transparent;
+  transition: opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+#startup-overlay.removing {
+  opacity: 0;
+}
+
+/* 启动期间只隐藏 3D canvas 与 loading，保持动画覆盖层可见 */
+#canvas-container.startup-active > canvas,
+#canvas-container.startup-active > #loading {
+  opacity: 0;
+}
+#canvas-container > canvas,
+#canvas-container > #loading {
+  transition: opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sa-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  perspective: 1200px;
+}
+
+/* Text groups */
+.sa-letter-group {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: flex;
+  font-family: 'Courier New', 'Consolas', 'SF Mono', 'Microsoft YaHei', monospace;
+  font-weight: 900;
+  font-size: 92px;
+  color: var(--sa-primary);
+  text-shadow: 0 0 28px rgba(59, 130, 246, 0.5), 0 0 70px rgba(59, 130, 246, 0.22);
+  white-space: nowrap;
+  will-change: transform, opacity, filter;
+  user-select: none;
+  letter-spacing: 0;
+  z-index: 20;
+}
+.sa-letter {
+  display: inline-block;
+  width: 1ch;
+  text-align: center;
+  line-height: 1;
+  will-change: opacity, transform, text-shadow;
+  transition: text-shadow 0.4s ease, color 0.4s ease;
+}
+.sa-letter.glow {
+  color: #BFDBFE;
+  text-shadow: 0 0 24px rgba(191, 219, 254, 0.95), 0 0 64px rgba(96, 165, 250, 0.7), 0 0 120px rgba(59, 130, 246, 0.45);
+}
+.sa-letter.dissolve {
+  color: #EFF6FF;
+  text-shadow: 0 0 34px rgba(191, 219, 254, 1), 0 0 80px rgba(59, 130, 246, 0.85), 0 0 140px rgba(37, 99, 235, 0.55);
+}
+
+/* Magic circle layers - base */
+.sa-magic-circle,
+.sa-magic-circle-inner,
+.sa-magic-circle-outer,
+.sa-magic-circle-runes,
+.sa-magic-circle-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  pointer-events: none;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform, opacity, filter;
+}
+
+/* 主魔法阵 - 增强立体感（适配 800x1000 窗口） */
+.sa-magic-circle {
+  width: 525px;
+  height: 525px;
+  filter:
+    drop-shadow(0 0 55px rgba(59, 130, 246, 0.78))
+    drop-shadow(0 0 115px rgba(37, 99, 235, 0.42))
+    drop-shadow(0 26px 50px rgba(37, 99, 235, 0.18));
+  z-index: 12;
+}
+
+/* 内层魔法阵 */
+.sa-magic-circle-inner {
+  width: 375px;
+  height: 375px;
+  filter:
+    drop-shadow(0 0 42px rgba(96, 165, 250, 0.72))
+    drop-shadow(0 0 90px rgba(59, 130, 246, 0.38));
+  z-index: 13;
+}
+
+/* 外层齿轮环 */
+.sa-magic-circle-outer {
+  width: 650px;
+  height: 650px;
+  filter:
+    drop-shadow(0 0 65px rgba(59, 130, 246, 0.62))
+    drop-shadow(0 0 140px rgba(37, 99, 235, 0.32));
+  z-index: 11;
+}
+
+/* 外层符文环 */
+.sa-magic-circle-runes {
+  width: 750px;
+  height: 750px;
+  filter:
+    drop-shadow(0 0 50px rgba(96, 165, 250, 0.66))
+    drop-shadow(0 0 105px rgba(59, 130, 246, 0.28));
+  z-index: 10;
+}
+
+/* 中心核心 */
+.sa-magic-circle-core {
+  width: 175px;
+  height: 175px;
+  filter:
+    drop-shadow(0 0 40px rgba(147, 197, 253, 0.85))
+    drop-shadow(0 0 90px rgba(59, 130, 246, 0.55));
+  z-index: 14;
+}
+
+.sa-magic-circle svg,
+.sa-magic-circle-inner svg,
+.sa-magic-circle-outer svg,
+.sa-magic-circle-runes svg,
+.sa-magic-circle-core svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* 各层独立旋转，不同速度增加立体感 */
+.sa-magic-circle svg {
+  animation: saRotate 24s linear infinite;
+}
+.sa-magic-circle-inner svg {
+  animation: saRotateReverse 14s linear infinite;
+}
+.sa-magic-circle-outer svg {
+  animation: saRotate 32s linear infinite;
+}
+.sa-magic-circle-runes svg {
+  animation: saRotateReverse 48s linear infinite;
+}
+.sa-magic-circle-core svg {
+  animation: saPulseScale 3.5s ease-in-out infinite;
+}
+
+/* Magic circle 3D tilt and breathing after reveal */
+.sa-magic-circle.revealed,
+.sa-magic-circle-inner.revealed,
+.sa-magic-circle-outer.revealed,
+.sa-magic-circle-runes.revealed,
+.sa-magic-circle-core.revealed {
+  animation: saBreathe 4s ease-in-out infinite;
+}
+.sa-magic-circle-inner.revealed {
+  animation: saBreathe 4s ease-in-out infinite reverse;
+}
+
+/* 中心漩涡光束 */
+.sa-vortex {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 7;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.sa-vortex.active {
+  opacity: 1;
+}
+.sa-vortex svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 650px;
+  height: 650px;
+  transform: translate(-50%, -50%);
+  animation: saRotate 10s linear infinite;
+}
+
+/* 径向光束 */
+.sa-light-rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+.sa-light-rays.active {
+  opacity: 1;
+}
+.sa-light-rays svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 800px;
+  height: 800px;
+  transform: translate(-50%, -50%);
+  animation: saRotateReverse 30s linear infinite;
+}
+
+/* Final glow */
+.sa-final-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.48) 0%, rgba(96, 165, 250, 0.18) 42%, transparent 72%);
+  transform: translate(-50%, -50%);
+  transition: width 1.4s cubic-bezier(0.22, 1, 0.36, 1), height 1.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 1s ease;
+  opacity: 0;
+  z-index: 9;
+}
+.sa-final-glow.active {
+  width: 560px;
+  height: 560px;
+  opacity: 1;
+}
+
+/* Ambient light behind magic circle */
+.sa-ambient-light {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(147, 197, 253, 0.42) 0%, rgba(59, 130, 246, 0.16) 45%, transparent 70%);
+  transform: translate(-50%, -50%);
+  transition: width 1.6s ease, height 1.6s ease, opacity 1.2s ease;
+  opacity: 0;
+  z-index: 8;
+}
+.sa-ambient-light.active {
+  width: 800px;
+  height: 800px;
+  opacity: 1;
+}
+
+/* Particles */
+.sa-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 25;
+}
+.sa-particle {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #60A5FA;
+  box-shadow: 0 0 8px #3B82F6;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.sa-particle.slow {
+  width: 3px;
+  height: 3px;
+  background: #93C5FD;
+  box-shadow: 0 0 6px #60A5FA;
+}
+.sa-particle.bright {
+  width: 5px;
+  height: 5px;
+  background: #BFDBFE;
+  box-shadow: 0 0 12px #60A5FA, 0 0 24px #3B82F6;
+}
+
+/* Floating ambient particles around magic circle */
+.sa-ambient-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 14;
+}
+.sa-ambient-dot {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #93C5FD;
+  box-shadow: 0 0 6px rgba(147, 197, 253, 0.8);
+  opacity: 0;
+}
+
+/* Letter sparkles that fly from text to center */
+.sa-sparkle {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #BFDBFE;
+  box-shadow: 0 0 10px #60A5FA, 0 0 20px #3B82F6;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 22;
+  will-change: transform, opacity;
+}
+
+/* Letter fragments for decomposition effect */
+.sa-letter-fragment {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: #BFDBFE;
+  box-shadow: 0 0 8px #60A5FA, 0 0 16px #3B82F6;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 21;
+  will-change: transform, opacity;
+}
+
+/* Energy stream particles from letters to center */
+.sa-stream-particle {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #DBEAFE;
+  box-shadow: 0 0 8px #60A5FA, 0 0 16px #3B82F6;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 23;
+  will-change: transform, opacity;
+}
+
+/* Keyframes */
+@keyframes saRotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes saRotateReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes saParticleBurst {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+}
+@keyframes saFloatOrbit {
+  0% { transform: translate(var(--sx), var(--sy)) rotate(0deg) translateX(var(--orbit)) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.9; }
+  88% { opacity: 0.9; }
+  100% { transform: translate(var(--sx), var(--sy)) rotate(360deg) translateX(var(--orbit)) rotate(-360deg); opacity: 0; }
+}
+@keyframes saPulseGlow {
+  0%, 100% { filter: drop-shadow(0 0 32px rgba(59, 130, 246, 0.55)); }
+  50% { filter: drop-shadow(0 0 52px rgba(59, 130, 246, 0.85)); }
+}
+@keyframes saPulseScale {
+  0%, 100% { transform: scale(1); opacity: 0.95; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+@keyframes saBreathe {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -50%) scale(1.03); }
+}
+@keyframes saSpiralIn {
+  0% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0) rotate(720deg); opacity: 0; }
+}
+@keyframes saFragmentSpiral {
+  0% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0) rotate(1080deg); opacity: 0; }
+}
+@keyframes saStreamToCenter {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  60% { opacity: 0.8; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; }
+}
+@keyframes saRayPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+}

@@ -5,6 +5,8 @@
   <title>Crowl</title>
   <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
   <link rel="stylesheet" href="frontend/styles.css">
+  <link rel="stylesheet" href="frontend/startup-animation.css">
+  <script src="frontend/font-scale.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="frontend/click-sound.js"></script>
   <style>
@@ -27,8 +29,8 @@
       background: none !important;
     }
     #canvas-container {
-      width: 400px;
-      height: 500px;
+      width: 800px;
+      height: 1000px;
       position: relative;
     }
     canvas {
@@ -270,9 +272,333 @@
 </head>
 <body>
   <div id="canvas-container">
+    <!-- 启动动画覆盖层：Crow + owl -> Crowl -> 魔法阵 -> 3D 角色 -->
+    <div id="startup-overlay">
+      <div class="sa-stage">
+        <div class="sa-ambient-light"></div>
+        <div class="sa-light-rays">
+          <svg viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="saGradRays" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="rgba(147,197,253,0)" />
+                <stop offset="50%" stop-color="rgba(147,197,253,0.22)" />
+                <stop offset="100%" stop-color="rgba(147,197,253,0)" />
+              </linearGradient>
+            </defs>
+            <g fill="url(#saGradRays)">
+              <polygon points="320,0 340,320 320,640 300,320" />
+              <polygon points="0,320 320,340 640,320 320,300" />
+              <polygon points="48,48 332,320 48,592 308,320" />
+              <polygon points="592,48 332,320 592,592 308,320" />
+              <polygon points="120,0 330,320 120,640 310,320" />
+              <polygon points="520,0 330,320 520,640 310,320" />
+              <polygon points="0,120 320,330 640,120 320,310" />
+              <polygon points="0,520 320,330 640,520 320,310" />
+            </g>
+          </svg>
+        </div>
+        <div class="sa-vortex">
+          <svg viewBox="0 0 520 520" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="saGradVortex" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="rgba(59,130,246,0)" />
+                <stop offset="60%" stop-color="rgba(59,130,246,0.08)" />
+                <stop offset="100%" stop-color="rgba(59,130,246,0.22)" />
+              </radialGradient>
+            </defs>
+            <g fill="none" stroke="url(#saGradVortex)" stroke-width="1.5" opacity="0.7">
+              <circle cx="260" cy="260" r="80" stroke-dasharray="4 8"/>
+              <circle cx="260" cy="260" r="120" stroke-dasharray="6 12"/>
+              <circle cx="260" cy="260" r="160" stroke-dasharray="8 16"/>
+              <circle cx="260" cy="260" r="200" stroke-dasharray="10 20"/>
+              <circle cx="260" cy="260" r="240" stroke-dasharray="12 24"/>
+            </g>
+          </svg>
+        </div>
+        <div class="sa-ambient-particles"></div>
+        <div class="sa-particles"></div>
+        <div class="sa-final-glow"></div>
+
+        <!-- 外层符文环 -->
+        <div class="sa-magic-circle-runes">
+          <svg viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="saGradRunes" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#93C5FD" />
+                <stop offset="50%" stop-color="#60A5FA" />
+                <stop offset="100%" stop-color="#3B82F6" />
+              </linearGradient>
+              <filter id="saGlowRunes">
+                <feGaussianBlur stdDeviation="2.5" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+            <g fill="none" stroke="url(#saGradRunes)" stroke-width="1.5" filter="url(#saGlowRunes)">
+              <circle cx="300" cy="300" r="295" stroke-dasharray="22 14"/>
+              <circle cx="300" cy="300" r="278" stroke-width="1"/>
+              <circle cx="300" cy="300" r="260" stroke-dasharray="8 18"/>
+              <circle cx="300" cy="300" r="245" stroke-width="1.2" stroke-dasharray="4 10"/>
+              <!-- 16 rune marks -->
+              <g stroke-width="2.2">
+                <path d="M300 5 L306 28 L300 40 L294 28 Z"/>
+                <path d="M434 38 L422 58 L410 53 L421 33 Z"/>
+                <path d="M541 125 L520 137 L514 126 L535 114 Z"/>
+                <path d="M592 245 L570 251 L558 245 L570 239 Z"/>
+                <path d="M592 355 L570 361 L558 355 L570 349 Z"/>
+                <path d="M541 475 L520 463 L514 474 L535 486 Z"/>
+                <path d="M434 562 L422 542 L410 547 L421 567 Z"/>
+                <path d="M300 595 L306 572 L300 560 L294 572 Z"/>
+                <path d="M166 562 L178 542 L190 547 L179 567 Z"/>
+                <path d="M59 475 L80 463 L86 474 L65 486 Z"/>
+                <path d="M8 355 L30 349 L42 355 L30 361 Z"/>
+                <path d="M8 245 L30 239 L42 245 L30 251 Z"/>
+                <path d="M59 125 L80 137 L86 126 L65 114 Z"/>
+                <path d="M166 38 L178 58 L190 53 L179 33 Z"/>
+                <path d="M300 65 L304 85 L300 95 L296 85 Z"/>
+                <path d="M535 300 L515 304 L505 300 L515 296 Z"/>
+              </g>
+              <!-- inner hex glyphs -->
+              <g stroke-width="1.2" opacity="0.7">
+                <path d="M300 60 L348 130 L300 200 L252 130 Z"/>
+                <path d="M540 300 L470 348 L400 300 L470 252 Z"/>
+                <path d="M300 540 L252 470 L300 400 L348 470 Z"/>
+                <path d="M60 300 L130 252 L200 300 L130 348 Z"/>
+              </g>
+            </g>
+            <g fill="#93C5FD" opacity="0.75">
+              <circle cx="300" cy="5" r="4"/>
+              <circle cx="595" cy="300" r="4"/>
+              <circle cx="300" cy="595" r="4"/>
+              <circle cx="5" cy="300" r="4"/>
+              <circle cx="434" cy="38" r="2.8"/>
+              <circle cx="541" cy="125" r="2.8"/>
+              <circle cx="541" cy="475" r="2.8"/>
+              <circle cx="434" cy="562" r="2.8"/>
+              <circle cx="166" cy="562" r="2.8"/>
+              <circle cx="59" cy="475" r="2.8"/>
+              <circle cx="59" cy="125" r="2.8"/>
+              <circle cx="166" cy="38" r="2.8"/>
+            </g>
+          </svg>
+        </div>
+
+        <!-- 外层齿轮环 -->
+        <div class="sa-magic-circle-outer">
+          <svg viewBox="0 0 520 520" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="saGradOuter" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#60A5FA" />
+                <stop offset="50%" stop-color="#3B82F6" />
+                <stop offset="100%" stop-color="#2563EB" />
+              </linearGradient>
+              <filter id="saGlowOuter">
+                <feGaussianBlur stdDeviation="3" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+            <g fill="none" stroke="url(#saGradOuter)" stroke-width="2" filter="url(#saGlowOuter)">
+              <circle cx="260" cy="260" r="255" stroke-width="3"/>
+              <circle cx="260" cy="260" r="240" stroke-dasharray="16 12"/>
+              <circle cx="260" cy="260" r="225" stroke-width="1.5"/>
+              <circle cx="260" cy="260" r="210" stroke-dasharray="6 14"/>
+              <!-- 16 gear teeth -->
+              <g stroke-width="2.5">
+                <path d="M260 5 L266 28 L260 40 L254 28 Z"/>
+                <path d="M372 34 L360 54 L348 49 L359 29 Z"/>
+                <path d="M462 106 L442 118 L436 107 L456 95 Z"/>
+                <path d="M515 198 L493 204 L481 198 L493 192 Z"/>
+                <path d="M515 322 L493 328 L481 322 L493 316 Z"/>
+                <path d="M462 414 L442 402 L436 413 L456 425 Z"/>
+                <path d="M372 486 L360 466 L348 471 L359 491 Z"/>
+                <path d="M260 515 L266 492 L260 480 L254 492 Z"/>
+                <path d="M148 486 L160 466 L172 471 L161 491 Z"/>
+                <path d="M58 414 L78 402 L84 413 L64 425 Z"/>
+                <path d="M5 322 L27 316 L39 322 L27 328 Z"/>
+                <path d="M5 198 L27 192 L39 198 L27 204 Z"/>
+                <path d="M58 106 L78 118 L84 107 L64 95 Z"/>
+                <path d="M148 34 L160 54 L172 49 L161 29 Z"/>
+                <path d="M260 60 L264 80 L260 90 L256 80 Z"/>
+                <path d="M460 260 L440 264 L430 260 L440 256 Z"/>
+              </g>
+              <polygon points="260,40 420,260 260,480 100,260" stroke-width="2"/>
+              <polygon points="260,80 380,260 260,440 140,260" stroke-width="1.5"/>
+              <polygon points="260,115 345,260 260,405 175,260" stroke-width="1"/>
+              <path d="M260 20 L260 500 M20 260 L500 260" stroke-width="1"/>
+              <path d="M66 66 L454 454 M454 66 L66 454" stroke-width="1"/>
+              <path d="M130 130 L390 390 M390 130 L130 390" stroke-width="1"/>
+            </g>
+            <g fill="#93C5FD" opacity="0.85">
+              <circle cx="260" cy="40" r="4"/>
+              <circle cx="420" cy="260" r="4"/>
+              <circle cx="260" cy="480" r="4"/>
+              <circle cx="100" cy="260" r="4"/>
+              <circle cx="66" cy="66" r="3"/>
+              <circle cx="454" cy="66" r="3"/>
+              <circle cx="454" cy="454" r="3"/>
+              <circle cx="66" cy="454" r="3"/>
+            </g>
+          </svg>
+        </div>
+
+        <!-- 主魔法阵 -->
+        <div class="sa-magic-circle">
+          <svg viewBox="0 0 420 420" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="saGradBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#60A5FA" />
+                <stop offset="50%" stop-color="#3B82F6" />
+                <stop offset="100%" stop-color="#2563EB" />
+              </linearGradient>
+              <filter id="saGlow">
+                <feGaussianBlur stdDeviation="3.5" result="coloredBlur"/>
+                <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+            <g fill="none" stroke="url(#saGradBlue)" stroke-width="2" filter="url(#saGlow)">
+              <circle cx="210" cy="210" r="200" stroke-width="3"/>
+              <circle cx="210" cy="210" r="185" stroke-dasharray="14 10"/>
+              <circle cx="210" cy="210" r="168" stroke-width="1.5"/>
+              <circle cx="210" cy="210" r="150" stroke-dasharray="5 12"/>
+              <polygon points="210,30 380,210 210,390 40,210" stroke-width="2.5"/>
+              <polygon points="210,70 340,210 210,350 80,210" stroke-width="2"/>
+              <polygon points="210,105 305,210 210,315 115,210" stroke-width="1.5"/>
+              <path d="M210 10 L210 410 M10 210 L410 210" stroke-width="1"/>
+              <path d="M49 49 L371 371 M371 49 L49 371" stroke-width="1"/>
+              <g stroke-width="2">
+                <path d="M210 25 L216 48 L210 60 L204 48 Z"/>
+                <path d="M395 210 L372 216 L360 210 L372 204 Z"/>
+                <path d="M210 395 L204 372 L210 360 L216 372 Z"/>
+                <path d="M25 210 L48 204 L60 210 L48 216 Z"/>
+                <path d="M70 70 L88 88"/>
+                <path d="M350 70 L332 88"/>
+                <path d="M350 350 L332 332"/>
+                <path d="M70 350 L88 332"/>
+              </g>
+              <circle cx="210" cy="210" r="125" stroke-dasharray="4 8" stroke-width="2"/>
+              <circle cx="210" cy="210" r="105" stroke-width="1.2"/>
+              <circle cx="210" cy="210" r="85" stroke-dasharray="3 6"/>
+              <path d="M210 100 L305 265 H115 Z" stroke-width="2.5"/>
+              <path d="M210 320 L115 155 H305 Z" stroke-width="2.5"/>
+              <path d="M210 130 L275 245 H145 Z" stroke-width="1.5"/>
+              <path d="M210 290 L145 175 H275 Z" stroke-width="1.5"/>
+              <g stroke-width="1.2" opacity="0.8">
+                <path d="M210 210 L210 80"/>
+                <path d="M210 210 L302 138"/>
+                <path d="M210 210 L302 282"/>
+                <path d="M210 210 L210 340"/>
+                <path d="M210 210 L118 282"/>
+                <path d="M210 210 L118 138"/>
+              </g>
+            </g>
+            <g fill="#93C5FD" opacity="0.9">
+              <circle cx="210" cy="10" r="4.5"/>
+              <circle cx="410" cy="210" r="4.5"/>
+              <circle cx="210" cy="410" r="4.5"/>
+              <circle cx="10" cy="210" r="4.5"/>
+              <circle cx="70" cy="70" r="3.5"/>
+              <circle cx="350" cy="70" r="3.5"/>
+              <circle cx="350" cy="350" r="3.5"/>
+              <circle cx="70" cy="350" r="3.5"/>
+              <circle cx="210" cy="80" r="2.5"/>
+              <circle cx="302" cy="138" r="2.5"/>
+              <circle cx="302" cy="282" r="2.5"/>
+              <circle cx="210" cy="340" r="2.5"/>
+              <circle cx="118" cy="282" r="2.5"/>
+              <circle cx="118" cy="138" r="2.5"/>
+            </g>
+          </svg>
+        </div>
+
+        <!-- 内层魔法阵 -->
+        <div class="sa-magic-circle-inner">
+          <svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="saGradInner" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#93C5FD" />
+                <stop offset="100%" stop-color="#3B82F6" />
+              </linearGradient>
+              <filter id="saGlowInner">
+                <feGaussianBlur stdDeviation="2.5" result="coloredBlur"/>
+                <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+            <g fill="none" stroke="url(#saGradInner)" stroke-width="1.8" filter="url(#saGlowInner)">
+              <circle cx="150" cy="150" r="145"/>
+              <circle cx="150" cy="150" r="128" stroke-dasharray="10 8"/>
+              <circle cx="150" cy="150" r="110" stroke-width="1.2"/>
+              <polygon points="150,15 285,150 150,285 15,150" stroke-width="2.5"/>
+              <polygon points="150,55 245,150 150,245 55,150" stroke-width="1.8"/>
+              <polygon points="150,90 210,150 150,210 90,150" stroke-width="1.2"/>
+              <path d="M150 35 L168 150 L150 265 L132 150 Z" stroke-width="2.5"/>
+              <path d="M35 150 L150 132 L265 150 L150 168 Z" stroke-width="2.5"/>
+              <path d="M150 75 L190 150 L150 225 L110 150 Z" stroke-width="1.5"/>
+              <circle cx="150" cy="150" r="75" stroke-dasharray="3 7"/>
+              <circle cx="150" cy="150" r="58"/>
+              <circle cx="150" cy="150" r="40" stroke-dasharray="2 4"/>
+              <path d="M150 95 L203 185 H97 Z" stroke-width="2"/>
+              <path d="M150 205 L97 115 H203 Z" stroke-width="2"/>
+              <path d="M150 115 L183 170 H117 Z" stroke-width="1.2"/>
+              <path d="M150 185 L117 130 H183 Z" stroke-width="1.2"/>
+            </g>
+            <g fill="#BFDBFE">
+              <circle cx="150" cy="15" r="3.5"/>
+              <circle cx="285" cy="150" r="3.5"/>
+              <circle cx="150" cy="285" r="3.5"/>
+              <circle cx="15" cy="150" r="3.5"/>
+              <circle cx="150" cy="75" r="2.5"/>
+              <circle cx="225" cy="150" r="2.5"/>
+              <circle cx="150" cy="225" r="2.5"/>
+              <circle cx="75" cy="150" r="2.5"/>
+              <circle cx="150" cy="150" r="10" fill="#3B82F6" opacity="0.4"/>
+            </g>
+          </svg>
+        </div>
+
+        <!-- 中心核心 -->
+        <div class="sa-magic-circle-core">
+          <svg viewBox="0 0 140 140" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="saGradCore" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#DBEAFE" />
+                <stop offset="45%" stop-color="#60A5FA" />
+                <stop offset="100%" stop-color="#2563EB" />
+              </radialGradient>
+              <filter id="saGlowCore">
+                <feGaussianBlur stdDeviation="3" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+            <g fill="none" stroke="url(#saGradCore)" stroke-width="2" filter="url(#saGlowCore)">
+              <circle cx="70" cy="70" r="65" stroke-width="2.5"/>
+              <circle cx="70" cy="70" r="52" stroke-dasharray="6 6"/>
+              <circle cx="70" cy="70" r="38"/>
+              <polygon points="70,12 128,70 70,128 12,70" stroke-width="2"/>
+              <polygon points="70,32 108,70 70,108 32,70" stroke-width="1.5"/>
+              <path d="M70 25 L82 70 L70 115 L58 70 Z" stroke-width="2"/>
+              <path d="M25 70 L70 58 L115 70 L70 82 Z" stroke-width="2"/>
+              <circle cx="70" cy="70" r="18" fill="url(#saGradCore)" opacity="0.25"/>
+            </g>
+            <g fill="#EFF6FF">
+              <circle cx="70" cy="12" r="3"/>
+              <circle cx="128" cy="70" r="3"/>
+              <circle cx="70" cy="128" r="3"/>
+              <circle cx="12" cy="70" r="3"/>
+              <circle cx="70" cy="70" r="6" fill="#BFDBFE" opacity="0.9"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="sa-letter-group sa-crow" aria-hidden="true">
+          <span class="sa-letter">C</span><span class="sa-letter">r</span><span class="sa-letter">o</span><span class="sa-letter">w</span>
+        </div>
+        <div class="sa-letter-group sa-owl" aria-hidden="true">
+          <span class="sa-letter">o</span><span class="sa-letter">w</span><span class="sa-letter">l</span>
+        </div>
+      </div>
+    </div>
     <div id="loading">加载中...</div>
   </div>
-  
+
   <!-- 聊天界面（移到外面避免被canvas-container限制） -->
   <div id="chat-container">
     <div id="chat-header">
@@ -288,6 +614,7 @@
       <button id="send-btn">发送</button>
     </div>
   </div>
+  <script src="frontend/startup-animation.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

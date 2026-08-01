@@ -1,4405 +1,6263 @@
-# Crowl 桌面宠物 AI — 系统架构文档
+# Crowl 妗岄潰瀹犵墿 AI 鈥?绯荤粺鏋舵瀯鏂囨。
 
-> **版本**：v2.1（2026-07-19，行数 2100+，全量重写）
-> **范围**：本仓库 `legacy/` 目录下的完整客户端-服务器分离架构实现
-> **品牌**：Crowl（Crowl桌面宠物）
-> **维护**：基于源码逐行分析编写，所有行数与计数均已通过脚本验证
-
----
-
-## 目录
-
-1. [系统概述](#1-系统概述)
-2. [整体架构图](#2-整体架构图)
-3. [客户端架构](#3-客户端架构)
-4. [服务器端架构](#4-服务器端架构)
-5. [通信协议](#5-通信协议)
-6. [数据流详解](#6-数据流详解)
-7. [MCP 工具系统](#7-mcp-工具系统)
-8. [SENTINEL-OSINT 情报系统](#8-sentinel-osint-情报系统)
-9. [安全与容错框架](#9-安全与容错框架)
-10. [3D 渲染系统](#10-3d-渲染系统)
-11. [语音与唤醒系统](#11-语音与唤醒系统)
-12. [记忆系统](#12-记忆系统)
-13. [部署架构](#13-部署架构)
-14. [配置系统](#14-配置系统)
-15. [监控与统计系统](#15-监控与统计系统)
-16. [网盘与任务管理](#16-网盘与任务管理)
-17. [关键技术决策](#17-关键技术决策)
-18. [已知限制与待优化项](#18-已知限制与待优化项)
-19. [快速参考](#19-快速参考)
-20. [附录](#20-附录)
+> **鐗堟湰**锛歷3.0锛?026-07-30锛屽叏閲忛噸鍐欙紝5000+ 琛岋級
+> **鑼冨洿**锛氭湰浠撳簱 `legacy/` 瀹㈡埛绔?+ `server/` 鏈嶅姟鍣ㄧ瀹屾暣鏋舵瀯瀹炵幇
+> **鍝佺墝**锛欳rowl锛圕rowl妗岄潰瀹犵墿锛?> **缁存姢**锛氬熀浜庢簮鐮侀€愯鍒嗘瀽缂栧啓锛屾墍鏈夎鏁颁笌璁℃暟鍧囬€氳繃鑴氭湰楠岃瘉
+> **娓叉煋寮曟搸**锛歎nreal Engine 5.8锛堥珮淇濈湡 PBR锛? Electron + Three.js锛堣交閲?Blockbench锛夊弻鍚庣
 
 ---
 
-## 1. 系统概述
+## 鐩綍
 
-### 1.1 项目定位
+1. [绯荤粺姒傝堪](#1-绯荤粺姒傝堪)
+2. [鏁翠綋鏋舵瀯鍥綸(#2-鏁翠綋鏋舵瀯鍥?
+3. [瀹㈡埛绔惎鍔ㄥ櫒锛圕++锛塢(#3-瀹㈡埛绔惎鍔ㄥ櫒c)
+4. [瀹㈡埛绔?Electron 涓昏繘绋媇(#4-瀹㈡埛绔?electron-涓昏繘绋?
+5. [瀹㈡埛绔墠绔?UI](#5-瀹㈡埛绔墠绔?ui)
+6. [瀹㈡埛绔悗绔牳蹇僝(#6-瀹㈡埛绔悗绔牳蹇?
+7. [瀹㈡埛绔厤缃郴缁焆(#7-瀹㈡埛绔厤缃郴缁?
+8. [ServerProxy 杩滅▼浠ｇ悊](#8-serverproxy-杩滅▼浠ｇ悊)
+9. [UE5 / Three.js 3D 娓叉煋妗ユ帴](#9-ue5--threejs-3d-娓叉煋妗ユ帴)
+10. [MCP WebSocket 瀹㈡埛绔痌(#10-mcp-websocket-瀹㈡埛绔?
+11. [LLM 瀹㈡埛绔郴缁焆(#11-llm-瀹㈡埛绔郴缁?
+12. [MCP 宸ュ叿绯荤粺](#12-mcp-宸ュ叿绯荤粺)
+13. [Skill 鎶€鑳界郴缁焆(#13-skill-鎶€鑳界郴缁?
+14. [璁板繂绯荤粺锛堝鎴风锛塢(#14-璁板繂绯荤粺瀹㈡埛绔?
+15. [闊抽涓庤闊崇郴缁焆(#15-闊抽涓庤闊崇郴缁?
+16. [鍞ら啋璇嶇郴缁焆(#16-鍞ら啋璇嶇郴缁?
+17. [STT 璇煶璇嗗埆](#17-stt-璇煶璇嗗埆)
+18. [TTS 璇煶鍚堟垚](#18-tts-璇煶鍚堟垚)
+19. [瀹夊叏涓庡閿欐鏋禲(#19-瀹夊叏涓庡閿欐鏋?
+20. [瀛樺偍绯荤粺](#20-瀛樺偍绯荤粺)
+21. [鐩戞帶涓庣粺璁＄郴缁焆(#21-鐩戞帶涓庣粺璁＄郴缁?
+22. [OpenClaw 妗ユ帴](#22-openclaw-妗ユ帴)
+23. [鏈嶅姟鍣ㄤ富鍏ュ彛](#23-鏈嶅姟鍣ㄤ富鍏ュ彛)
+24. [鏈嶅姟鍣ㄩ厤缃郴缁焆(#24-鏈嶅姟鍣ㄩ厤缃郴缁?
+25. [LM Studio 妯″瀷绠＄悊](#25-lm-studio-妯″瀷绠＄悊)
+26. [鏈嶅姟鍣ㄥ璇濊矾鐢盷(#26-鏈嶅姟鍣ㄥ璇濊矾鐢?
+27. [鏈嶅姟鍣?LLM 瀹㈡埛绔痌(#27-鏈嶅姟鍣?llm-瀹㈡埛绔?
+28. [鏈嶅姟鍣?MCP 浠ｇ悊](#28-鏈嶅姟鍣?mcp-浠ｇ悊)
+29. [鏈嶅姟鍣ㄨ蹇嗙郴缁焆(#29-鏈嶅姟鍣ㄨ蹇嗙郴缁?
+30. [鎼滅储绯荤粺](#30-鎼滅储绯荤粺)
+31. [浠诲姟缂栨帓绯荤粺](#31-浠诲姟缂栨帓绯荤粺)
+32. [PostgreSQL 瀛樺偍灞俔(#32-postgresql-瀛樺偍灞?
+33. [SENTINEL-OSINT 鎯呮姤绯荤粺](#33-sentinel-osint-鎯呮姤绯荤粺)
+34. [LangGraph 闆嗘垚](#34-langgraph-闆嗘垚)
+35. [娣峰悎鏋舵瀯璺敱](#35-娣峰悎鏋舵瀯璺敱)
+36. [鍙鍖栦簨浠舵€荤嚎](#36-鍙鍖栦簨浠舵€荤嚎)
+37. [浜戠洏绯荤粺](#37-浜戠洏绯荤粺)
+38. [璁よ瘉绯荤粺](#38-璁よ瘉绯荤粺)
+39. [鏈嶅姟鍣?STT/TTS](#39-鏈嶅姟鍣?stttts)
+40. [閫氫俊鍗忚璇﹁В](#40-閫氫俊鍗忚璇﹁В)
+41. [鏁版嵁娴佽瑙(#41-鏁版嵁娴佽瑙?
+42. [閮ㄧ讲鏋舵瀯](#42-閮ㄧ讲鏋舵瀯)
+43. [鍏抽敭鎶€鏈喅绛朷(#43-鍏抽敭鎶€鏈喅绛?
+44. [宸茬煡闄愬埗涓庡緟浼樺寲椤筣(#44-宸茬煡闄愬埗涓庡緟浼樺寲椤?
+45. [蹇€熷弬鑰僝(#45-蹇€熷弬鑰?
+46. [闄勫綍](#46-闄勫綍)
 
-Crowl 是一个面向 Windows 桌面的智能宠物 AI 助手，以一只 3D 渲染的Crowl形象常驻桌面，提供：
+---
 
-- **自然语言对话**：基于 Qwen3.6 大模型的流式对话，支持思考过程（`<think>` 标签）实时显示
-- **多模态输入**：文本、图片（最多 5 张 / 单张 4MB）、语音（唤醒词 + 命令录音）
-- **工具调用**：17 个 MCP 工具，覆盖桌面操作、文件管理、Claude Code、网盘、搜索、OpenClaw 等
-- **长期记忆**：基于 ChromaDB + BAAI/bge-m3 的 1024 维向量记忆系统，三类记忆（semantic / episodic / summary）
-- **3D 渲染**：双后端设计——默认 Electron + Three.js（Blockbench .bbmodel 模型），可选 UE5.8（高保真 PBR 渲染）
-- **OSINT 情报系统**：服务器端独立运行的 SENTINEL-OSINT 子系统，5 阶段调查流程，4 个 LLM 实例协同
-- **语音合成**：ChatTTS 本地合成，固定音色（seed=42）
-- **跨设备部署**：客户端精简为本地代理 + MCP 工具 + 渲染 + 音频，所有重计算迁移到 Linux 服务器
+## 1. 绯荤粺姒傝堪
 
-### 1.2 核心能力矩阵
+### 1.1 椤圭洰瀹氫綅
 
-| 能力域 | 客户端实现 | 服务器实现 | 备注 |
+Crowl 鏄竴涓潰鍚?Windows 妗岄潰鐨勬櫤鑳藉疇鐗?AI 鍔╂墜锛屼互涓€鍙?3D 娓叉煋鐨凜rowl褰㈣薄甯搁┗妗岄潰锛屾彁渚涳細
+
+- **鑷劧璇█瀵硅瘽**锛氬熀浜?Qwen3.6 澶фā鍨嬬殑娴佸紡瀵硅瘽锛屾敮鎸佹€濊€冭繃绋嬶紙`<think>` 鏍囩 / `reasoning_content` 瀛楁锛夊疄鏃舵樉绀?- **澶氭ā鎬佽緭鍏?*锛氭枃鏈€佸浘鐗囷紙鏈€澶?5 寮?/ 鍗曞紶 4MB锛夈€佽闊筹紙鍞ら啋璇?+ 鍛戒护褰曢煶锛?- **宸ュ叿璋冪敤**锛?5 涓?MCP 宸ュ叿锛岃鐩栨闈㈡搷浣溿€佹枃浠剁鐞嗐€丆laude Code銆佺綉鐩樸€佹悳绱€丱penClaw銆佹祻瑙堝櫒鑷姩鍖栥€侀煶涔愭挱鏀剧瓑
+- **闀挎湡璁板繂**锛氬熀浜?ChromaDB + BAAI/bge-m3 鐨?1024 缁村悜閲忚蹇嗙郴缁燂紝涓夌被璁板繂锛坰emantic / episodic / summary锛?- **3D 娓叉煋**锛氬弻鍚庣璁捐鈥斺€旈粯璁?Electron + Three.js锛圔lockbench .bbmodel 妯″瀷锛夛紝鍙€?UE5.8锛堥珮淇濈湡 PBR 娓叉煋锛?- **OSINT 鎯呮姤绯荤粺**锛氭湇鍔″櫒绔嫭绔嬭繍琛岀殑 SENTINEL-OSINT 瀛愮郴缁燂紝5 闃舵璋冩煡娴佺▼锛? 涓?LLM 瀹炰緥鍗忓悓
+- **璇煶鍚堟垚**锛欳hatTTS 鏈湴鍚堟垚锛屽浐瀹氶煶鑹诧紙seed=42锛?- **璺ㄨ澶囬儴缃?*锛氬鎴风绮剧畝涓烘湰鍦颁唬鐞?+ MCP 宸ュ叿 + 娓叉煋 + 闊抽锛屾墍鏈夐噸璁＄畻杩佺Щ鍒?Linux 鏈嶅姟鍣?- **瀹氭椂浠诲姟**锛氬熀浜?PostgreSQL 鎸佷箙鍖栫殑瀹氭椂浠诲姟缂栨帓锛屾敮鎸佸伐鍏疯皟鐢ㄥ惊鐜?- **瀛?Agent**锛氶€掑綊瀛?Agent 鎵ц锛屾敮鎸佷笂涓嬫枃闅旂鍜屽祵濂椾簨浠舵祦閫忎紶
+- **娣卞害鎼滅储**锛氬杞悳绱?+ LLM 椹卞姩鐨勬煡璇㈡敼鍐?+ 缁撴灉鍚堟垚锛屾敮鎸佸瓙浜嬩欢瀹炴椂鎺ㄩ€?- **鍙鍖?*锛氳妭鐐瑰浘璋憋紙涓?Agent銆佸瓙 Agent銆佸伐鍏凤級瀹炴椂浜嬩欢鎬荤嚎锛孲SE 鎺ㄩ€?
+### 1.2 鏍稿績鑳藉姏鐭╅樀
+
+| 鑳藉姏鍩?| 瀹㈡埛绔疄鐜?| 鏈嶅姟鍣ㄥ疄鐜?| 澶囨敞 |
 |--------|-----------|-----------|------|
-| LLM 推理 | LM Studio（本地 fallback） | vLLM (Qwen3.6, 远程优先) | OpenAI 兼容 API |
-| 对话历史 | 内存 + 服务器持久化 | PostgreSQL + 内存降级 | 6 张表 |
-| 长期记忆 | ChromaDB 本地副本 | ChromaDB 主存储 + 同步 | bge-m3, 1024 维 |
+| LLM 鎺ㄧ悊 | LM Studio锛堟湰鍦?fallback锛?| LM Studio (Qwen3.6, 杩滅▼浼樺厛) | OpenAI 鍏煎 API |
+| 瀵硅瘽鍘嗗彶 | 鍐呭瓨 + 鏈嶅姟鍣ㄦ寔涔呭寲 | PostgreSQL + 鍐呭瓨闄嶇骇 | 6 寮犺〃 |
+| 闀挎湡璁板繂 | ChromaDB 鏈湴鍓湰 | ChromaDB 涓诲瓨鍌?+ 鍚屾 | bge-m3, 1024 缁?|
 | STT | faster-whisper (base) | faster-whisper (base) | int8 / CPU |
-| TTS | ChatTTS (CPU) | — | seed=42, speed=1.0 |
-| 唤醒词 | VAD + Whisper | — | 7 个唤醒词变体 |
-| MCP 工具 | desktop_action_server (4 工具) | mcp_proxy (12 schema) | 共 17 工具 |
-| 3D 渲染 | Three.js / UE5 | — | 双后端 |
-| 搜索 | 转发 | SearXNG (8888) | Bing/百度 |
-| OSINT | — | SENTINEL-OSINT (8005-8008) | 5 阶段 |
-| 数据库 | SQLite（本地） | PostgreSQL + ChromaDB | 6 表 |
-| 部署 | Windows 安装包 | SSH 管道并行上传 | 16 并发 |
+| TTS | ChatTTS (CPU) | ChatTTS (CPU) | seed=42, speed=1.0 |
+| 鍞ら啋璇?| VAD + Whisper | 鈥?| 7 涓敜閱掕瘝鍙樹綋 |
+| MCP 宸ュ叿 | desktop_action_server (34 宸ュ叿) | mcp_proxy (23 schema) | 鍏?35 宸ュ叿 |
+| 3D 娓叉煋 | Three.js / UE5 | 鈥?| 鍙屽悗绔?|
+| 鎼滅储 | 杞彂 | SearXNG (8888) | Bing/鐧惧害/Brave |
+| OSINT | 鈥?| SENTINEL-OSINT (8003-8008) | 5 闃舵 |
+| 鏁版嵁搴?| SQLite锛堟湰鍦帮級 | PostgreSQL + ChromaDB | 7 琛?|
+| 閮ㄧ讲 | Windows 瀹夎鍖?| SSH 绠￠亾骞惰涓婁紶 | 16 骞跺彂 |
+| 浠诲姟缂栨帓 | 杞彂 | PostgreSQL 鎸佷箙鍖?+ 璋冨害鍣?| 宸ュ叿璋冪敤寰幆 |
+| 瀛?Agent | 杞彂 | 閫掑綊鎵ц + 涓婁笅鏂囬殧绂?| 宓屽浜嬩欢娴?|
+| 娣卞害鎼滅储 | 杞彂 | 澶氳疆鎼滅储 + LLM 鍚堟垚 | 鐙珛 messages |
+| 鍙鍖?| 杞彂 | 浜嬩欢鎬荤嚎 + SSE | 鑺傜偣鍥捐氨 |
+| 浜戠洏 | 杞彂 | zstd-22 鍘嬬缉瀛樺偍 | 娴佸紡涓婁紶/涓嬭浇 |
+| LangGraph | 杞彂 | ReAct Agent + SqliteSaver | 浜哄湪鍥炶矾 |
+| 鏂囨。瑙ｆ瀽 | 鏈湴 + 鏈嶅姟鍣ㄦ贩鍚?| docling/MinerU/pypdfium2 | 澶氱骇 fallback |
+| UI-TARS | 鎴浘+鎵ц | GPU 鎺ㄧ悊 | 娣峰悎鏋舵瀯 |
+| Claude Code | cc-haha CLI | 妯″瀷璋冨害缈昏瘧灞?| Qwythos 妯″瀷 |
+| OpenClaw | CLI 瀛愯繘绋?| CLI 瀛愯繘绋?| 澶氭笭閬撶綉鍏?|
+| Browser-Use | 瀛愯繘绋嬮殧绂?| 鈥?| Playwright |
+| 闊充箰 | Go 鍚庣 + Electron | 鈥?| 14 宸ュ叿 |
 
-### 1.3 代码规模
+### 1.3 浠ｇ爜瑙勬ā
 
-经 `Get-Content | Measure-Object` 严格统计的关键文件行数：
+缁?`Get-Content | Measure-Object` 涓ユ牸缁熻鐨勫叧閿枃浠惰鏁帮細
 
-| 文件 | 行数 | 用途 |
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
 |------|------|------|
-| `legacy/chat.js` | 2522 | 前端聊天 UI（8 种 SSE 事件） |
-| `legacy/backend/llm/ollama_client.py` | 1444 | 客户端 LLM 客户端 + 上下文压缩 |
-| `legacy/main.js` | 1446 | Electron 主进程（6 类窗口 + TaskManager） |
-| `legacy/launcher/launcher.cpp` | 1343 | C++ 启动器（单实例 + 进度窗口） |
-| `legacy/server/deploy.py` | 1008 | SSH 并行部署（16 并发） |
-| `legacy/intro.js` | 971 | 项目介绍页（Treemap 可视化） |
-| `legacy/backend/mcp/desktop_action_server.py` | 841 | MCP 工具服务器（17 工具） |
-| `legacy/server/backend/llm/client.py` | 813 | 服务器 LLM 客户端（无状态） |
-| `legacy/backend/stats/code_stats.py` | 826 | 代码统计（scc + lizard） |
-| `legacy/renderer.js` | 763 | Three.js 渲染（12 动作） |
-| `legacy/server/backend/sentinel/supervisor.py` | 559 | SENTINEL 5 阶段流程 |
-| `legacy/backend/mcp_ws_client.py` | 525 | MCP WebSocket 客户端（HMAC） |
-| `legacy/server/backend/sentinel/tool_wrappers.py` | 486 | SENTINEL 6 个工具 |
-| `legacy/server/backend/sentinel/sub_agents.py` | 478 | SENTINEL 5 个 Agent |
-| `legacy/server/backend/chat/router.py` | 450 | 服务器聊天路由（6 端点） |
-| `legacy/backend/proxy.py` | 420 | ServerProxy（连接池 + 断路器） |
-| `legacy/server/backend/mcp_proxy/router.py` | 419 | MCP 代理路由（12 工具 schema） |
-| `legacy/backend/main.py` | 1533 | 客户端后端主入口（52 路由） |
-| `legacy/server/backend/sentinel/router.py` | 361 | SENTINEL 路由（13 端点） |
-| `legacy/monitor.js` | 364 | 系统监控 UI |
-| `legacy/backend/config.py` | 292 | 客户端配置（11 类） |
-| `legacy/server/backend/mcp_proxy/websocket_manager.py` | 292 | WS 连接管理器 |
-| `legacy/server/backend/model_manager.py` | 276 | LM Studio 生命周期 |
-| `legacy/server/backend/storage/postgres.py` | 309 | PostgreSQL 连接池 + 断路器 |
-| `legacy/server/backend/chat/history.py` | 333 | 历史管理（内存降级） |
-| `legacy/server/backend/main.py` | 403 | 服务器主入口（11 路由挂载） |
-| `legacy/settings.js` | 345 | 设置面板 UI |
-| `legacy/server/backend/llm/stream_parser.py` | 155 | SSE 思考流解析状态机 |
-| `legacy/server/backend/config.py` | 160 | 服务器配置 |
-| `legacy/server/backend/storage/schema.sql` | 81 | 6 张表定义 |
+| `legacy/backend/stats/code_stats.py` | 1243 | 浠ｇ爜缁熻锛坰cc + lizard + SHA1 鍘婚噸锛?|
+| `legacy/backend/mcp/claude_code_tool.py` | 1432 | Claude Code 宸ュ叿锛? 宸ュ叿锛?|
+| `legacy/backend/llm/ollama_client.py` | 1478 | 瀹㈡埛绔?LLM 瀹㈡埛绔?+ 涓婁笅鏂囧帇缂?|
+| `legacy/backend/main.py` | 2629 | 瀹㈡埛绔悗绔富鍏ュ彛锛?2+ 璺敱锛?|
+| `legacy/backend/mcp/desktop_action_server.py` | 1022 | MCP 宸ュ叿鏈嶅姟鍣紙34 宸ュ叿锛?|
+| `legacy/backend/mcp/music_tools.py` | 1188 | 闊充箰宸ュ叿锛?4 宸ュ叿锛?|
+| `legacy/backend/mcp/file_tools.py` | 1411 | 鏂囦欢鎿嶄綔宸ュ叿锛? 宸ュ叿锛?|
+| `legacy/backend/mcp/browser_use_tool.py` | 738 | 娴忚鍣ㄨ嚜鍔ㄥ寲锛? 宸ュ叿锛?|
+| `legacy/backend/mcp/ui_tars_executor.py` | 651 | UI-TARS 鎵ц鍣?|
+| `legacy/backend/mcp_ws_client.py` | 617 | MCP WebSocket 瀹㈡埛绔紙HMAC锛?|
+| `legacy/backend/monitoring/system_monitor.py` | 562 | 绯荤粺鐩戞帶 |
+| `legacy/backend/openclaw_bridge.py` | 403 | OpenClaw 妗ユ帴 |
+| `legacy/backend/proxy.py` | 420 | ServerProxy锛堣繛鎺ユ睜 + 鏂矾鍣級 |
+| `legacy/backend/ue_bridge.py` | 306 | UE5/3D 娓叉煋妗ユ帴 |
+| `legacy/backend/config.py` | 347 | 瀹㈡埛绔厤缃紙11 绫伙級 |
+| `legacy/backend/metrics/token_speed_tracker.py` | 398 | Token 閫熷害杩借釜 |
+| `legacy/backend/wake_word/wake_detector.py` | 406 | 鍞ら啋璇嶆娴?|
+| `legacy/backend/memory/memory_manager.py` | 297 | 璁板繂绠＄悊 |
+| `legacy/backend/memory/vector_store.py` | 204 | ChromaDB 鍚戦噺瀛樺偍 |
+| `legacy/backend/memory/embedding_helper.py` | 152 | BAAI/bge-m3 宓屽叆 |
+| `server/backend/chat/router.py` | 1363 | 鏈嶅姟鍣ㄨ亰澶╄矾鐢憋紙6 绔偣锛?|
+| `server/backend/llm/client.py` | 1137 | 鏈嶅姟鍣?LLM 瀹㈡埛绔紙鏃犵姸鎬侊級 |
+| `server/backend/mcp_proxy/router.py` | 1126 | MCP 浠ｇ悊璺敱锛?3 宸ュ叿 schema锛?|
+| `server/backend/search/deep_search.py` | 1282 | 娣卞害鎼滅储缂栨帓 |
+| `server/backend/search/searxng_client.py` | 567 | SearXNG 瀹㈡埛绔?|
+| `server/backend/model_manager.py` | 974 | LM Studio 鐢熷懡鍛ㄦ湡 |
+| `server/backend/langgraph_integration/tool_dispatcher.py` | 777 | 宸ュ叿璋冨害鍣?|
+| `server/backend/tasks/orchestrator.py` | 641 | 浠诲姟缂栨帓鍣?|
+| `server/backend/storage/postgres.py` | 600+ | PostgreSQL 杩炴帴姹?|
+| `server/backend/visualization/event_bus.py` | 580 | 鍙鍖栦簨浠舵€荤嚎 |
+| `server/backend/main.py` | 555 | 鏈嶅姟鍣ㄤ富鍏ュ彛锛?4 璺敱鎸傝浇锛?|
+| `server/backend/config.py` | 260 | 鏈嶅姟鍣ㄩ厤缃?|
+| `server/backend/hybrid/router.py` | 486 | 娣峰悎鏋舵瀯璺敱 |
+| `server/backend/cloud_drive/storage.py` | 455 | 浜戠洏瀛樺偍锛坺std-22锛?|
+| `server/backend/openclaw/bridge.py` | 386 | OpenClaw 妗ユ帴 |
+| `server/backend/storage/schema.sql` | 103 | 7 寮犺〃瀹氫箟 |
+| `server/backend/llm/stream_parser.py` | 155 | SSE 鎬濊€冩祦瑙ｆ瀽鐘舵€佹満 |
 
-合计核心源码约 **27000+ 行**（不含 UE5 C++、HTML、CSS、依赖库）。
+鍚堣鏍稿績婧愮爜绾?**35000+ 琛?*锛堜笉鍚?UE5 C++銆丠TML銆丆SS銆佷緷璧栧簱锛夈€?
+### 1.4 璁捐鍝插
 
-### 1.4 设计哲学
-
-1. **客户端精简，服务器承担**：所有重计算（LLM/记忆/STT/搜索/OSINT）迁移到 Linux 服务器，客户端仅保留本地代理 + MCP 工具 + 渲染 + 音频
-2. **远程优先，本地兜底**：LM Studio 客户端优先调用远程 vLLM，连不上时自动回退本地 LM Studio（`remote_first=True`）
-3. **原子操作 + 断路器 + 4 级降级**：所有关键 IO 走 `atomic_write`，所有外部调用包裹断路器，失败按 4 级降级（NORMAL → WARNING → DEGRADED → EMERGENCY）
-4. **迁移友好**：所有路径基于 `Path(__file__).resolve().parent.parent`，不使用绝对路径，整个 `legacy/` 目录可整体迁移
-5. **日志详尽**：3 文件轮转（pet_ai.log 5MB×5 + error.log + crash.log），每功能模块独立 logger
-6. **HMAC 签名 + 时间戳防重放**：MCP WebSocket 通信使用 HMAC-SHA256 签名，±60 秒时间戳容差，call_id 去重
+1. **瀹㈡埛绔簿绠€锛屾湇鍔″櫒鎵挎媴**锛氭墍鏈夐噸璁＄畻锛圠LM/璁板繂/STT/鎼滅储/OSINT锛夎縼绉诲埌 Linux 鏈嶅姟鍣紝瀹㈡埛绔粎淇濈暀鏈湴浠ｇ悊 + MCP 宸ュ叿 + 娓叉煋 + 闊抽
+2. **杩滅▼浼樺厛锛屾湰鍦板厹搴?*锛歀M Studio 瀹㈡埛绔紭鍏堣皟鐢ㄨ繙绋嬬粺涓€鍚庣锛岃繛涓嶄笂鏃惰嚜鍔ㄥ洖閫€鏈湴 LM Studio锛? 鍒嗛挓寮哄埗鏈湴妯″紡閬垮厤鍙嶅鎺㈡祴锛?3. **鍘熷瓙鎿嶄綔 + 鏂矾鍣?+ 4 绾ч檷绾?*锛氭墍鏈夊叧閿?IO 璧?`atomic_write`锛屾墍鏈夊閮ㄨ皟鐢ㄥ寘瑁规柇璺櫒锛屽け璐ユ寜 4 绾ч檷绾э紙NORMAL 鈫?DEGRADED 鈫?CRITICAL 鈫?OFFLINE锛?4. **杩佺Щ鍙嬪ソ**锛氭墍鏈夎矾寰勫熀浜?`Path(__file__).resolve().parent.parent`锛屼笉浣跨敤缁濆璺緞锛屾暣涓?`legacy/` 鐩綍鍙暣浣撹縼绉?5. **鏃ュ織璇﹀敖**锛? 鏂囦欢杞浆锛坧et_ai.log 5MB脳5 + error.log + crash.log锛夛紝姣忓姛鑳芥ā鍧楃嫭绔?logger锛岀涓夋柟搴撻檷鍣?6. **HMAC 绛惧悕 + 鏃堕棿鎴抽槻閲嶆斁**锛歁CP WebSocket 閫氫俊浣跨敤 HMAC-SHA256 绛惧悕锛屄?0 绉掓椂闂存埑瀹瑰樊锛宍hmac.compare_digest` 甯搁噺鏃堕棿姣旇緝闃叉椂搴忔敾鍑?7. **涓婁笅鏂囬殧绂?*锛氫富瀵硅瘽銆佹繁搴︽悳绱€佸畾鏃朵换鍔°€佸瓙 Agent 鍚勮嚜缁存姢鐙珛 messages 鏁扮粍锛屼簰涓嶆薄鏌?8. **鍗?slot 妯″瀷璋冨害**锛歀M Studio `parallel=1`锛岄€氳繃 `chat_activity` 鍗忚皟涓诲璇濅笌瀹氭椂浠诲姟璧勬簮绔炰簤
+9. **瀛愯繘绋嬮殧绂?*锛歁CP Server銆乥rowser-use runner銆乨ocument_parser銆丱fficeCLI銆乧c-haha 鍏ㄩ儴鐙珛瀛愯繘绋嬶紝宕╂簝涓嶅奖鍝嶄富杩涚▼
+10. **SSE 棣栧抚绔嬪嵆鍙嶉**锛氭湰鍦?fallback 娴佸紡鍝嶅簲鍦ㄧ敓鎴愬櫒寮€澶寸珛鍗?yield 鐘舵€佸抚锛岄伩鍏嶇敤鎴峰湪妯″瀷棣?token 鐢熸垚鍓嶉暱鏃堕棿鏃犲搷搴?11. **Windows 瀛愯繘绋嬬獥鍙ｉ殣钘?*锛氭墍鏈?subprocess 璋冪敤鍦?Windows 涓嬩娇鐢?`STARTUPINFO` + `CREATE_NO_WINDOW` 閬垮厤寮瑰嚭榛戠獥
+12. **HF 闀滃儚棰勮缃?*锛歸hisper_engine 鍜?embedding_helper 鍦?import 鍓嶈缃?`HF_ENDPOINT=https://hf-mirror.com`锛堝浗鍐呯敤鎴峰弸濂斤級
+13. **浼橀泤闄嶇骇**锛氱郴缁熺洃鎺т緷璧栫己澶辨椂杩斿洖鍙敤閮ㄥ垎锛涜蹇嗘彁鍙栧け璐ユ椂鎶ュ憡闄嶇骇浣嗕笉褰卞搷瀵硅瘽锛涙枃妗ｈВ鏋愬绾?fallback
 
 ---
 
-## 2. 整体架构图
-
-### 2.1 进程拓扑
+## 2. 鏁翠綋鏋舵瀯鍥?
+### 2.1 杩涚▼鎷撴墤
 
 ```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                       Windows 客户端（用户机器）                          │
-│                                                                         │
-│  ┌──────────────┐   ┌──────────────┐   ┌──────────────────────────┐  │
-│  │ PetFox       │   │ Electron     │   │ Python Backend (8001)    │  │
-│  │ Launcher     │──▶│ main.js      │──▶│ FastAPI + uvicorn        │  │
-│  │ (C++/Win32)  │   │ (1446 lines) │   │ (1533 lines, 52 routes)  │  │
-│  │ (1343 lines) │   └──────┬───────┘   └─────────┬────────────────┘  │
-│  └──────────────┘          │                      │                   │
-│         │                  │                      │                   │
-│         │                  ▼                      ▼                   │
-│         │     ┌────────────────────┐  ┌────────────────────────┐     │
-│         │     │ Renderer Window    │  │ MCP WS Client (525)    │     │
-│         │     │ Three.js + .bbmodel│  │ HMAC + 重连            │     │
-│         │     │ (763 lines)        │  └─────────┬──────────────┘     │
-│         │     └────────────────────┘            │                    │
-│         │                                       │                    │
-│         │     ┌────────────────────┐            │                    │
-│         │     │ Chat Window        │            │                    │
-│         │     │ (chat.js 2522)     │◀───────────┘                    │
-│         │     │ SSE 8 事件         │                                 │
-│         │     └────────────────────┘                                 │
-│         │                                                             │
-│         │     ┌────────────────────────────────────────────────┐    │
-│         │     │ Desktop Action Server (子进程, JSON-RPC)        │    │
-│         │     │ 17 MCP 工具 (841 lines)                         │    │
-│         │     └────────────────────────────────────────────────┘    │
-│         │                                                             │
-│         │     ┌────────────────────────────────────────────────┐    │
-│         │     │ ServerProxy (httpx 连接池 + 断路器 + 降级)      │    │
-│         │     │ max_keepalive=20, max_connections=50            │    │
-│         │     └─────────────────────────┬──────────────────────┘    │
-│         │                               │                            │
-└─────────┼───────────────────────────────┼────────────────────────────┘
-          │                               │
-          │ HTTPS / SSE / WebSocket       │
-          │                               │
-┌─────────▼───────────────────────────────▼────────────────────────────┐
-│                  Linux 服务器（XXX.XX.XX.XX:9000）                     │
-│                                                                       │
-│  ┌──────────────────────────────────────────────────────────────┐  │
-│  │ FastAPI Main (403 lines, 11 路由挂载)                         │  │
-│  │  ├─ /chat        → chat/router.py (450, 6 endpoints)          │  │
-│  │  ├─ /mcp         → mcp_proxy/router.py (419, 12 tools)        │  │
-│  │  ├─ /memory      → memory/ (7 endpoints)                      │  │
-│  │  ├─ /sentinel    → sentinel/router.py (361, 13 endpoints)     │  │
-│  │  ├─ /auth        → api_key.py                                 │  │
-│  │  └─ EthicalGuardrailMiddleware (346)                          │  │
-│  └──────────────────────────────────────────────────────────────┘  │
-│                                                                       │
-│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐  │
-│  │ LM Studio 12345  │  │ SearXNG 8888     │  │ PostgreSQL 5432  │  │
-│  │ qwen3.6@iq4_xs   │  │ Bing/百度        │  │ 6 表             │  │
-│  └──────────────────┘  └──────────────────┘  └──────────────────┘  │
-│                                                                       │
-│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐  │
-│  │ ChromaDB         │  │ Redis 6379       │  │ Neo4j 7687       │  │
-│  │ bge-m3, 1024 维  │  │ GPU 互斥锁       │  │ Person 图谱      │  │
-│  └──────────────────┘  └──────────────────┘  └──────────────────┘  │
-│                                                                       │
-│  ┌──────────────────────────────────────────────────────────────┐  │
-│  │ SENTINEL-OSINT (端口 8003-8008)                              │  │
-│  │  ├─ MCP Tool Server 8003 (8 OSINT 工具)                      │  │
-│  │  ├─ Writer LLM 8005 (Qwen3-32B GPU)                          │  │
-│  │  ├─ Supervisor LLM 8006 (Qwen3-14B CPU)                      │  │
-│  │  ├─ Worker LLM 8007 (Qwen3-8B CPU)                           │  │
-│  │  └─ VL LLM 8008 (Qwen3-VL-8B GPU)                            │  │
-│  └──────────────────────────────────────────────────────────────┘  │
-│                                                                       │
-│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐  │
-│  │ dump-hub 8001    │  │ Leaky 8002       │  │ CompreFace 3300  │  │
-│  │ 泄露库查询       │  │ 泄露库查询       │  │ 人脸识别         │  │
-│  └──────────────────┘  └──────────────────┘  └──────────────────┘  │
-│                                                                       │
-│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐  │
-│  │ Whisper 8100     │  │ CLIP 8101        │  │ SpiderFoot 5001  │  │
-│  │ STT              │  │ 图像嵌入         │  │ OSINT 自动化     │  │
-│  └──────────────────┘  └──────────────────┘  └──────────────────┘  │
-└───────────────────────────────────────────────────────────────────────┘
-```
+鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?鈹?                      Windows 瀹㈡埛绔紙鐢ㄦ埛鏈哄櫒锛?                         鈹?鈹?                                                                        鈹?鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?  鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?  鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹? 鈹?PetFox       鈹?  鈹?Electron     鈹?  鈹?Python Backend (8001)    鈹? 鈹?鈹? 鈹?Launcher     鈹傗攢鈹€鈻垛攤 main.js      鈹傗攢鈹€鈻垛攤 FastAPI + uvicorn        鈹? 鈹?鈹? 鈹?(C++/Win32)  鈹?  鈹?(1998 lines) 鈹?  鈹?(2629 lines, 52+ routes) 鈹? 鈹?鈹? 鈹?(1343 lines) 鈹?  鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹攢鈹€鈹€鈹€鈹€鈹€鈹€鈹?  鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?         鈹?                     鈹?                  鈹?鈹?        鈹?                 鈹?                     鈹?                  鈹?鈹?        鈹?                 鈻?                     鈻?                  鈹?鈹?        鈹?    鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?    鈹?鈹?        鈹?    鈹?Renderer Window    鈹? 鈹?MCP WS Client (617)    鈹?    鈹?鈹?        鈹?    鈹?Three.js + .bbmodel鈹? 鈹?HMAC + 閲嶈繛 + 蹇冭烦     鈹?    鈹?鈹?        鈹?    鈹?(832 lines)        鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?    鈹?鈹?        鈹?    鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?           鈹?                   鈹?鈹?        鈹?                                      鈹?                   鈹?鈹?        鈹?    鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?           鈹?                   鈹?鈹?        鈹?    鈹?Chat Window        鈹?           鈹?                   鈹?鈹?        鈹?    鈹?(chat.js 2522)     鈹傗梹鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?                   鈹?鈹?        鈹?    鈹?SSE 8+ 浜嬩欢        鈹?                                鈹?鈹?        鈹?    鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?                                鈹?鈹?        鈹?                                                            鈹?鈹?        鈹?    鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?   鈹?鈹?        鈹?    鈹?Desktop Action Server (瀛愯繘绋? JSON-RPC)        鈹?   鈹?鈹?        鈹?    鈹?34 MCP 宸ュ叿 (1022 lines)                        鈹?   鈹?鈹?        鈹?    鈹?鈹溾攢 screenshot / execute_action / execute_command鈹?   鈹?鈹?        鈹?    鈹?鈹溾攢 read_file / list_directory / create_file ... 鈹?   鈹?鈹?        鈹?    鈹?鈹溾攢 claude_create_session / claude_send_message..鈹?   鈹?鈹?        鈹?    鈹?鈹溾攢 browser_use_run_task / browser_use_quick_*   鈹?   鈹?鈹?        鈹?    鈹?鈹溾攢 search_music / play_music / stop_music ...   鈹?   鈹?鈹?        鈹?    鈹?鈹溾攢 parse_document / office_cli                  鈹?   鈹?鈹?        鈹?    鈹?鈹斺攢 openclaw_chat                                 鈹?   鈹?鈹?        鈹?    鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?   鈹?鈹?        鈹?                                                            鈹?鈹?        鈹?    鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?   鈹?鈹?        鈹?    鈹?ServerProxy (httpx 杩炴帴姹?+ 鏂矾鍣?+ 闄嶇骇)      鈹?   鈹?鈹?        鈹?    鈹?max_keepalive=20, max_connections=50            鈹?   鈹?鈹?        鈹?    鈹?鏂矾鍣? 5 娆″け璐?鈫?60s 鐔旀柇 鈫?鍗婂紑璇曟帰          鈹?   鈹?鈹?        鈹?    鈹?鍋ュ悍妫€鏌? 5s 缂撳瓨, 5s 瓒呮椂                      鈹?   鈹?鈹?        鈹?    鈹?鏈湴 fallback: 5 鍒嗛挓寮哄埗鏈湴                    鈹?   鈹?鈹?        鈹?    鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?   鈹?鈹?        鈹?                              鈹?                           鈹?鈹?        鈹?    鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?   鈹?                           鈹?鈹?        鈹?    鈹?Local LLM Fallback 鈹?   鈹?                           鈹?鈹?        鈹?    鈹?LM Studio 12345    鈹?   鈹?                           鈹?鈹?        鈹?    鈹?Qwen3 VL 4B        鈹?   鈹?                           鈹?鈹?        鈹?    鈹?ctx=128000, Q8_0   鈹?   鈹?                           鈹?鈹?        鈹?    鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?   鈹?                           鈹?鈹?        鈹?                              鈹?                           鈹?鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹尖攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹尖攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?          鈹?                              鈹?          鈹?HTTPS / SSE / WebSocket       鈹?          鈹?                              鈹?鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈻尖攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈻尖攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?鈹?                 Linux 鏈嶅姟鍣紙xx.xx.xx.xx:9000锛?                    鈹?鈹?                                                                      鈹?鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹? 鈹?FastAPI Main (555 lines, 14 璺敱鎸傝浇)                         鈹? 鈹?鈹? 鈹? 鈹溾攢 /chat        鈫?chat/router.py (1363, 6 endpoints)         鈹? 鈹?鈹? 鈹? 鈹溾攢 /mcp         鈫?mcp_proxy/router.py (1126, 23 tools)       鈹? 鈹?鈹? 鈹? 鈹溾攢 /memory      鈫?memory/ (7 endpoints)                      鈹? 鈹?鈹? 鈹? 鈹溾攢 /search      鈫?search/ (deep_search 1282 + searxng 567)   鈹? 鈹?鈹? 鈹? 鈹溾攢 /tasks       鈫?tasks/ (orchestrator 641 + scheduler)      鈹? 鈹?鈹? 鈹? 鈹溾攢 /sentinel    鈫?sentinel/router.py (361, 13 endpoints)     鈹? 鈹?鈹? 鈹? 鈹溾攢 /hybrid      鈫?hybrid/router.py (486, UI-TARS + 鏂囨。瑙ｆ瀽)  鈹? 鈹?鈹? 鈹? 鈹溾攢 /langgraph   鈫?langgraph/ (777 + 243 + 283)               鈹? 鈹?鈹? 鈹? 鈹溾攢 /visualization 鈫?visualization/ (580 + 115)               鈹? 鈹?鈹? 鈹? 鈹溾攢 /cloud_drive 鈫?cloud_drive/ (172 + 455)                   鈹? 鈹?鈹? 鈹? 鈹溾攢 /openclaw    鈫?openclaw/ (386 + 143)                      鈹? 鈹?鈹? 鈹? 鈹溾攢 /auth        鈫?api_key.py (68)                            鈹? 鈹?鈹? 鈹? 鈹溾攢 /stt         鈫?stt/ (181 + 105)                           鈹? 鈹?鈹? 鈹? 鈹溾攢 /tts         鈫?tts/ (208 + 170)                           鈹? 鈹?鈹? 鈹? 鈹溾攢 /prompts     鈫?prompts/                                   鈹? 鈹?鈹? 鈹? 鈹溾攢 /metrics     鈫?metrics/                                   鈹? 鈹?鈹? 鈹? 鈹溾攢 /monitor     鈫?monitoring/                                鈹? 鈹?鈹? 鈹? 鈹斺攢 APIKeyMiddleware (缁熶竴鏍￠獙 X-API-Key)                     鈹? 鈹?鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹?                                                                      鈹?鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹? 鈹?LM Studio 1234   鈹? 鈹?SearXNG 8888     鈹? 鈹?PostgreSQL 5432  鈹? 鈹?鈹? 鈹?qwen3.6@iq4_xs   鈹? 鈹?Bing/鐧惧害/Brave  鈹? 鈹?7 琛?            鈹? 鈹?鈹? 鈹?ctx=262144       鈹? 鈹?绂佺敤 sogou/360   鈹? 鈹?+ 鏂矾鍣?        鈹? 鈹?鈹? 鈹?ttl=6048800      鈹? 鈹?                 鈹? 鈹?                 鈹? 鈹?鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹?                                                                      鈹?鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹? 鈹?ChromaDB         鈹? 鈹?SQLite           鈹? 鈹?zstd-22          鈹? 鈹?鈹? 鈹?bge-m3, 1024 缁? 鈹? 鈹?LangGraph        鈹? 鈹?浜戠洏瀛樺偍         鈹? 鈹?鈹? 鈹?cosine 鐩镐技搴?   鈹? 鈹?妫€鏌ョ偣           鈹? 鈹?/root/cloud_drive鈹? 鈹?鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹?                                                                      鈹?鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹? 鈹?SENTINEL-OSINT (绔彛 8003-8008)                              鈹? 鈹?鈹? 鈹? 鈹溾攢 MCP Tool Server 8003 (8 OSINT 宸ュ叿)                      鈹? 鈹?鈹? 鈹? 鈹溾攢 Writer LLM 8005 (Qwen3-32B GPU)                          鈹? 鈹?鈹? 鈹? 鈹溾攢 Supervisor LLM 8006 (Qwen3-14B CPU)                      鈹? 鈹?鈹? 鈹? 鈹溾攢 Worker LLM 8007 (Qwen3-8B CPU)                           鈹? 鈹?鈹? 鈹? 鈹斺攢 VL LLM 8008 (Qwen3-VL-8B GPU)                            鈹? 鈹?鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹?                                                                      鈹?鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹? 鈹?dump-hub 8001    鈹? 鈹?Leaky 8002       鈹? 鈹?CompreFace 3300  鈹? 鈹?鈹? 鈹?娉勯湶搴撴煡璇?      鈹? 鈹?娉勯湶搴撴煡璇?      鈹? 鈹?浜鸿劯璇嗗埆         鈹? 鈹?鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹?                                                                      鈹?鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹? 鈹?Whisper 8100     鈹? 鈹?CLIP 8101        鈹? 鈹?SpiderFoot 5001  鈹? 鈹?鈹? 鈹?STT              鈹? 鈹?鍥惧儚宓屽叆         鈹? 鈹?OSINT 鑷姩鍖?    鈹? 鈹?鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹?鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?```
 
-### 2.2 进程清单
+### 2.2 杩涚▼娓呭崟
 
-#### 客户端进程
-
-| 进程名 | 可执行 | 端口 | 职责 |
+#### 瀹㈡埛绔繘绋?
+| 杩涚▼鍚?| 鍙墽琛?| 绔彛 | 鑱岃矗 |
 |--------|--------|------|------|
-| `DesktopPetLauncher.exe` | C++ 编译产物 | — | 单实例启动器，按顺序拉起服务 |
-| `electron.exe` | Electron | — | 主进程，管理 6 类窗口 |
-| `python.exe`（后端） | `legacy/backend/main.py` | 8001 | FastAPI 后端 + MCP 客户端 |
-| `python.exe`（MCP 子进程） | `desktop_action_server.py` | stdin/stdout | JSON-RPC over stdio |
-| `LM Studio.exe`（可选） | 第三方 | 12345 | 本地 LLM 推理（fallback） |
+| `DesktopPetLauncher.exe` | C++ 缂栬瘧浜х墿 | 鈥?| 鍗曞疄渚嬪惎鍔ㄥ櫒锛屾寜椤哄簭鎷夎捣鏈嶅姟 |
+| `electron.exe` | Electron | 鈥?| 涓昏繘绋嬶紝绠＄悊 6 绫荤獥鍙?|
+| `python.exe`锛堝悗绔級 | `legacy/backend/main.py` | 8001 | FastAPI 鍚庣 + MCP 瀹㈡埛绔?|
+| `python.exe`锛圡CP 瀛愯繘绋嬶級 | `desktop_action_server.py` | stdin/stdout | JSON-RPC over stdio |
+| `LM Studio.exe`锛堝彲閫夛級 | 绗笁鏂?| 12345 | 鏈湴 LLM 鎺ㄧ悊锛坒allback锛?|
+| `go-music-dl.exe`锛堝彲閫夛級 | Go 缂栬瘧浜х墿 | 9090 | 闊充箰鎼滅储/涓嬭浇鍚庣 |
+| `node.exe`锛圤penClaw锛屽彲閫夛級 | Node.js | 18789 | OpenClaw Gateway |
+| `UE5`锛堝彲閫夛級 | Unreal Engine | 鈥?| 3D 娓叉煋锛堥珮淇濈湡妯″紡锛?|
 
-#### 服务器进程
-
-| 服务 | 端口 | 职责 |
+#### 鏈嶅姟鍣ㄨ繘绋?
+| 鏈嶅姟 | 绔彛 | 鑱岃矗 |
 |------|------|------|
-| FastAPI 主后端 | 9000 | 所有 HTTP API 入口 |
-| LM Studio | 12345 | 本地 LLM 推理（与客户端共享端口） |
-| SearXNG | 8888 | 元搜索引擎 |
-| PostgreSQL | 5432 | 持久化（6 表） |
-| ChromaDB | — | 向量数据库（嵌入式） |
-| Redis | 6379 | GPU 互斥锁 + 限流 |
-| Neo4j | 7687 | Person 图谱 |
-| SENTINEL MCP Tool Server | 8003 | OSINT 工具服务 |
+| FastAPI 涓诲悗绔?| 9000 | 鎵€鏈?HTTP API 鍏ュ彛 |
+| LM Studio | 1234 | 鏈湴 LLM 鎺ㄧ悊锛坬wen3.6/ui-tars/qwythos锛?|
+| SearXNG | 8888 | 鍏冩悳绱㈠紩鎿?|
+| PostgreSQL | 5432 | 鎸佷箙鍖栵紙7 琛級 |
+| ChromaDB | 鈥?| 鍚戦噺鏁版嵁搴擄紙宓屽叆寮忥級 |
+| SQLite | 鈥?| LangGraph 妫€鏌ョ偣 |
+| SENTINEL MCP Tool Server | 8003 | OSINT 宸ュ叿鏈嶅姟 |
 | Writer LLM (vLLM) | 8005 | Qwen3-32B GPU |
 | Supervisor LLM (vLLM) | 8006 | Qwen3-14B CPU |
 | Worker LLM (vLLM) | 8007 | Qwen3-8B CPU |
 | VL LLM (vLLM) | 8008 | Qwen3-VL-8B GPU |
-| dump-hub | 8001 | 泄露库查询 |
-| Leaky | 8002 | 泄露库查询 |
-| CompreFace | 3300 | 人脸识别 |
-| Whisper | 8100 | STT 服务 |
-| CLIP | 8101 | 图像嵌入 |
-| SpiderFoot | 5001 | OSINT 自动化 |
-| FlareSolverr | 8191 | Cloudflare 绕过 |
+| dump-hub | 8001 | 娉勯湶搴撴煡璇?|
+| Leaky | 8002 | 娉勯湶搴撴煡璇?|
+| CompreFace | 3300 | 浜鸿劯璇嗗埆 |
+| Whisper | 8100 | STT 鏈嶅姟 |
+| CLIP | 8101 | 鍥惧儚宓屽叆 |
+| SpiderFoot | 5001 | OSINT 鑷姩鍖?|
+| FlareSolverr | 8191 | Cloudflare 缁曡繃 |
 
-### 2.3 单实例保护
+### 2.3 鍗曞疄渚嬩繚鎶?
+`launcher.cpp` 浣跨敤 Win32 `CreateMutexW(L"DesktopPetLauncherMutex")` 瀹炵幇鍗曞疄渚嬶細
 
-`launcher.cpp` 使用 Win32 `CreateMutexW(L"DesktopPetLauncherMutex")` 实现单实例：
-
-- 第一次启动：获取互斥量成功，正常进入 `StartAll()` 流程
-- 第二次启动：`GetLastError() == ERROR_ALREADY_EXISTS`，向已有窗口发送 `WM_RESTART_ALL` 自定义消息（让已运行实例重启所有服务），自身立即退出
-- `WM_RESTART_ALL` 处理：调用 `StopAll()` → `StartAll()`，确保平滑重启不丢进程
-
-### 2.4 端口分配总览表
-
-| 端口 | 服务 | 协议 | 部署位置 |
+- 绗竴娆″惎鍔細鑾峰彇浜掓枼閲忔垚鍔燂紝姝ｅ父杩涘叆 `StartAll()` 娴佺▼
+- 绗簩娆″惎鍔細`GetLastError() == ERROR_ALREADY_EXISTS`锛屽悜宸叉湁绐楀彛鍙戦€?`WM_RESTART_ALL` 鑷畾涔夋秷鎭紙璁╁凡杩愯瀹炰緥閲嶅惎鎵€鏈夋湇鍔★級锛岃嚜韬珛鍗抽€€鍑?- `WM_RESTART_ALL` 澶勭悊锛氳皟鐢?`StopAll()` 鈫?`StartAll()`锛岀‘淇濆钩婊戦噸鍚笉涓㈣繘绋?
+### 2.4 绔彛鍒嗛厤鎬昏琛?
+| 绔彛 | 鏈嶅姟 | 鍗忚 | 閮ㄧ讲浣嶇疆 |
 |------|------|------|---------|
-| 8001 | 客户端 Python 后端 | HTTP/WS | 客户端 |
-| 8001 | dump-hub（泄露库） | HTTP | 服务器（端口冲突，但分机部署） |
-| 8002 | Leaky（泄露库） | HTTP | 服务器 |
-| 8003 | SENTINEL MCP Tool Server | HTTP | 服务器 |
-| 8005 | Writer LLM (Qwen3-32B) | HTTP | 服务器 |
-| 8006 | Supervisor LLM (Qwen3-14B) | HTTP | 服务器 |
-| 8007 | Worker LLM (Qwen3-8B) | HTTP | 服务器 |
-| 8008 | VL LLM (Qwen3-VL-8B) | HTTP | 服务器 |
-| 8100 | Whisper STT | HTTP | 服务器 |
-| 8101 | CLIP 图像嵌入 | HTTP | 服务器 |
-| 8191 | FlareSolverr | HTTP | 服务器 |
-| 8888 | SearXNG | HTTP | 服务器 |
-| 9000 | FastAPI 主后端 | HTTP/WS | 服务器 |
-| 12345 | LM Studio | HTTP | 客户端 / 服务器 |
-| 3300 | CompreFace | HTTP | 服务器 |
-| 5001 | SpiderFoot | HTTP | 服务器 |
-| 5432 | PostgreSQL | TCP | 服务器 |
-| 6379 | Redis | TCP | 服务器 |
-| 7687 | Neo4j | Bolt | 服务器 |
-| 18789 | OpenClaw Gateway | HTTP/WS | 客户端 |
+| 8001 | 瀹㈡埛绔?Python 鍚庣 | HTTP/WS | 瀹㈡埛绔?|
+| 8001 | dump-hub锛堟硠闇插簱锛?| HTTP | 鏈嶅姟鍣紙绔彛鍐茬獊锛屼絾鍒嗘満閮ㄧ讲锛?|
+| 8002 | Leaky锛堟硠闇插簱锛?| HTTP | 鏈嶅姟鍣?|
+| 8003 | SENTINEL MCP Tool Server | HTTP | 鏈嶅姟鍣?|
+| 8005 | Writer LLM (Qwen3-32B) | HTTP | 鏈嶅姟鍣?|
+| 8006 | Supervisor LLM (Qwen3-14B) | HTTP | 鏈嶅姟鍣?|
+| 8007 | Worker LLM (Qwen3-8B) | HTTP | 鏈嶅姟鍣?|
+| 8008 | VL LLM (Qwen3-VL-8B) | HTTP | 鏈嶅姟鍣?|
+| 8100 | Whisper STT | HTTP | 鏈嶅姟鍣?|
+| 8101 | CLIP 鍥惧儚宓屽叆 | HTTP | 鏈嶅姟鍣?|
+| 8191 | FlareSolverr | HTTP | 鏈嶅姟鍣?|
+| 8888 | SearXNG | HTTP | 鏈嶅姟鍣?|
+| 9000 | FastAPI 涓诲悗绔?| HTTP/WS | 鏈嶅姟鍣?|
+| 1234 | LM Studio (鏈嶅姟鍣? | HTTP | 鏈嶅姟鍣?|
+| 12345 | LM Studio (瀹㈡埛绔?fallback) | HTTP | 瀹㈡埛绔?|
+| 3300 | CompreFace | HTTP | 鏈嶅姟鍣?|
+| 5001 | SpiderFoot | HTTP | 鏈嶅姟鍣?|
+| 5432 | PostgreSQL | TCP | 鏈嶅姟鍣?|
+| 6379 | Redis | TCP | 鏈嶅姟鍣?|
+| 7687 | Neo4j | Bolt | 鏈嶅姟鍣?|
+| 18789 | OpenClaw Gateway | HTTP/WS | 瀹㈡埛绔?|
+| 9090 | Go 闊充箰鍚庣 | HTTP | 瀹㈡埛绔?|
+| 9091 | Electron 鎾斁鎺у埗 | HTTP | 瀹㈡埛绔?|
+
+### 2.5 鐩綍缁撴瀯鎬昏
+
+```
+pet_ai/
+鈹溾攢鈹€ legacy/                          # 瀹㈡埛绔富鐩綍
+鈹?  鈹溾攢鈹€ backend/                     # Python 鍚庣
+鈹?  鈹?  鈹溾攢鈹€ main.py                  # 涓诲叆鍙ｏ紙2629 琛岋級
+鈹?  鈹?  鈹溾攢鈹€ config.py                # 閰嶇疆锛?47 琛岋級
+鈹?  鈹?  鈹溾攢鈹€ proxy.py                 # ServerProxy锛?20 琛岋級
+鈹?  鈹?  鈹溾攢鈹€ ue_bridge.py             # UE5 妗ユ帴锛?06 琛岋級
+鈹?  鈹?  鈹溾攢鈹€ mcp_ws_client.py         # MCP WS 瀹㈡埛绔紙617 琛岋級
+鈹?  鈹?  鈹溾攢鈹€ openclaw_bridge.py       # OpenClaw 妗ユ帴锛?03 琛岋級
+鈹?  鈹?  鈹溾攢鈹€ audio/                   # 闊抽褰曞埗/鎾斁
+鈹?  鈹?  鈹溾攢鈹€ llm/                     # LLM 瀹㈡埛绔?鈹?  鈹?  鈹溾攢鈹€ mcp/                     # MCP 宸ュ叿
+鈹?  鈹?  鈹溾攢鈹€ memory/                  # 璁板繂绯荤粺
+鈹?  鈹?  鈹溾攢鈹€ metrics/                 # 鎸囨爣杩借釜
+鈹?  鈹?  鈹溾攢鈹€ monitoring/              # 绯荤粺鐩戞帶
+鈹?  鈹?  鈹溾攢鈹€ prompts/                 # 绯荤粺鎻愮ず璇?鈹?  鈹?  鈹溾攢鈹€ safety/                  # 瀹夊叏妗嗘灦
+鈹?  鈹?  鈹溾攢鈹€ skill/                   # 鎶€鑳藉姞杞?鈹?  鈹?  鈹溾攢鈹€ stats/                   # 浠ｇ爜缁熻
+鈹?  鈹?  鈹溾攢鈹€ storage/                 # 鍘嗗彶瀛樺偍
+鈹?  鈹?  鈹溾攢鈹€ stt/                     # 璇煶璇嗗埆
+鈹?  鈹?  鈹溾攢鈹€ tts/                     # 璇煶鍚堟垚
+鈹?  鈹?  鈹溾攢鈹€ wake_word/               # 鍞ら啋璇?鈹?  鈹?  鈹斺攢鈹€ data/                    # 鏁版嵁鐩綍
+鈹?  鈹溾攢鈹€ frontend/                    # 鍏变韩 UI 缁勪欢
+鈹?  鈹溾攢鈹€ launcher/                    # C++ 鍚姩鍣?鈹?  鈹溾攢鈹€ new_studio/                  # 鎵╁睍杞欢闈㈡澘
+鈹?  鈹溾攢鈹€ main.js                      # Electron 涓昏繘绋?鈹?  鈹溾攢鈹€ chat.js                      # 鑱婂ぉ UI
+鈹?  鈹溾攢鈹€ renderer.js                  # Three.js 娓叉煋
+鈹?  鈹溾攢鈹€ voice.js                     # 璇煶 UI
+鈹?  鈹溾攢鈹€ settings.js                  # 璁剧疆 UI
+鈹?  鈹溾攢鈹€ monitor.js                   # 鐩戞帶 UI
+鈹?  鈹溾攢鈹€ intro.js                     # 浠嬬粛椤?鈹?  鈹溾攢鈹€ IDENTITY.md                  # 韬唤璁惧畾
+鈹?  鈹溾攢鈹€ NOTES.md                     # 瑙勫垯绗旇
+鈹?  鈹斺攢鈹€ skill/                       # 鎶€鑳芥枃浠?鈹溾攢鈹€ server/                          # 鏈嶅姟鍣ㄧ
+鈹?  鈹溾攢鈹€ backend/                     # FastAPI 鍚庣
+鈹?  鈹?  鈹溾攢鈹€ main.py                  # 涓诲叆鍙ｏ紙555 琛岋級
+鈹?  鈹?  鈹溾攢鈹€ config.py                # 閰嶇疆锛?60 琛岋級
+鈹?  鈹?  鈹溾攢鈹€ model_manager.py         # 妯″瀷绠＄悊锛?74 琛岋級
+鈹?  鈹?  鈹溾攢鈹€ chat/                    # 瀵硅瘽璺敱
+鈹?  鈹?  鈹溾攢鈹€ llm/                     # LLM 瀹㈡埛绔?鈹?  鈹?  鈹溾攢鈹€ mcp_proxy/               # MCP 浠ｇ悊
+鈹?  鈹?  鈹溾攢鈹€ memory/                  # 璁板繂绯荤粺
+鈹?  鈹?  鈹溾攢鈹€ search/                  # 鎼滅储绯荤粺
+鈹?  鈹?  鈹溾攢鈹€ tasks/                   # 浠诲姟缂栨帓
+鈹?  鈹?  鈹溾攢鈹€ storage/                 # PostgreSQL
+鈹?  鈹?  鈹溾攢鈹€ safety/                  # 瀹夊叏妗嗘灦
+鈹?  鈹?  鈹溾攢鈹€ sentinel/                # OSINT 绯荤粺
+鈹?  鈹?  鈹溾攢鈹€ langgraph_integration/   # LangGraph
+鈹?  鈹?  鈹溾攢鈹€ hybrid/                  # 娣峰悎鏋舵瀯
+鈹?  鈹?  鈹溾攢鈹€ visualization/           # 鍙鍖?鈹?  鈹?  鈹溾攢鈹€ cloud_drive/             # 浜戠洏
+鈹?  鈹?  鈹溾攢鈹€ openclaw/                # OpenClaw
+鈹?  鈹?  鈹溾攢鈹€ auth/                    # 璁よ瘉
+鈹?  鈹?  鈹溾攢鈹€ stt/                     # STT
+鈹?  鈹?  鈹斺攢鈹€ tts/                     # TTS
+鈹?  鈹斺攢鈹€ deploy/                      # 閮ㄧ讲鑴氭湰
+鈹溾攢鈹€ 浠ｇ爜淇敼鏃ュ織/                     # 淇敼鏃ュ織
+鈹斺攢鈹€ data/                            # 鍏ㄥ眬鏁版嵁
+```
 
 ---
 
-## 3. 客户端架构
+## 3. 瀹㈡埛绔惎鍔ㄥ櫒锛圕++锛?
+### 3.1 姒傝堪
 
-### 3.1 C++ 启动器（`legacy/launcher/launcher.cpp`，1343 行）
+**鏂囦欢**锛歚legacy/launcher/launcher.cpp`锛?343 琛岋級
+**缂栬瘧**锛歚legacy/launcher/build.ps1`锛圡SVC + resource.rc + logo.ico锛?**浜х墿**锛歚DesktopPetLauncher.exe`
 
-#### 3.1.1 主要宏与全局变量
+C++ 鍚姩鍣ㄦ槸鏁翠釜妗岄潰瀹犵墿鐨勫叆鍙ｇ偣锛岃礋璐ｏ細
+
+1. **鍗曞疄渚嬩繚鎶?*锛氶€氳繃 Win32 浜掓枼閲忕‘淇濆彧鏈変竴涓疄渚嬭繍琛?2. **鏈嶅姟鎸夊簭鍚姩**锛氭寜渚濊禆椤哄簭鎷夎捣 Electron銆丳ython 鍚庣銆丩M Studio锛堝彲閫夛級
+3. **杩涘害绐楀彛**锛氬師鐢?Win32 杩涘害绐楀彛锛屾樉绀哄惎鍔ㄨ繘搴﹀拰褰撳墠姝ラ
+4. **绯荤粺鎵樼洏**锛氬彸閿彍鍗曟彁渚涢€€鍑恒€侀噸鍚姛鑳?5. **浼橀泤鍏抽棴**锛氭寜 Ctrl+C 鎴栧叧闂墭鐩樻椂锛屾寜閫嗗簭鍋滄鎵€鏈夊瓙杩涚▼
+
+### 3.2 涓昏瀹忎笌鍏ㄥ眬鍙橀噺
 
 ```cpp
-#define WM_UPDATE_PROGRESS (WM_USER + 100)      // 进度更新消息
-#define WM_RESTART_ALL   (WM_USER + 101)        // 单实例重启消息
-#define MUTEX_NAME L"DesktopPetLauncherMutex"    // 单实例互斥量名
+#define WM_UPDATE_PROGRESS (WM_USER + 100)      // 杩涘害鏇存柊娑堟伅
+#define WM_RESTART_ALL   (WM_USER + 101)        // 鍗曞疄渚嬮噸鍚秷鎭?#define MUTEX_NAME L"DesktopPetLauncherMutex"    // 鍗曞疄渚嬩簰鏂ラ噺鍚?
+std::vector<ProcessInfo> g_processes;            // 宸插惎鍔ㄨ繘绋嬪垪琛?HANDLE g_hMutex = nullptr;                       // 鍗曞疄渚嬩簰鏂ラ噺
+HWND g_hProgressWnd = nullptr;                   // 杩涘害绐楀彛鍙ユ焺
+std::wstring g_launcherDir;                      // 鍚姩鍣ㄦ墍鍦ㄧ洰褰?```
 
-std::vector<ProcessInfo> g_processes;            // 已启动进程列表
-HANDLE g_hMutex = nullptr;                       // 单实例互斥量
-HWND g_hProgressWnd = nullptr;                   // 进度窗口句柄
-std::wstring g_launcherDir;                      // 启动器所在目录
-```
-
-#### 3.1.2 `ProcessInfo` 结构体
-
+### 3.3 `ProcessInfo` 缁撴瀯浣?
 ```cpp
 struct ProcessInfo {
-    std::wstring name;          // 服务名（如 "Python Backend"）
-    std::wstring exePath;       // 可执行路径
-    std::wstring args;          // 命令行参数
-    std::wstring workDir;       // 工作目录
-    HANDLE hProcess = nullptr;  // 进程句柄
-    DWORD pid = 0;              // 进程 ID
-    bool isElectron = false;    // 是否为 Electron（特殊处理 stdout）
-};
+    std::wstring name;          // 鏈嶅姟鍚嶏紙濡?"Python Backend"锛?    std::wstring exePath;       // 鍙墽琛岃矾寰?    std::wstring args;          // 鍛戒护琛屽弬鏁?    std::wstring workDir;       // 宸ヤ綔鐩綍
+    HANDLE hProcess = nullptr;  // 杩涚▼鍙ユ焺
+    HANDLE hThread = nullptr;   // 涓荤嚎绋嬪彞鏌?    DWORD pid = 0;              // 杩涚▼ ID
+    bool waitForExit = false;   // 鏄惁绛夊緟閫€鍑?};
 ```
 
-#### 3.1.3 `StartAll()` 启动流程
+### 3.4 鍚姩娴佺▼
 
-| 进度 | 阶段 | 操作 |
-|------|------|------|
-| 5% | 清理残留进程 | `KillProcessByName(L"python.exe")`（仅清理本项目相关），跳过 LM Studio（已运行的保留） |
-| 10% | 查找 Python 环境 | 优先 `py -3`，回退 PATH 中的 `python`，再回退到 Anaconda/Miniconda/miniforge 常见路径（含 `D:\anaconda2025`） |
-| 20% | 启动 SearXNG | 仅当 8888 未监听时启动；找不到则跳过 |
-| 30% | 启动 LM Studio | 端口 12345 已监听则跳过；有路径则启动；无路径静默跳过（支持纯远程） |
-| 40% | 启动 Python 后端 | `python legacy/backend/main.py`，工作目录为启动器目录 |
-| 50% | 等待服务就绪 | `WaitForPortReady(8001, 30s)` + SearXNG(8888, 12s) **并发等待**（`std::async`） |
-| 80% | 启动渲染窗口 | `electron legacy/`，工作目录为 `legacy/` |
-| 100% | 完成 | 进度条停留 300ms 后关闭 |
+```
+WinMain
+  鈫?CreateMutexW(MUTEX_NAME)
+  鈹溾攢 ERROR_ALREADY_EXISTS 鈫?鍙戦€?WM_RESTART_ALL 鈫?閫€鍑?  鈹斺攢 鎴愬姛 鈫?缁х画
+  鈫?鑾峰彇鍚姩鍣ㄧ洰褰曪紙GetModuleFileNameW锛?  鈫?娉ㄥ唽绐楀彛绫?ProgressWndClass
+  鈫?鍒涘缓杩涘害绐楀彛锛圕reateWindowExW锛?  鈫?ShowWindow + UpdateWindow
+  鈫?StartAll()  // 寮傛鍚姩鎵€鏈夋湇鍔?  鈫?娑堟伅寰幆锛圙etMessage / DispatchMessage锛?  鈫?WM_RESTART_ALL 鈫?StopAll() 鈫?StartAll()
+WM_DESTROY 鈫?PostQuitMessage(0)
+  鈫?StopAll()  // 娓呯悊鎵€鏈夊瓙杩涚▼
+  鈫?ReleaseMutex(g_hMutex)
+  鈫?閫€鍑?```
 
-#### 3.1.4 关键函数
+### 3.5 `StartAll()` 鏈嶅姟鍚姩椤哄簭
 
-- `IsPortListening(port)` — `connect()` 到 XXX.XX.XX.XX:port，单次超时 300ms
-- `WaitForPortReady(port, timeoutMs)` — 轮询 `IsPortListening`，间隔 200ms
-- `StartProcess(info, redirectLog)` — `CreateProcessW`，可选 stdout 重定向到文件
-- `KillProcessByName(name)` — `CreateToolhelp32Snapshot` 遍历进程并 `TerminateProcess`
-- `StopAll()` — 反向遍历 `g_processes`，`TerminateProcess` + `WaitForSingleObject` 5s
-- `RestartAll()` — `StopAll()` + `StartAll()`
-- `ShowProgressWindow()` / `UpdateProgress(percent, text)` / `CloseProgressWindow()` — Win32 进度窗口（`PROGRESS_CLASS` 控件 + Microsoft YaHei UI 字体）
+1. **Electron**锛歚electron.exe` + `main.js`锛堝伐浣滅洰褰曪細鍚姩鍣ㄧ洰褰曪級
+2. **Python Backend**锛歚pythonw.exe` + `backend/main.py`锛堝伐浣滅洰褰曪細backend 鐩綍锛?3. **LM Studio**锛堝彲閫夛級锛氱敤鎴锋墜鍔ㄥ惎鍔ㄦ垨閫氳繃閰嶇疆鑷姩鎷夎捣
 
-#### 3.1.5 进度窗口实现
+姣忎釜鏈嶅姟鍚姩鍚庯紝杩涘害绐楀彛鏇存柊杩涘害鏉″拰鐘舵€佹枃鏈細
 
 ```cpp
-LRESULT CALLBACK ProgressWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    switch (msg) {
-        case WM_CREATE: {
-            // 创建状态文字（静态控件）
-            CreateWindowW(L"STATIC", L"正在启动...",
-                WS_CHILD | WS_VISIBLE | SS_CENTER,
-                10, 10, 380, 24, hWnd, nullptr, g_hInst, nullptr);
-            // 创建进度条
-            CreateWindowW(PROGRESS_CLASSW, nullptr,
-                WS_CHILD | WS_VISIBLE | PBS_SMOOTH,
-                10, 40, 380, 20, hWnd, nullptr, g_hInst, nullptr);
-            // 创建百分比文字
-            CreateWindowW(L"STATIC", L"0%",
-                WS_CHILD | WS_VISIBLE | SS_CENTER,
-                10, 70, 380, 20, hWnd, nullptr, g_hInst, nullptr);
-            return 0;
-        }
-        case WM_UPDATE_PROGRESS: {
-            // 更新进度条位置和文字
-            auto* data = reinterpret_cast<ProgressData*>(lParam);
-            SendDlgItemMessage(hWnd, IDC_PROGRESS, PBM_SETPOS, data->percent, 0);
-            SetDlgItemText(hWnd, IDC_STATUS, data->text.c_str());
-            // 处理消息队列避免假死
-            PumpMessages();
-            delete data;
-            return 0;
-        }
-        case WM_CLOSE:
-            ShowWindow(hWnd, SW_HIDE);  // 仅隐藏，不销毁
-            return 0;
+void UpdateProgress(int percent, const std::wstring& status) {
+    if (g_hProgressWnd) {
+        PostMessage(g_hProgressWnd, WM_UPDATE_PROGRESS, percent,
+                    reinterpret_cast<LPARAM>(new std::wstring(status)));
     }
-    return DefWindowProc(hWnd, msg, wParam, lParam);
 }
 ```
 
-#### 3.1.6 编译
+### 3.6 杩涘害绐楀彛杩囩▼鍑芥暟
 
-```powershell
-# legacy/launcher/build.ps1
-g++ launcher.cpp -o DesktopPetLauncher.exe -static -lwinhttp -lpsapi -lcomctl32 -lgdi32 -luser32 -lkernel32
+杩涘害绐楀彛鏄竴涓師鐢?Win32 绐楀彛锛屽寘鍚細
+
+- **杩涘害鏉?*锛歚msctls_progress32` 鎺т欢锛岃寖鍥?0-100
+- **鐘舵€佹枃鏈?*锛氶潤鎬佹枃鏈帶浠讹紝鏄剧ず褰撳墠鍚姩椤?- **鍔ㄧ敾**锛欸DI+ 缁樺埗鐨勮摑鑹查瓟娉曢樀鍚姩鍔ㄧ敾锛堢箒澶嶇汗鐞?+ 绔嬩綋鏁堟灉 + 绮掑瓙锛?- **閫忔槑鑳屾櫙**锛歚SetWindowLongW(GWL_EXSTYLE, WS_EX_LAYERED)` + `UpdateLayeredWindow`
+
+### 3.7 瀛愯繘绋嬪惎鍔ㄥ疄鐜?
+```cpp
+bool StartProcess(ProcessInfo& info) {
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;  // 闅愯棌鎺у埗鍙扮獥鍙?
+    PROCESS_INFORMATION pi = {};
+
+    std::wstring cmdLine = info.exePath + L" " + info.args;
+
+    BOOL ok = CreateProcessW(
+        nullptr,
+        const_cast<LPWSTR>(cmdLine.c_str()),
+        nullptr, nullptr, FALSE,
+        CREATE_NO_WINDOW,  // 涓嶅垱寤烘帶鍒跺彴
+        nullptr,
+        info.workDir.c_str(),
+        &si, &pi
+    );
+
+    if (ok) {
+        info.hProcess = pi.hProcess;
+        info.hThread = pi.hThread;
+        info.pid = pi.dwProcessId;
+    }
+    return ok;
+}
 ```
 
-输出 `DesktopPetLauncher.exe`（约 230KB），同时复制到 `legacy/DesktopPetLauncher.exe`。
+### 3.8 浼橀泤鍏抽棴
 
-### 3.2 Electron 主进程（`legacy/main.js`，1446 行）
+```cpp
+void StopAll() {
+    // 閫嗗簭鍋滄
+    for (auto it = g_processes.rbegin(); it != g_processes.rend(); ++it) {
+        if (it->hProcess) {
+            // 鍏堝皾璇曚紭闆呭叧闂紙PostThreadMessage WM_QUIT锛?            PostThreadMessageW(it->pid, WM_QUIT, 0, 0);
+            // 绛夊緟 5 绉?            if (WaitForSingleObject(it->hProcess, 5000) != WAIT_OBJECT_0) {
+                // 寮哄埗缁堟
+                TerminateProcess(it->hProcess, 1);
+            }
+            CloseHandle(it->hProcess);
+            CloseHandle(it->hThread);
+        }
+    }
+    g_processes.clear();
+}
+```
 
-#### 3.2.1 窗口管理（6 类窗口）
+### 3.9 绯荤粺鎵樼洏
 
-| 窗口变量 | 用途 | 默认尺寸 | 加载文件 |
-|---------|------|---------|---------|
-| `mainWindow` | 3D 渲染窗口（透明、置顶、无边框） | 400×400 | `renderer.html` |
-| `chatWindow` | 聊天窗口（默认隐藏） | 420×640 | `chat.html` |
-| `settingsWindow` | 设置面板 | 600×800 | `settings.html` |
-| `introWindow` | 项目介绍（代码统计可视化） | 1000×700 | `intro.html` |
-| `monitorWindow` | 系统监控 | 800×600 | `monitor.html` |
-| `cloudDriveWindow` | 网盘管理 | 900×650 | `cloud-drive.html` |
+鍚姩鍣ㄥ垱寤虹郴缁熸墭鐩樺浘鏍囷紝鍙抽敭鑿滃崟鍖呭惈锛?
+- **鏄剧ず瀹犵墿**锛氭樉绀?闅愯棌 3D 娓叉煋绐楀彛
+- **閲嶅惎鏈嶅姟**锛氳Е鍙?`WM_RESTART_ALL`
+- **閫€鍑?*锛氬叧闂墍鏈夋湇鍔″苟閫€鍑?
+```cpp
+void CreateTrayIcon(HWND hWnd) {
+    NOTIFYICONDATAW nid = {};
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = hWnd;
+    nid.uID = 1;
+    nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    nid.uCallbackMessage = WM_TRAYICON;
+    nid.hIcon = LoadIconW(g_hInstance, MAKEINTRESOURCEW(IDI_APPICON));
+    wcscpy_s(nid.szTip, L"Crowl 妗岄潰瀹犵墿");
+    Shell_NotifyIconW(NIM_ADD, &nid);
+}
+```
 
-**聊天窗口行为**（遵循用户偏好）：
-- 默认隐藏，通过右键菜单或托盘菜单切换显示
-- 显示时定位在角色右侧（`mainWindow.getPosition()` 基础上偏移 +宽度+10）
-- 完全可关闭（关闭即隐藏，不退出应用）
+---
 
-**主窗口（渲染窗口）配置**：
+## 4. 瀹㈡埛绔?Electron 涓昏繘绋?
+### 4.1 姒傝堪
+
+**鏂囦欢**锛歚legacy/main.js`锛?998 琛岋級
+**妗嗘灦**锛欵lectron
+**鍏ュ彛**锛歚package.json` 鐨?`main` 瀛楁鎸囧悜 `main.js`
+
+Electron 涓昏繘绋嬬鐞?6 绫荤獥鍙ｃ€佺郴缁熸墭鐩樸€両PC 閫氫俊銆乁E5 瀛愯繘绋嬶紙鍙€夛級鍜岄煶涔愭挱鏀炬帶鍒舵湇鍔°€?
+### 4.2 绐楀彛绠＄悊
+
+| 绐楀彛绫诲瀷 | 鏂囦欢 | 灏哄 | 閫忔槑 | 鐢ㄩ€?|
+|---------|------|------|------|------|
+| 涓绘覆鏌撶獥鍙?| `index.html` + `renderer.js` | 300脳400 | 鏄?| 3D 瀹犵墿瑙掕壊鏄剧ず |
+| 鑱婂ぉ绐楀彛 | `chat.html` + `chat.js` | 1013脳900 | 鍚?| 瀵硅瘽鐣岄潰 |
+| 璁剧疆绐楀彛 | `settings.html` + `settings.js` | 800脳600 | 鍚?| 搴旂敤璁剧疆 |
+| 浠嬬粛绐楀彛 | `intro.html` + `intro.js` | 1200脳800 | 鍚?| 椤圭洰浠嬬粛 |
+| 鐩戞帶绐楀彛 | `monitor.html` + `monitor.js` | 1000脳700 | 鍚?| 绯荤粺鐩戞帶 |
+| 鎵╁睍闈㈡澘 | `extensions.html` | 1000脳700 | 鍚?| 鎵╁睍杞欢 |
+
+### 4.3 绐楀彛鍒涘缓妯″紡
+
+鎵€鏈夌獥鍙ｉ伒寰粺涓€鐨勫垱寤烘ā寮忥細
 
 ```javascript
-mainWindow = new BrowserWindow({
-    width: 400,
-    height: 400,
-    transparent: true,          // 透明背景
-    frame: false,               // 无边框
-    resizable: false,
-    alwaysOnTop: true,          // 置顶
-    skipTaskbar: true,          // 不在任务栏显示
-    hasShadow: false,
-    webPreferences: {
-        preload: path.join(__dirname, 'preload.js'),
-        contextIsolation: true,
-        nodeIntegration: false,
-    }
+function createChatWindow() {
+    const win = new BrowserWindow({
+        width: 1013,
+        height: 900,
+        show: false,           // 鍔犺浇瀹屾垚鍚庢墠鏄剧ず
+        frame: false,          // 鏃犺竟妗嗭紙鑷畾涔夋爣棰樻爮锛?        transparent: false,    // 闈為€忔槑鑳屾櫙
+        resizable: true,
+        webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true,
+            preload: path.join(__dirname, 'frontend', 'titlebar.js')
+        }
+    });
+
+    win.loadFile('chat.html');
+    win.once('ready-to-show', () => {
+        win.show();
+    });
+
+    return win;
+}
+```
+
+### 4.4 鑱婂ぉ绐楀彛鐗规畩琛屼负
+
+鑱婂ぉ绐楀彛鍏抽棴鏃朵笉閿€姣侊紝鑰屾槸闅愯棌锛堜繚鎸?SSE 娴佹椿璺冿級锛?
+```javascript
+chatWindow.on('close', (e) => {
+    e.preventDefault();
+    chatWindow.hide();
 });
 ```
 
-#### 3.2.2 IPC 通道清单
+杩欐牱鐢ㄦ埛閲嶆柊鎵撳紑鑱婂ぉ绐楀彛鏃讹紝鍙互鎭㈠涔嬪墠鐨?SSE 娴佽緭鍑恒€?
+### 4.5 绯荤粺鎵樼洏
 
 ```javascript
-// 通用窗口控制
-ipcMain.on('window-close', ...)         // 关闭窗口（含 120ms 延迟以播放音效）
-ipcMain.on('window-minimize', ...)
-ipcMain.on('window-show', ...)
-ipcMain.on('open-settings', ...)
-ipcMain.on('open-intro', ...)
-ipcMain.on('open-monitor', ...)
-ipcMain.on('open-cloud-drive', ...)
-ipcMain.on('toggle-devtools', ...)
-
-// 后端调用（通过 fetch 转发到 8001）
-ipcMain.handle('api:get', ...)
-ipcMain.handle('api:post', ...)
-ipcMain.handle('api:post-stream', ...)   // SSE 流式
-
-// 文件操作
-ipcMain.handle('dialog:open-file', ...)
-ipcMain.handle('dialog:open-image', ...)
-ipcMain.handle('fs:read-file', ...)
-ipcMain.handle('fs:write-file', ...)
-
-// UE5 渲染
-ipcMain.handle('ue5:start', ...)         // 启动 UE5 子进程
-ipcMain.handle('ue5:stop', ...)
-ipcMain.on('ue5:forward-action', ...)    // 转发动作到 UE5
-
-// 网盘（14 个 cloud-drive:* 通道，见 §16）
-ipcMain.handle('cloud-drive:list', ...)
-ipcMain.handle('cloud-drive:upload', ...)
-// ... 共 14 个
-
-// 点击音效
-ipcMain.on('play-click-sound', ...)      // 触发点击音效
-```
-
-#### 3.2.3 `TaskManager` 类
-
-`main.js` 内部类，管理网盘上传/下载任务：
-
-```javascript
-class TaskManager {
-  constructor() { this.tasks = new Map(); this.nextId = 1; }
-  create(type, payload) { /* 创建任务，返回 task_id */ }
-  update(id, patch)     { /* 更新进度 */ }
-  complete(id, result)  { /* 标记完成 */ }
-  fail(id, error)       { /* 标记失败 */ }
-  list(filter)          { /* 列出任务 */ }
-  get(id)               { /* 获取详情 */ }
-  cancel(id)            { /* 取消任务 */ }
+function createTray() {
+    const tray = new Tray(path.join(__dirname, 'logo.ico'));
+    const contextMenu = Menu.buildFromTemplate([
+        { label: '鏄剧ず瀹犵墿', click: () => mainWindow.show() },
+        { label: '鑱婂ぉ', click: () => chatWindow.show() },
+        { label: '璁剧疆', click: () => settingsWindow.show() },
+        { label: '鐩戞帶', click: () => monitorWindow.show() },
+        { type: 'separator' },
+        { label: '閫€鍑?, click: () => app.quit() }
+    ]);
+    tray.setContextMenu(contextMenu);
+    tray.setToolTip('Crowl 妗岄潰瀹犵墿');
 }
 ```
 
-#### 3.2.4 UE5 子进程管理
+`createTray()` 鍑芥暟浣嶄簬 `if/else` 鍒嗘敮澶栭儴锛岀‘淇濆湪瀹犵墿妯″紡鍜岀嫭绔嬫ā寮忎笅閮藉垱寤虹郴缁熸墭鐩樸€?
+### 4.6 IPC 閫氫俊
+
+Electron 涓昏繘绋嬮€氳繃 `ipcMain` 澶勭悊鏉ヨ嚜娓叉煋杩涚▼鐨勬秷鎭細
+
+| 閫氶亾 | 鏂瑰悜 | 鐢ㄩ€?|
+|------|------|------|
+| `window-close` | 娓叉煋鈫掍富 | 鍏抽棴绐楀彛锛堟挱鏀鹃煶鏁堝悗锛?|
+| `window-minimize` | 娓叉煋鈫掍富 | 鏈€灏忓寲绐楀彛 |
+| `window-maximize` | 娓叉煋鈫掍富 | 鏈€澶у寲/杩樺師绐楀彛 |
+| `open-external` | 娓叉煋鈫掍富 | 鎵撳紑澶栭儴閾炬帴 |
+| `show-chat` | 娓叉煋鈫掍富 | 鏄剧ず鑱婂ぉ绐楀彛 |
+| `hide-chat` | 娓叉煋鈫掍富 | 闅愯棌鑱婂ぉ绐楀彛 |
+| `play-click-sound` | 娓叉煋鈫掍富 | 鎾斁鎸夐挳鐐瑰嚮闊虫晥 |
+| `music-control` | 娓叉煋鈫掍富 | 闊充箰鎾斁鎺у埗 |
+
+### 4.7 鐐瑰嚮闊虫晥
+
+鎸夐挳鐐瑰嚮闊虫晥鏃犲欢杩熸挱鏀撅紝閫氳繃棰勫姞杞藉疄鐜帮細
+
+```javascript
+// 棰勫姞杞介煶鏁?const clickSound = new Audio(path.join(__dirname, 'assets', 'click_button.ogg'));
+
+ipcMain.on('play-click-sound', () => {
+    clickSound.currentTime = 0;
+    clickSound.play();
+});
+```
+
+闊虫晥瑙勫垯锛?- 鎸変笅鎾斁涓€娆?- 閲婃斁鎾斁涓€娆?- 濡傛灉闂撮殧 <0.5s锛屽彧鎾斁鎸変笅鏃剁殑闊虫晥
+
+### 4.8 闊充箰鎾斁鎺у埗鏈嶅姟
+
+Electron 涓昏繘绋嬪湪绔彛 9091 鍚姩 HTTP 鏈嶅姟锛屾帴鏀堕煶涔愭挱鏀炬帶鍒惰姹傚苟杞彂鍒?HTML5 Audio锛?
+```javascript
+const MUSIC_CONTROL_PORT = 9091;
+
+function startMusicControlServer() {
+    const server = http.createServer((req, res) => {
+        // 澶勭悊 /play, /stop, /pause, /resume, /seek, /next, /prev 绛夎姹?        // 杞彂鍒伴煶涔愪腑蹇冪獥鍙ｇ殑 HTML5 Audio
+    });
+    server.listen(MUSIC_CONTROL_PORT);
+}
+```
+
+### 4.9 UE5 瀛愯繘绋嬬鐞嗭紙鍙€夛級
+
+褰撻厤缃惎鐢?UE5 鏃讹紝Electron 涓昏繘绋嬭礋璐ｅ惎鍔ㄥ拰绠＄悊 UE5 瀛愯繘绋嬶細
 
 ```javascript
 function startUE5() {
-  const exePath = config.server.ue5_exe_path;  // legacy/ue_project/Dist/DesktopPet.exe
-  ue5Process = spawn(exePath, ['-windowed', '-NoVSync', '-ResX=400', '-ResY=400']);
-  ue5Process.on('exit', (code) => { ue5Process = null; });
+    const ue5Path = config.server.ue5_exe_path;
+    if (fs.existsSync(ue5Path)) {
+        ue5Process = spawn(ue5Path, [], {
+            cwd: path.dirname(ue5Path)
+        });
+        ue5Process.on('exit', (code) => {
+            console.log(`UE5 杩涚▼閫€鍑? ${code}`);
+        });
+    }
 }
 ```
 
-#### 3.2.5 `defaultSettings`
+### 4.10 绐楀彛鍏抽棴闊虫晥
+
+绐楀彛鍏抽棴鏃舵挱鏀鹃煶鏁堬細
 
 ```javascript
-const defaultSettings = {
-  remoteModel: { host: 'XXX.XX.XX.XX', port: 9000, model: 'qwen3.6', apiKey: 'password' },
-  server: { url: 'http://XXX.XX.XX.XX:9000', mode: 'auto', useUE5: false },
-  audio: { ttsEnabled: true, sttEnabled: true },
-  wakeWord: { enabled: false, word: 'Crowl' },
-  memory: { enabled: true },
-  ui: { chatDefaultHidden: true, clickSound: true }
-};
-```
-
-#### 3.2.6 点击音效机制
-
-```javascript
-// 收到前端点击事件时，立即通过 fetch 通知后端播放音效
-ipcMain.on('play-click-sound', () => {
-  fetch('http://XXX.XX.XX.XX:8001/audio/play', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ file: 'click_button.ogg' })
-  }).catch(() => {});
+ipcMain.on('window-close', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) {
+        playWindowCloseSound();
+        if (win === chatWindow) {
+            win.hide();  // 鑱婂ぉ绐楀彛闅愯棌
+        } else {
+            win.close();
+        }
+    }
 });
 ```
 
-但实际音效由前端 `click-sound.js` 通过 Web Audio API 直接播放，避免 IPC 延迟（详见 §16.3）。
+---
 
-### 3.3 Python 后端（`legacy/backend/main.py`，1533 行）
+## 5. 瀹㈡埛绔墠绔?UI
 
-#### 3.3.1 52 个路由完整列表
+### 5.1 鍏变韩 UI 缁勪欢
 
-**本地端点（25 个）**：
+**鏂囦欢**锛歚legacy/frontend/crowl-ui.js`锛?13 琛岋級+ `legacy/frontend/crowl-ui.css`
 
-| 方法 | 路径 | 用途 |
-|------|------|------|
-| GET | `/` | 根健康检查 |
-| GET | `/health` | 健康检查（含 MCP 状态） |
-| GET | `/safety/status` | 安全框架状态 |
-| GET | `/safety/logs` | 日志查询 |
-| POST | `/safety/reset` | 重置断路器 |
-| GET | `/health/mcp` | MCP 健康检查 |
-| POST | `/tools/confirm` | 工具确认（敏感操作） |
-| GET | `/settings` | 获取设置 |
-| POST | `/settings` | 保存设置 |
-| GET | `/settings/backend_status` | 后端状态 |
-| POST | `/audio/record` | 开始录音 |
-| POST | `/audio/play` | 播放音频 |
-| POST | `/audio/stop` | 停止音频 |
-| POST | `/wake_word/start` | 启动唤醒检测 |
-| POST | `/wake_word/stop` | 停止唤醒检测 |
-| GET | `/wake_word/status` | 唤醒状态 |
-| POST | `/wake_word/pause` | 暂停唤醒（TTS 播放期间） |
-| POST | `/wake_word/resume` | 恢复唤醒 |
-| POST | `/test/trigger_action/{action_name}` | 测试 3D 动作 |
-| GET | `/stats/code` | 代码统计（缓存） |
-| GET | `/stats/code/refresh` | 刷新代码统计 |
-| GET | `/stats/code/full` | 完整代码统计 |
-| GET | `/stats/code/full/refresh` | 刷新完整统计 |
-| GET | `/monitor/system` | 系统监控（psutil + pynvml） |
-| GET | `/monitor/tasks` | 任务追踪 |
+鎵€鏈夎蒋浠跺伐鍏蜂娇鐢ㄥ叡浜?UI 缁勪欢锛岀‘淇濋鏍肩粺涓€锛堟祬钃濈櫧鏋佺畝绉戞妧椋庯級锛?
+- **Toast 閫氱煡**锛歚crowlToast(message, type)` 鈥?闈為樆濉為€氱煡
+- **妯℃€佸璇濇**锛歚crowlConfirm(options)` 鈥?鏇夸唬鍘熺敓 `confirm`
+- **鍔犺浇閬僵**锛歚crowlLoading.show()` / `crowlLoading.hide()`
+- **甯姪闈㈡澘**锛歚crowlHelp.show(content)`
+- **閿洏蹇嵎閿?*锛氱粺涓€娉ㄥ唽鍜岀鐞?- **鐘舵€佹爮**锛氬簳閮ㄧ姸鎬佷俊鎭?- **localStorage 鎸佷箙鍖?*锛氱粺涓€灏佽
+- **鎷栨斁鏀寔**锛氭枃浠舵嫋鏀句笂浼?- **鍙抽敭鑿滃崟**锛氳嚜瀹氫箟涓婁笅鏂囪彍鍗?
+璁捐鍙傛暟锛?- 涓昏壊璋冿細`#3B82F6`锛堟祬钃濓級
+- 杈呰壊锛歚#D4EAFE`锛堟贰钃濓級
+- 鑳屾櫙鍏夋檿锛歚radial-gradient`
+- 鎸夐挳鎵厜锛歚::after` 浼厓绱犲姩鐢?- 鍗＄墖鐜荤拑鎷熸€侊細`backdrop-filter: blur(10px)`
+- 缁熶竴鍦嗚锛歚8px`
+- 缁熶竴闃村奖锛歚0 2px 8px rgba(0,0,0,0.08)`
 
-**代理转发到服务器的端点（17 个）**：
+### 5.2 鑷畾涔夋爣棰樻爮
 
-| 方法 | 路径 | 转发目标 |
-|------|------|---------|
-| POST | `/chat` | 服务器 `/chat` |
-| POST | `/chat/stream` | 服务器 `/chat/stream`（SSE 透传） |
-| POST | `/chat/clear` | 服务器 `/chat/clear` |
-| POST | `/chat/action` | 服务器 `/chat/action` |
-| GET | `/chat/history` | 服务器 `/chat/history` |
-| GET | `/chat/context` | 服务器 `/chat/context` |
-| GET | `/memory/stats` | 服务器 `/memory/stats` |
-| GET | `/memory/list` | 服务器 `/memory/list` |
-| POST | `/memory/add` | 服务器 `/memory/add` |
-| POST | `/memory/search` | 服务器 `/memory/search` |
-| DELETE | `/memory/clear` | 服务器 `/memory/clear` |
-| DELETE | `/memory/clear-all` | 服务器 `/memory/clear-all` |
-| POST | `/stt/transcribe` | 服务器 `/stt/transcribe` |
-| POST | `/tts/synthesize` | 本地 ChatTTS |
-| POST | `/voice/chat` | 服务器 `/voice/chat` |
-| GET | `/metrics/token_speed` | 本地 TokenSpeedTracker |
-| POST | `/metrics/token_speed/reset` | 本地重置 |
+**鏂囦欢**锛歚legacy/frontend/titlebar.js`锛?58 琛岋級+ `legacy/frontend/titlebar.css`
 
-**OpenClaw 端点（3 个）**：
+鎵€鏈夌獥鍙ｄ娇鐢ㄦ棤杈规璁捐锛岄€氳繃鑷畾涔夋爣棰樻爮瀹炵幇绐楀彛鎺у埗锛?
+- 鏈€灏忓寲鎸夐挳
+- 鏈€澶у寲/杩樺師鎸夐挳
+- 鍏抽棴鎸夐挳
+- 鎷栨嫿鍖哄煙
+- 鍙屽嚮鏍囬鏍忔渶澶у寲/杩樺師
 
-| 方法 | 路径 | 用途 |
-|------|------|------|
-| POST | `/openclaw/event` | OpenClaw 事件回调 |
-| GET | `/openclaw/status` | OpenClaw 状态 |
-| POST | `/openclaw/chat` | OpenClaw 对话 |
+### 5.3 鑱婂ぉ鐣岄潰锛坈hat.js锛?
+**鏂囦欢**锛歚legacy/chat.js`锛?522 琛岋級
 
-**WebSocket 端点（3 个）**：
+鑱婂ぉ鐣岄潰鏄墠绔渶澶嶆潅鐨勯儴鍒嗭紝鏀寔锛?
+- **SSE 娴佸紡鎺ユ敹**锛?+ 绉嶄簨浠剁被鍨?- **澶氭ā鎬佽緭鍏?*锛氭枃鏈?+ 鍥剧墖锛堟渶澶?5 寮?/ 鍗曞紶 4MB锛?- **鎬濊€冭繃绋嬪睍绀?*锛歚<think>` 鏍囩鍐呭瀹炴椂鏄剧ず
+- **宸ュ叿璋冪敤灞曠ず**锛氬彲鎶樺彔鐨勫伐鍏疯皟鐢ㄨ繃绋嬶紝鍚繘搴︽潯
+- **Markdown 娓叉煋**锛氭敮鎸佷唬鐮侀珮浜€佽〃鏍笺€佸垪琛ㄧ瓑
+- **鏃堕棿绾垮睍绀?*锛氭寜鏃堕棿椤哄簭灞曠ず鎬濊€冣啋宸ュ叿鈫掑洖澶?- **MCP 鐘舵€佹寚绀?*锛氬伐鍏疯皟鐢ㄦ椂缁跨伅鍛煎惛鍔ㄧ敾
+- **鑷姩婊氬姩鎺у埗**锛氱敤鎴峰悜涓婃粴鍔ㄦ椂绂佹鑷姩婊氬姩鍒板簳閮?- **鏈湴 fallback 鎻愮ず**锛氱伆鑹插皬瀛楁樉绀洪檷绾х姸鎬?- **瀹氭椂浠诲姟鎻愰啋**锛氱伆鑹插皬瀛楃郴缁熸彁绀烘柟寮?- **瀛愪簨浠跺祵濂楀睍绀?*锛歞eep_search / claude_code 鐨勫瓙浜嬩欢鎶樺彔灞曠ず
 
-| 路径 | 用途 |
-|------|------|
-| `/ws/ue` | UE Bridge（8 表情 + 12 动作 + 光照） |
-| `/ws/wake` | 唤醒词事件流 |
-| `/ws/mcp_client` | MCP 客户端事件流 |
+#### 5.3.1 SSE 浜嬩欢绫诲瀷
 
-**部署端点（4 个）**：
+| 浜嬩欢瀛楁 | 绫诲瀷 | 灞曠ず鏂瑰紡 |
+|---------|------|---------|
+| `status` | 鐘舵€佷簨浠?| 鐏拌壊灏忓瓧锛堝"鏈湴 fallback"锛?|
+| `thinking_chunk` | 鎬濊€冩祦鐗囨 | 杩藉姞鍒版€濊€冨潡锛堣繃绋嬪尯锛岄粯璁ゆ姌鍙狅級 |
+| `reply_chunk` | 鍥炲娴佺墖娈?| 杩藉姞鍒板洖澶嶅尯 |
+| `thinking` | 瀹屾暣鎬濊€?| 鏇挎崲鎬濊€冨潡鍐呭 |
+| `tool_calling` | 宸ュ叿璋冪敤寮€濮?| 宸ュ叿璋冪敤鍧楋紙鍙姌鍙狅級 |
+| `tool_result` | 宸ュ叿璋冪敤缁撴灉 | 鏇存柊宸ュ叿璋冪敤鍧?|
+| `sub_event` | 瀛愪簨浠?| 宓屽灞曠ず锛坉eep_search/claude_code锛?|
+| `reply` | 瀹屾暣鍥炲 | 鏈€缁堝洖澶嶅尯 |
+| `done` | 瀹屾垚 | 鍏抽棴鍔犺浇鐘舵€?|
+| `error` | 閿欒 | 閿欒鎻愮ず |
 
-| 方法 | 路径 | 用途 |
-|------|------|------|
-| GET | `/deploy/status` | 部署状态 |
-| POST | `/deploy/start` | 启动部署 |
-| GET | `/deploy/progress/{deploy_id}` | 部署进度 |
-| GET | `/deploy/list` | 部署历史列表 |
+#### 5.3.2 娑堟伅鍙戦€佹祦绋?
+```javascript
+async function sendMessage() {
+    const message = inputEl.value.trim();
+    const images = getSelectedImages();
 
-#### 3.3.2 `ToolCallStats` 类
+    // 娣诲姞鐢ㄦ埛娑堟伅鍒扮晫闈?    addUserMessage(message, images);
 
-```python
-class ToolCallStats:
-    """工具调用统计（按工具名分组）"""
-    def __init__(self):
-        self._stats = {}  # {tool_name: {count, success, fail, avg_duration}}
-        self._lock = threading.Lock()
+    // 鍒涘缓 bot 娑堟伅瀹瑰櫒锛堝惈杩囩▼鍖哄拰鍥炲鍖猴級
+    const el = createBotMessageElement();
 
-    def record(self, tool_name: str, duration: float, success: bool):
-        with self._lock:
-            if tool_name not in self._stats:
-                self._stats[tool_name] = {"count": 0, "success": 0, "fail": 0, "total_duration": 0.0}
-            s = self._stats[tool_name]
-            s["count"] += 1
-            s["total_duration"] += duration
-            if success: s["success"] += 1
-            else: s["fail"] += 1
+    // 鍙戦€?SSE 璇锋眰
+    const response = await fetch('/chat/action', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Device-Id': 'default-device'
+        },
+        body: JSON.stringify({
+            message: message,
+            images: images,
+            enable_tools: true,
+            timestamp: formatLocalTimestamp()
+        })
+    });
 
-    def get_stats(self) -> dict:
-        with self._lock:
-            return {
-                name: {**s, "avg_duration": s["total_duration"] / max(s["count"], 1)}
-                for name, s in self._stats.items()
-            }
-
-tool_call_stats = ToolCallStats()
+    // 澶勭悊 SSE 娴?    const reader = response.body.getReader();
+    // ... 閫愯瑙ｆ瀽 data: JSON
+}
 ```
 
-#### 3.3.3 `startup_event`
+#### 5.3.3 鑷姩婊氬姩鎺у埗
+
+```javascript
+let autoScroll = true;
+
+messagesEl.addEventListener('scroll', () => {
+    const isAtBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 50;
+    autoScroll = isAtBottom;
+});
+
+function scrollToBottom() {
+    if (autoScroll) {
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+}
+```
+
+#### 5.3.4 宸ュ叿璋冪敤灞曠ず
+
+宸ュ叿璋冪敤榛樿鎶樺彔锛屽睍寮€鏃舵樉绀鸿繘搴︽潯鍜屽熀鏈俊鎭細
+
+```javascript
+function appendTimelineBlock(container, type) {
+    const block = document.createElement('div');
+    block.className = `tl-block tl-${type}`;
+    block.innerHTML = `
+        <div class="tl-header" onclick="this.parentElement.classList.toggle('expanded')">
+            <span class="tl-icon">${getIcon(type)}</span>
+            <span class="tl-title">${getTitle(type)}</span>
+            <span class="tl-toggle">鈻?/span>
+        </div>
+        <div class="tl-body"></div>
+    `;
+    container.appendChild(block);
+    return block;
+}
+```
+
+### 5.4 3D 娓叉煋锛坮enderer.js锛?
+**鏂囦欢**锛歚legacy/renderer.js`锛?32 琛岋級
+**妗嗘灦**锛歍hree.js
+**妯″瀷**锛欱lockbench `.bbmodel` 鏍煎紡
+
+娓叉煋鍣ㄨ礋璐ｏ細
+
+- 鍔犺浇 `.bbmodel` 妯″瀷鏂囦欢
+- 鎾斁 12 绉嶅姩浣滃姩鐢?- 鏄剧ず 8 绉嶈〃鎯?- 鍝嶅簲鍏夌収鍙樺寲
+- 澶勭悊榧犳爣浜や簰锛堟嫋鎷界Щ鍔級
+- WebSocket 杩炴帴鍚庣鎺ユ敹鐘舵€佹洿鏂?
+#### 5.4.1 鏀寔鐨勫姩浣?
+```javascript
+const ACTIONS = [
+    'wave', 'nod', 'shake_head', 'shrug', 'clap', 'bow',
+    'jump', 'tilt_head', 'stretch', 'angry_stomp', 'shy_cover', 'think_pose'
+];
+```
+
+#### 5.4.2 鏀寔鐨勮〃鎯?
+```javascript
+const EXPRESSIONS = [
+    'idle', 'happy', 'sad', 'angry', 'shy', 'thinking', 'sleeping', 'excited'
+];
+```
+
+#### 5.4.3 WebSocket 杩炴帴
+
+```javascript
+const ws = new WebSocket('ws://127.0.0.1:8001/ws/ue');
+
+ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    if (data.type === 'action') {
+        playAction(data.action);
+    } else if (data.type === 'expression') {
+        setExpression(data.expression);
+    } else if (data.type === 'state_update') {
+        updateState(data.state);
+    }
+};
+```
+
+### 5.5 椤圭洰浠嬬粛椤碉紙intro.js锛?
+**鏂囦欢**锛歚legacy/intro.js`锛?002 琛岋級
+
+椤圭洰浠嬬粛椤典娇鐢?Treemap 鍙鍖栧睍绀轰唬鐮佺粺璁★細
+
+- 浠?`/stats/code` 鑾峰彇缁熻鏁版嵁
+- D3.js Treemap 甯冨眬
+- 鎸夌洰褰曞眰绾у睍寮€/鎶樺彔
+- 鏄剧ず鏂囦欢琛屾暟銆佽瑷€銆佸鏉傚害
+- 鏀寔鎼滅储杩囨护
+
+### 5.6 璁剧疆闈㈡澘锛坰ettings.js锛?
+**鏂囦欢**锛歚legacy/settings.js`锛?45 琛岋級
+
+璁剧疆闈㈡澘鎻愪緵锛?
+- 鏈嶅姟鍣ㄥ湴鍧€閰嶇疆
+- 妯″瀷閫夋嫨
+- UE5 寮€鍏?- 鍞ら啋璇嶅紑鍏?- 璁板繂绯荤粺寮€鍏?- 鍚庣鐘舵€佹鏌?- 鎻愮ず璇嶉噸杞?
+### 5.7 璇煶鐣岄潰锛坴oice.js锛?
+**鏂囦欢**锛歚legacy/voice.js`锛?00 琛岋級
+
+璇煶鐣岄潰鎻愪緵锛?
+- 鍞ら啋璇嶇姸鎬佹樉绀?- 褰曢煶娉㈠舰鍔ㄧ敾
+- 璇煶杈撳叆鎸夐挳
+- TTS 鎾斁鎺у埗
+- 鍥炲０鎶戝埗鎸囩ず
+
+### 5.8 绯荤粺鐩戞帶锛坢onitor.js锛?
+**鏂囦欢**锛歚legacy/monitor.js`锛?65 琛岋級
+
+鐩戞帶鐣岄潰灞曠ず锛?
+- CPU 浣跨敤鐜囷紙绯荤粺 + 鍚庣 + 鍓嶇杩涚▼锛?- GPU 浣跨敤鐜囥€佹樉瀛樸€佹俯搴?- 鍐呭瓨浣跨敤
+- 纾佺洏 IO
+- 缃戠粶 IO
+- 浠诲姟杩借釜
+- 杩蜂綘瓒嬪娍鍥?
+### 5.9 鎵╁睍杞欢闈㈡澘锛坋xtensions.html锛?
+鎵╁睍闈㈡澘鍖呭惈 7 涓垎绫伙細
+
+1. **鍐呯疆搴旂敤**锛氱綉鐩樸€侀煶涔愪腑蹇冪瓑
+2. **寮€鍙戝伐鍏?*锛氫唬鐮佺紪杈戝櫒銆丆laude Code 绛?3. **3D / CAD**锛欳AD 宸ュ叿銆佹ā鍨嬫煡鐪嬪櫒绛?4. **澶氬獟浣?*锛氳棰戞挱鏀惧櫒銆佸浘鐗囩紪杈戝櫒绛?5. **鏁版嵁澶勭悊**锛氭枃妗ｈВ鏋愩€佷唬鐮佺粺璁＄瓑
+6. **缃戠粶 / AI**锛氭悳绱㈠紩鎿庛€丄I 鍔╂墜绛?7. **绯荤粺宸ュ叿**锛氱郴缁熺洃鎺с€佹枃浠剁鐞嗙瓑
+
+鎼滅储鏀寔澶氬叧閿瘝 AND 鍖归厤锛堢┖鏍煎垎闅旓級锛屽尮閰嶆樉绀哄悕绉般€佸叧閿瘝绱㈠紩鍜屾弿杩般€?
+### 5.10 鐐瑰嚮闊虫晥锛坈lick-sound.js锛?
+**鏂囦欢**锛歚legacy/click-sound.js`
+
+鎵€鏈変氦浜掑厓绱狅紙鍖呮嫭鍙抽敭鑿滃崟銆丮CP 璇︽儏椤点€佽嚜瀹氫箟鍙偣鍑?div锛夐兘鏈夌偣鍑婚煶鏁堬細
+
+```javascript
+document.addEventListener('click', (e) => {
+    const target = e.target.closest('button, .clickable, [data-clickable]');
+    if (target) {
+        playClickSound();
+    }
+}, true);  // 鎹曡幏闃舵锛岀‘淇濇棤寤惰繜
+```
+
+---
+
+## 6. 瀹㈡埛绔悗绔牳蹇?
+### 6.1 姒傝堪
+
+**鏂囦欢**锛歚legacy/backend/main.py`锛?629 琛岋級
+**妗嗘灦**锛欶astAPI + uvicorn
+**鐗堟湰**锛?.0.0锛堢簿绠€鐗堬級
+**鐩戝惉**锛歚127.0.0.1:8001`
+
+瀹㈡埛绔悗绔槸鏁翠釜妗岄潰瀹犵墿鐨勬牳蹇冭皟搴︿腑蹇冿紝閲囩敤绮剧畝鏋舵瀯锛氫唬鐞?+ 鏈湴 MCP 宸ュ叿 + 鏈湴闊抽/鍞ら啋璇?+ 3D WebSocket 妗ユ帴 + 瀹夊叏妗嗘灦銆傛墍鏈?LLM/璁板繂/STT/TTS/鎼滅储/鐩戞帶绛夐噸璁＄畻璇锋眰閫氳繃 `ServerProxy` 杞彂鍒拌繙绋嬫湇鍔″櫒锛涙湰鍦颁粎淇濈暀蹇呴』鍦ㄦ湰鏈鸿繍琛岀殑鑳藉姏銆?
+### 6.2 搴旂敤鍒濆鍖?
+```python
+app = FastAPI(
+    title="妗岄潰瀹犵墿 AI 瀹㈡埛绔悗绔紙绮剧畝鐗堬級",
+    description="浠ｇ悊 + 鏈湴 MCP 宸ュ叿 + 鏈湴闊抽/鍞ら啋璇?+ 3D WebSocket 妗ユ帴",
+    version="2.0.0"
+)
+
+# CORS 涓棿浠?app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# GZip 鍘嬬缉涓棿浠?app.add_middleware(GZipMiddleware, minimum_size=1024)
+```
+
+### 6.3 鍏煎鎬у皝瑁呭嚱鏁?
+淇濈暀鏃у嚱鏁板紡 API锛岃鏃х増鍞ら啋璇嶆祦绋嬫棤闇€鏀瑰姩锛?
+```python
+async def broadcast_to_ue():
+    await ue_bridge.broadcast_state()
+
+async def set_ue_expression(expression: str):
+    await ue_bridge.broadcast_expression(expression)
+
+async def set_ue_speaking(speaking: bool):
+    await ue_bridge.broadcast_speaking(speaking)
+
+async def set_ue_action(action: str):
+    await ue_bridge.broadcast_action(action)
+```
+
+### 6.4 宸ュ叿璋冪敤缁熻锛圱oolCallStats锛?
+```python
+class ToolCallStats:
+    """宸ュ叿璋冪敤缁熻锛氳褰曟瘡涓伐鍏风殑璋冪敤娆℃暟銆佹渶杩戣皟鐢ㄦ椂闂淬€佸钩鍧囪€楁椂銆佹渶杩戠粨鏋滄憳瑕?""
+
+    def __init__(self):
+        self._stats: Dict[str, Dict[str, Any]] = {}
+        self._total_calls = 0
+        self._started_at = time.time()
+
+    def record_start(self, name: str):
+        """璁板綍宸ュ叿璋冪敤寮€濮嬶紝杩斿洖 token"""
+        if name not in self._stats:
+            self._stats[name] = {
+                "count": 0,
+                "last_called": 0.0,
+                "last_duration_ms": 0.0,
+                "last_result_summary": "",
+                "total_duration_ms": 0.0,
+                "errors": 0,
+            }
+        return {"name": name, "start": time.time()}
+
+    def record_end(self, token: dict, result: Any = None, error: bool = False):
+        """璁板綍宸ュ叿璋冪敤缁撴潫锛岃绠楄€楁椂骞朵繚瀛樼粨鏋滄憳瑕?""
+        name = token["name"]
+        duration = (time.time() - token["start"]) * 1000.0
+        # ... 鏇存柊缁熻
+```
+
+缁熻淇℃伅閫氳繃 `/health/mcp` 绔偣鏆撮湶锛屽墠绔?MCP 璇︽儏寮圭獥鏄剧ず璋冪敤棰戠巼缁熻锛堟€昏皟鐢ㄦ暟銆佸钩鍧囪€楁椂銆佹渶杩戣€楁椂銆侀敊璇暟銆佹渶杩戣皟鐢ㄦ椂闂达級鍜屾渶杩戠粨鏋滄憳瑕併€?
+### 6.5 鍚姩浜嬩欢
 
 ```python
 @app.on_event("startup")
 async def startup_event():
-    # 1. 后台启动 MCP Client（5 次指数退避）
-    asyncio.create_task(_start_mcp_client_with_retry())
-    # 2. 服务器健康检查（异步）
-    asyncio.create_task(_check_server_health_async())
-    # 3. 启动 MCP WebSocket 客户端
-    asyncio.create_task(_start_mcp_ws_client())
-    # 4. 加载运行时设置
-    load_runtime_settings()
+    logger.info("=" * 60)
+    logger.info("[STARTUP] 妗岄潰瀹犵墿 AI 瀹㈡埛绔悗绔惎鍔ㄤ腑锛堢簿绠€鐗堬級")
+    logger.info(f"[STARTUP] 鐩戝惉: {config.host}:{config.port}")
+    logger.info(f"[STARTUP] 鏈嶅姟鍣? {config.server.url}")
+    logger.info(f"[STARTUP] 璁惧 ID: {config.server.device_id}")
+    logger.info("=" * 60)
+
+    app.state.mcp = None
+    app.state.tools = []
+
+    # 1. 鍚庡彴鍒濆鍖?MCP Client锛堟寚鏁伴€€閬块噸璇曪級
+    asyncio.create_task(_init_mcp_client())
+
+    # 2. 鍚庡彴妫€鏌ユ湇鍔″櫒鍙揪鎬э紙寤惰繜 2 绉掞級
+    asyncio.create_task(_check_server_health_background())
+
+    # 3. 鍚庡彴鑷姩鍚屾鎻愮ず璇嶅埌鏈嶅姟鍣紙寤惰繜 5 绉掞級
+    asyncio.create_task(_auto_sync_prompts_to_server())
+
+    # 4. 鍚姩 MCP WebSocket 瀹㈡埛绔?    await start_mcp_ws_client()
+
+    # 5. 棰勫垵濮嬪寲鏈湴 LLM 瀹㈡埛绔紙寤惰繜 3 绉掞級
+    asyncio.create_task(_preinit_local_llm_client())
 ```
 
-#### 3.3.4 `shutdown_event`
+### 6.6 MCP Client 鍚庡彴鍒濆鍖?
+```python
+async def _init_mcp_client(retry_count: int = 0):
+    """鍦ㄥ悗鍙板垵濮嬪寲 MCP Client锛岄伩鍏嶉樆濉?FastAPI 鍚姩鐩戝惉绔彛
+
+    鑻ュ垵濮嬪寲澶辫触锛屼細鎸夋寚鏁伴€€閬块噸璇曪紙鏈€澶?5 娆★級銆?    """
+    logger.info(f"姝ｅ湪鍚庡彴棰勫惎鍔?MCP Client (灏濊瘯 {retry_count + 1}/5)...")
+    try:
+        mcp = await asyncio.wait_for(asyncio.to_thread(get_mcp_client), timeout=130.0)
+        tools = await asyncio.wait_for(asyncio.to_thread(mcp.get_tools), timeout=130.0)
+        app.state.mcp = mcp
+        app.state.tools = tools
+        logger.info(f"MCP Client 宸插父椹伙紝鍏?{len(tools)} 涓伐鍏?)
+        degradation_manager.report_recovery("MCP")
+    except Exception as e:
+        logger.error(f"MCP Client 鍚姩澶辫触 (灏濊瘯 {retry_count + 1}/5): {type(e).__name__}: {str(e)}")
+        app.state.mcp = None
+        app.state.tools = []
+        if retry_count == 0:
+            degradation_manager.report_degradation(
+                "MCP",
+                DegradationLevel.DEGRADED,
+                f"MCP 妗岄潰鎿嶄綔鏈嶅姟鍒濆鍖栧け璐? {type(e).__name__}: {e}",
+                "闄嶇骇涓烘櫘閫氬璇濇ā寮忥紝鏃犳硶鎵ц妗岄潰鎿嶄綔銆佹埅鍥俱€佹枃浠舵搷浣滅瓑宸ュ叿",
+            )
+        if retry_count < 4:
+            delay = min(30 * (2 ** retry_count), 120)  # 30/60/120/120/120 绉?            logger.warning(f"{delay} 绉掑悗閲嶈瘯 MCP 鍒濆鍖?..")
+            await asyncio.sleep(delay)
+            asyncio.create_task(_init_mcp_client(retry_count + 1))
+```
+
+### 6.7 鑷姩鍚屾鎻愮ず璇嶅埌鏈嶅姟鍣?
+```python
+async def _auto_sync_prompts_to_server():
+    """鍚姩鏃惰嚜鍔ㄥ悓姝ユ湰鍦版彁绀鸿瘝鍒版湇鍔″櫒
+
+    璇诲彇鏈湴 IDENTITY.md銆丯OTES.md銆乻kill/*.md锛?    POST 鍒版湇鍔″櫒 /prompts/skills/sync 绔偣锛岀‘淇濇湇鍔″櫒濮嬬粓浣跨敤鏈€鏂版彁绀鸿瘝銆?    """
+    await asyncio.sleep(5)
+    # 璇诲彇 IDENTITY.md / NOTES.md / skill/*.md
+    # POST 鍒版湇鍔″櫒 /prompts/skills/sync
+```
+
+### 6.8 鏈湴 LLM Fallback
+
+褰撹繙绋嬫湇鍔″櫒涓嶅彲杈炬椂锛岃嚜鍔ㄥ垏鎹㈠埌鏈湴 LM Studio锛?
+```python
+async def _get_local_llm_client():
+    """鍙屾閿佸欢杩熷垵濮嬪寲鏈湴 LLM 瀹㈡埛绔?""
+    global _local_llm_client, _local_llm_lock
+    if _local_llm_client is None:
+        async with _local_llm_lock:
+            if _local_llm_client is None:
+                _local_llm_client = await asyncio.to_thread(_create_local_llm)
+    return _local_llm_client
+
+def _force_local_backend(client):
+    """寮哄埗鏈湴鍚庣 5 鍒嗛挓锛岄伩鍏?fallback 鏈熼棿鍙嶅鎺㈡祴杩滅▼"""
+    client._force_local_until = time.time() + 300  # 300 绉?= 5 鍒嗛挓
+```
+
+### 6.9 SSE 棣栧抚绔嬪嵆鍙嶉
+
+鏈湴 fallback 娴佸紡鍝嶅簲鍦ㄧ敓鎴愬櫒寮€澶寸珛鍗?yield 鐘舵€佸抚锛?
+```python
+async def _local_chat_stream_fallback(request: Request) -> StreamingResponse:
+    body = await request.json()
+    user_message = body.get("message", "")
+    client = await _get_local_llm_client()
+    _force_local_backend(client)
+
+    async def event_generator():
+        # 绔嬪嵆鍙戦€侀甯э紝璁╁墠绔珛鍒绘敹鍒?HTTP headers 涓?宸插洖閫€鏈湴"鍙嶉
+        yield _sse({"status": "local_fallback", "message": "杩滅▼鏈嶅姟鍣ㄤ笉鍙揪锛屽凡鍒囨崲鑷虫湰鍦版ā鍨嬶紝姝ｅ湪鎬濊€冧腑..."})
+        try:
+            sync_gen = client.chat_stream(user_message)
+            async for event in _to_async_iter(sync_gen):
+                # yield thinking_chunk / reply_chunk
+                ...
+            yield _sse({"done": True, "local_fallback": True})
+        except Exception as e:
+            yield _sse({"error": f"鏈湴妯″瀷璋冪敤澶辫触: {type(e).__name__}: {str(e)[:200]}"})
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream", headers={...})
+```
+
+### 6.10 浠ｇ悊杞彂鍑芥暟
+
+```python
+async def _proxy_forward(method, server_path, request, timeout=30.0, pass_query=True, local_fallback=None):
+    """閫氱敤 HTTP 杞彂锛屾敮鎸?JSON/鍘熷瀛楄妭銆佽嚜鍔ㄩ€忎紶 Content-Type"""
+    proxy = await get_server_proxy()
+    try:
+        result = await proxy.forward(method, server_path, ...)
+        return JSONResponse(content=result, status_code=200)
+    except CircuitOpenError:
+        if local_fallback:
+            return await local_fallback(request)
+        raise HTTPException(status_code=503, detail="鏈嶅姟鍣ㄤ笉鍙揪")
+    except Exception as e:
+        if local_fallback:
+            return await local_fallback(request)
+        raise
+
+async def _proxy_forward_stream(server_path, request, timeout=300.0, local_fallback=None):
+    """SSE 娴佸紡閫忎紶锛岃繙绋嬪け璐ユ椂鍒囨崲鍒版湰鍦?fallback 娴?""
+    proxy = await get_server_proxy()
+    try:
+        async for chunk in proxy.forward_stream("POST", server_path, ...):
+            yield chunk
+    except Exception:
+        if local_fallback:
+            async for chunk in await local_fallback(request):
+                yield chunk
+        else:
+            yield _sse({"error": "鏈嶅姟鍣ㄤ笉鍙揪"})
+```
+
+### 6.11 璺敱娓呭崟
+
+#### 鍋ュ悍妫€鏌ヨ矾鐢?
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/` | GET | 鏍瑰仴搴锋鏌?|
+| `/health` | GET | 鍋ュ悍鐘舵€?|
+| `/health/mcp` | GET | MCP 宸ュ叿鐘舵€?+ 璋冪敤缁熻 |
+
+#### 瀹夊叏妗嗘灦璺敱
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/safety/status` | GET | 闄嶇骇鐘舵€?+ 鏂矾鍣?+ 閿欒鏃ュ織 |
+| `/safety/logs` | GET | 鏈€杩戞棩蹇?|
+| `/safety/reset` | POST | 閲嶇疆闄嶇骇鍜屾柇璺櫒 |
+
+#### 璁剧疆璺敱
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/settings` | GET/POST | 杩愯鏃堕厤缃?+ 鐑洿鏂?|
+| `/settings/backend_status` | GET | 鍚庣鐘舵€侊紙鏈嶅姟鍣?MCP/WS锛?|
+
+#### 闊抽璺敱
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/audio/record` | POST | 鏈湴褰曢煶 |
+| `/audio/play` | POST | 鏈湴闊抽鎾斁 |
+| `/audio/stop` | POST | 鍋滄鎾斁 |
+
+#### 鍞ら啋璇嶈矾鐢?
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/wake_word/start` | POST | 鍚姩鍞ら啋妫€娴?|
+| `/wake_word/stop` | POST | 鍋滄鍞ら啋妫€娴?|
+| `/wake_word/pause` | POST | 鏆傚仠鍞ら啋妫€娴?|
+| `/wake_word/resume` | POST | 鎭㈠鍞ら啋妫€娴?|
+| `/wake_word/status` | GET | 鍞ら啋妫€娴嬬姸鎬?|
+
+#### 瀵硅瘽浠ｇ悊璺敱
+
+| 绔偣 | 鏂规硶 | 瓒呮椂 | 璇存槑 |
+|------|------|------|------|
+| `/chat` | POST | 30s | 闈炴祦寮忓璇濅唬鐞?|
+| `/chat/stream` | POST | 300s | SSE 娴佸紡瀵硅瘽浠ｇ悊 |
+| `/chat/action` | POST | 600s | 甯﹀伐鍏疯皟鐢ㄧ殑瀵硅瘽浠ｇ悊 |
+| `/chat/clear` | POST | 30s | 娓呯┖瀵硅瘽鍘嗗彶 |
+| `/chat/history` | GET | 30s | 鑾峰彇瀵硅瘽鍘嗗彶 |
+| `/chat/context` | GET | 30s | 鑾峰彇涓婁笅鏂囦俊鎭?|
+
+#### 璁板繂浠ｇ悊璺敱
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/memory/stats` | GET | 璁板繂缁熻 |
+| `/memory/list` | GET | 璁板繂鍒楄〃 |
+| `/memory/add` | POST | 娣诲姞璁板繂 |
+| `/memory/search` | POST | 鎼滅储璁板繂 |
+| `/memory/clear` | DELETE | 娓呯┖璁板繂 |
+| `/memory/clear-all` | DELETE | 娓呯┖鎵€鏈夎蹇?|
+
+#### STT/TTS 璺敱
+
+| 绔偣 | 鏂规硶 | 瓒呮椂 | 璇存槑 |
+|------|------|------|------|
+| `/stt/transcribe` | POST | 120s | 璇煶璇嗗埆 |
+| `/tts/synthesize` | POST | 120s | 璇煶鍚堟垚 |
+| `/voice/chat` | POST | 300s | 璇煶瀵硅瘽 |
+
+#### 缁熻璺敱锛堟湰鍦版墽琛岋級
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/stats/code` | GET | 浠ｇ爜缁熻锛堢紦瀛橈級 |
+| `/stats/code/refresh` | POST | 鍒锋柊缁熻 |
+| `/stats/code/full` | GET | 瀹屾暣缁熻锛堝惈绗笁鏂癸級 |
+| `/stats/code/full/refresh` | POST | 鍒锋柊瀹屾暣缁熻 |
+
+#### 鐩戞帶璺敱
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/monitor/system` | GET | 绯荤粺鐩戞帶鏁版嵁 |
+| `/monitor/server_health` | GET | 鏈嶅姟鍣ㄥ仴搴风姸鎬?|
+| `/monitor/history` | GET | 鍘嗗彶鐩戞帶鏁版嵁 |
+| `/monitor/tasks` | GET | 浠诲姟杩借釜 |
+
+#### OpenClaw 璺敱
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/openclaw/event` | POST | OpenClaw 浜嬩欢 |
+| `/openclaw/status` | GET | OpenClaw 鐘舵€?|
+| `/openclaw/chat` | POST | OpenClaw 鑱婂ぉ |
+| `/openclaw/chat/stream` | POST | OpenClaw 娴佸紡鑱婂ぉ |
+
+#### Claude Code 璺敱
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/claude/sessions` | POST | 鍒涘缓浼氳瘽 |
+| `/claude/sessions/{id}/messages` | POST | 鍙戦€佹秷鎭?|
+| `/claude/sessions` | GET | 鍒楀嚭浼氳瘽 |
+| `/claude/sessions/{id}` | GET | 鑾峰彇浼氳瘽鍐呭 |
+| `/claude/sessions/{id}/stream` | POST | 娴佸紡浼氳瘽 |
+
+#### 鍙鍖栬矾鐢?
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/visualization/graph` | GET | 鑺傜偣鍥捐氨 |
+| `/visualization/events` | GET | SSE 浜嬩欢娴?|
+| `/visualization/node/{id}` | GET | 鑺傜偣璇︽儏 |
+| `/visualization/clear` | POST | 娓呯┖鍥捐氨 |
+
+#### 鎻愮ず璇嶈矾鐢?
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/prompts/skills` | GET | 鎶€鑳藉垪琛?|
+| `/prompts/skills/sync` | POST | 鍚屾鎶€鑳?|
+| `/prompts/reload` | POST | 閲嶈浇鎻愮ず璇?|
+
+#### LangGraph 璺敱
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/langgraph/health` | GET | 鍋ュ悍妫€鏌?|
+| `/langgraph/tools` | GET | 宸ュ叿鍒楄〃 |
+| `/langgraph/complex-task` | POST | 澶嶆潅浠诲姟 |
+| `/langgraph/approve/{id}` | POST | 鎵瑰噯浠诲姟 |
+| `/langgraph/status/{id}` | GET | 浠诲姟鐘舵€?|
+
+#### 浠诲姟缂栨帓璺敱
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/tasks` | GET | 浠诲姟鍒楄〃 |
+| `/tasks/events` | GET | SSE 浠诲姟浜嬩欢 |
+| `/tasks/{id}/cancel` | POST | 鍙栨秷浠诲姟 |
+
+#### v1 鍏煎璺敱
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/v1/{path:path}` | ANY | Anthropic/OpenAI 鍏煎浠ｇ悊 |
+
+#### WebSocket 璺敱
+
+| 绔偣 | 璇存槑 |
+|------|------|
+| `/ws/ue` | UE5/Three.js 3D 娓叉煋杩炴帴 |
+| `/ws/wake` | 鍞ら啋璇嶇姸鎬佹帹閫?|
+| `/ws/mcp_client` | MCP 瀹㈡埛绔姸鎬?|
+
+#### 閮ㄧ讲璺敱
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/deploy/status` | GET | 閮ㄧ讲鐘舵€?|
+| `/deploy/progress/{id}` | GET | 閮ㄧ讲杩涘害 |
+| `/deploy/list` | GET | 閮ㄧ讲鍒楄〃 |
+| `/deploy/start` | POST | 鍚姩閮ㄧ讲 |
+
+### 6.12 鍏ㄥ眬寮傚父澶勭悊
+
+```python
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """鍏ㄥ眬鏈崟鑾峰紓甯稿鐞嗗櫒锛岄槻姝?500 閿欒鐩存帴鏆撮湶缁欑敤鎴枫€?""
+    if isinstance(exc, HTTPException):
+        raise exc
+    logger.error(
+        f"鏈崟鑾峰紓甯?[{request.method} {request.url.path}]: "
+        f"{type(exc).__name__}: {exc}\n{traceback.format_exc()}"
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"鍐呴儴閿欒: {type(exc).__name__}: {str(exc)[:200]}"}
+    )
+```
+
+### 6.13 鍏抽棴浜嬩欢
 
 ```python
 @app.on_event("shutdown")
 async def shutdown_event():
-    # 1. 停止 MCP WS Client
-    if mcp_ws_client: await mcp_ws_client.stop()
-    # 2. 关闭 ServerProxy（释放 httpx 连接池）
-    await close_server_proxy()
-    # 3. 停止 MCP 子进程
-    if mcp_proc: mcp_proc.terminate()
-    # 4. 停止 wake_word 检测器
-    if wake_detector: wake_detector.stop()
-```
-
-#### 3.3.5 全局异常处理器
-
-```python
-@app.exception_handler(Exception)
-async def global_exception_handler(request, exc):
-    # 上报到 degradation_manager
-    degradation_manager.report_event(DegradationEvent(
-        level=DegradationLevel.WARNING,
-        component="fastapi",
-        message=f"未捕获异常: {type(exc).__name__}: {exc}",
-    ))
-    return JSONResponse(
-        status_code=500,
-        content={"error": "internal_error", "detail": str(exc)}
-    )
-```
-
-#### 3.3.6 `_handle_wake_event` 流程
-
-```
-唤醒词触发 → _handle_wake_event(word, timestamp)
-  ├─ 1. 暂停唤醒检测（echo_suppress_ms=500）
-  ├─ 2. 启动命令录音（CommandRecorder, max_ms=10000）
-  ├─ 3. 调用 STT 转写
-  ├─ 4. 转发到 /chat/stream
-  ├─ 5. 接收 SSE 流 → TTS 合成 → 播放
-  └─ 6. 恢复唤醒检测
-```
-
-### 3.4 ServerProxy（`legacy/backend/proxy.py`，420 行）
-
-#### 3.4.1 类定义
-
-```python
-class ServerProxy:
-    """服务器代理：httpx 连接池 + 断路器 + 降级管理"""
-
-    def __init__(self):
-        self._client: Optional[httpx.AsyncClient] = None
-        self._config = config.server
-        self._breaker = get_breaker("server_proxy")
-        self._health_cache = {"ok": False, "ts": 0, "ttl": 5}  # 5 秒缓存
-        self._lock = asyncio.Lock()
-```
-
-#### 3.4.2 主要方法
-
-| 方法 | 说明 |
-|------|------|
-| `_get_client()` | 懒初始化 httpx.AsyncClient（max_keepalive=20, max_connections=50, http2=True） |
-| `close()` | 关闭连接池 |
-| `_build_headers(extra)` | 构造请求头（Authorization: Bearer + X-Device-ID） |
-| `forward(method, path, **kwargs)` | 普通转发（断路器包裹） |
-| `forward_stream(method, path, **kwargs)` | SSE 流式转发（异步生成器） |
-| `check_server_health()` | 健康检查（5 秒缓存，GET /health） |
-| `get_mcp_ws_url()` | 返回 MCP WebSocket URL（ws://host:port/ws/mcp_client） |
-| `get_status()` | 返回代理状态（连接池/断路器/缓存） |
-| `reload_config()` | 重新加载配置（关闭旧 client，下次调用重建） |
-
-#### 3.4.3 全局单例
-
-```python
-_server_proxy: Optional[ServerProxy] = None
-
-def get_server_proxy() -> ServerProxy:
-    global _server_proxy
-    if _server_proxy is None:
-        _server_proxy = ServerProxy()
-    return _server_proxy
-
-async def close_server_proxy():
-    global _server_proxy
-    if _server_proxy:
-        await _server_proxy.close()
-        _server_proxy = None
-```
-
-#### 3.4.4 断路器配置
-
-- 名称：`server_proxy`
-- 失败阈值：5 次（连续失败 5 次后打开）
-- 半开超时：60 秒（60 秒后允许 1 次试探请求）
-- 熔断时返回：`{"error": "circuit_open", "retry_after": 60}`
-
-### 3.5 MCPWebSocketClient（`legacy/backend/mcp_ws_client.py`，525 行）
-
-#### 3.5.1 常量
-
-```python
-MCP_WS_SECRET = "password"  # HMAC 密钥
-HEARTBEAT_INTERVAL = 30                       # 心跳间隔（秒）
-TOOL_CALL_TIMEOUT = 60                        # 工具调用超时（秒）
-TIMESTAMP_TOLERANCE = 60                      # 时间戳容差（秒）
-RECONNECT_INTERVALS = [3, 6, 12, 30, 60]     # 重连退避（秒）
-```
-
-#### 3.5.2 主要方法
-
-| 方法 | 说明 |
-|------|------|
-| `_verify_hmac(call_id, tool_name, args_json, timestamp, signature)` | HMAC-SHA256 验签 + 时间戳容差检查 + call_id 去重 |
-| `start()` | 启动重连循环 |
-| `stop()` | 停止客户端 |
-| `_run_with_reconnect()` | 重连主循环（5 次退避） |
-| `_listen(ws)` | 消息监听循环 |
-| `_handle_mcp_call(msg)` | 处理服务器发起的工具调用 |
-| `_send_result(call_id, result)` | 发送工具调用结果 |
-| `_default_tool_executor(name, args)` | 默认工具执行器（调用 desktop_action_server） |
-| `_heartbeat_loop(ws)` | 30 秒心跳 |
-| `_register_tools()` | 向服务器注册可用工具列表 |
-| `get_status()` | 返回客户端状态 |
-
-#### 3.5.3 HMAC 签名算法
-
-```python
-def _sign(self, call_id: str, tool_name: str, args_json: str, timestamp: int) -> str:
-    message = f"{call_id}|{tool_name}|{args_json}|{timestamp}".encode("utf-8")
-    return hmac.new(MCP_WS_SECRET.encode(), message, hashlib.sha256).hexdigest()
-```
-
-#### 3.5.4 重连退避
-
-```python
-async def _run_with_reconnect(self):
-    attempt = 0
-    while self._running:
-        try:
-            async with websockets.connect(self._url, ...) as ws:
-                await self._listen(ws)
-                attempt = 0  # 成功连接后重置
-        except Exception as e:
-            wait = RECONNECT_INTERVALS[min(attempt, len(RECONNECT_INTERVALS)-1)]
-            logger.warning(f"WebSocket 断开，{wait}s 后重连: {e}")
-            await asyncio.sleep(wait)
-            attempt += 1
-```
-
-### 3.6 LLM 客户端（`legacy/backend/llm/ollama_client.py`，1444 行）
-
-#### 3.6.1 `StreamThinkParser` 状态机
-
-```python
-class StreamThinkParser:
-    """流式解析 <think>...</think> 标签，分离思考与回复"""
-    STATES = ("initial", "thinking", "replying")
-
-    def __init__(self):
-        self.state = "initial"
-        self.buffer = ""
-
-    def feed(self, chunk: str) -> dict:
-        """返回 {"thinking": ..., "reply": ..., "state": ...}"""
-        # initial: 未遇到 <think>
-        # thinking: 在 <think>...</think> 内
-        # replying: </think> 后的内容
-```
-
-状态转换：
-```
-initial ──(<think>)──▶ thinking ──(</think>)──▶ replying
-   │                       │                          │
-   └─(无标签，直接 reply)──┴──────────────────────────┘
-```
-
-#### 3.6.2 `LMStudioClient` 类
-
-```python
-class LMStudioClient:
-    """LM Studio / vLLM 客户端（OpenAI 兼容 API）
-
-    远程优先：优先调用 config.remote_model.base_url
-    本地兜底：连不上时回退 config.lmstudio.base_url
-    """
-
-    def __init__(self):
-        self._remote_config = config.remote_model
-        self._local_config = config.lmstudio
-        self._remote_failure_count = 0
-        self._remote_failure_threshold = 3  # 连续 3 次失败切换到本地
-
-    async def chat(self, messages, **kwargs) -> str: ...
-    async def chat_stream(self, messages, **kwargs) -> AsyncGenerator[str, None]: ...
-    async def chat_with_tools_iter(self, messages, tools, **kwargs) -> AsyncGenerator[dict, None]: ...
-```
-
-`chat_with_tools_iter` 产出的事件：
-```python
-{"type": "thinking_chunk", "content": "..."}
-{"type": "tool_call", "name": "...", "arguments": {...}}
-{"type": "reply_chunk", "content": "..."}
-{"type": "done", "usage": {...}}
-```
-
-#### 3.6.3 上下文压缩（`_compress_messages`）
-
-```python
-def _compress_messages(messages: list, context_window: int) -> list:
-    """根据 token 占用率分级压缩
-
-    L1 (>10%): 压缩 tool 结果（保留前后 100 字符 + "[已压缩]"）
-    L2 (>60%): 删除 thinking 内容（保留 <think></think> 空标签）
-    L3 (>80%): 删除早期 tool 调用（保留最近 3 轮）
-    """
-    token_count = sum(_estimate_message_tokens(m) for m in messages)
-    occupancy = token_count / context_window
-
-    if occupancy <= 0.1:
-        return messages  # 不压缩
-
-    if occupancy > 0.1:
-        messages = _compress_tool_results(messages)  # L1
-    if occupancy > 0.6:
-        messages = _strip_thinking(messages)         # L2
-    if occupancy > 0.8:
-        messages = _truncate_tool_history(messages, keep_recent=3)  # L3
-    return messages
-```
-
-#### 3.6.4 `LOAD_SKILL_TOOL` 定义
-
-```python
-LOAD_SKILL_TOOL = {
-    "type": "function",
-    "function": {
-        "name": "load_skill",
-        "description": "加载技能（预定义的提示词模板）",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "name": {"type": "string", "description": "技能名称（不带扩展名）"}
-            },
-            "required": ["name"]
-        }
-    }
-}
-```
-
-技能文件位于 `legacy/skill/` 目录，每个 `.md` 文件是一个技能。
-
-### 3.7 MCP 工具服务器（`legacy/backend/mcp/desktop_action_server.py`，841 行）
-
-#### 3.7.1 协议：JSON-RPC over stdio
-
-请求格式：
-```json
-{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "screenshot", "arguments": {}}}
-```
-
-响应格式：
-```json
-{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "..."}]}}
-```
-
-支持的方法：
-- `initialize` — 握手，返回 serverInfo
-- `tools/list` — 返回工具列表
-- `tools/call` — 调用工具
-- `health/check` — 健康检查
-- `ping` — 心跳
-
-#### 3.7.2 工具实现函数
-
-```python
-def tool_screenshot(args: dict) -> dict:
-    """截屏，返回 base64 编码的 PNG"""
-    monitor = args.get("monitor", 0)
-    # 使用 mss 截图，返回 {"content": [{"type": "image_url", "image_url": {"url": "data:image/png;base64,..."}}]}
-
-def tool_execute_action(args: dict) -> dict:
-    """执行桌面动作（点击、输入、滚动等）
-
-    action: click / double_click / right_click / type / scroll / key / drag
-    x, y: 坐标（smart_resize 后的虚拟坐标，需 _to_screen_coord 转换）
-    """
-    # 使用 pyautogui 执行
-
-def tool_execute_command(args: dict) -> dict:
-    """执行 shell 命令"""
-    # subprocess.run，捕获 stdout/stderr，超时 30s
-
-def tool_openclaw_chat(arguments: dict) -> dict:
-    """调用 OpenClaw agent"""
-    # subprocess 调用 node openclaw.mjs agent ...
-```
-
-#### 3.7.3 `_to_screen_coord` 坐标转换
-
-```python
-def _to_screen_coord(x: int, y: int) -> tuple:
-    """将 1000x1000 虚拟坐标转换为实际屏幕坐标
-
-    UI-TARS 模型输出基于 smart_resize 后的 1000 基准坐标系，
-    需要按实际屏幕分辨率缩放。
-    """
-    import pyautogui
-    screen_w, screen_h = pyautogui.size()
-    return (int(x * screen_w / 1000), int(y * screen_h / 1000))
-```
-
-#### 3.7.4 工具健康检查
-
-```python
-def _check_tool_health(name: str) -> Dict[str, Any]:
-    """检查单个工具是否可用
-
-    screenshot: 检查 mss 是否可导入
-    execute_action: 检查 pyautogui 是否可用
-    execute_command: 总是可用
-    openclaw_chat: 检查 node 和 openclaw.mjs 是否存在
-    """
-    ...
-
-def _run_tool_health_checks() -> Dict[str, Dict[str, Any]]:
-    """运行所有工具的健康检查"""
-    return {name: _check_tool_health(name) for name in [...]}
-```
-
-### 3.8 UE Bridge（`legacy/backend/ue_bridge.py`）
-
-WebSocket 端点 `/ws/ue`，向 UE5 渲染窗口广播消息：
-
-**8 种表情**：
-```python
-EXPRESSIONS = ["neutral", "happy", "sad", "angry", "surprised", "thinking", "sleeping", "curious"]
-```
-
-**12 种动作**：
-```python
-ACTIONS = ["idle", "walk", "run", "jump", "sit", "lie", "wave", "dance", "eat", "drink", "sleep", "greet"]
-```
-
-**光照参数**：
-```python
-LIGHT_PARAMS = ["intensity", "color_r", "color_g", "color_b", "azimuth", "elevation"]
-```
-
-消息格式：
-```json
-{"type": "expression", "name": "happy", "intensity": 0.8}
-{"type": "action", "name": "wave", "duration": 2.0}
-{"type": "light", "params": {"intensity": 1.2, "color_r": 255, ...}}
-```
-
----
-
-## 4. 服务器端架构
-
-### 4.1 主入口（`legacy/server/backend/main.py`，403 行）
-
-#### 4.1.1 应用初始化
-
-```python
-app = FastAPI(title="Crowl Pet AI Server", version="2.0.0")
-
-# CORS
-app.add_middleware(CORSMiddleware, allow_origins=["*"], ...)
-
-# 11 个路由挂载（try/except 保护，单个失败不影响整体）
-_routes = [
-    ("",       chat.router,           ""),          # /chat/*
-    ("",       mcp_proxy.router,      ""),          # /mcp/*
-    ("",       memory.router,         ""),          # /memory/*
-    ("/sentinel", sentinel.router,    "/sentinel"), # /sentinel/*
-    ("",       auth.api_key.router,   ""),          # /auth/*
-    # ... 共 11 个
-]
-for prefix, module, tag in _routes:
+    """鍏抽棴浜嬩欢锛氭竻鐞嗚祫婧?""
+    logger.info("[SHUTDOWN] 瀹㈡埛绔悗绔叧闂腑...")
     try:
-        app.include_router(module, prefix=prefix, tags=[tag])
+        await stop_mcp_ws_client()
     except Exception as e:
-        logger.error(f"挂载路由失败 {tag}: {e}")
-
-# EthicalGuardrailMiddleware（try/except 降级）
-try:
-    from sentinel.middleware.ethical_guardrails import EthicalGuardrailMiddleware
-    app.add_middleware(EthicalGuardrailMiddleware)
-except Exception as e:
-    logger.warning(f"EthicalGuardrail 不可用: {e}")
-```
-
-#### 4.1.2 OpenAI 兼容 API 代理
-
-```python
-@app.post("/v1/chat/completions")
-async def openai_proxy(req: Request):
-    """OpenAI 兼容 API 代理，转发到 LM Studio"""
-    body = await req.json()
-    async with httpx.AsyncClient(timeout=300) as client:
-        resp = await client.post(
-            f"{LM_STUDIO_URL}/v1/chat/completions",
-            json=body,
-            headers={"Authorization": f"Bearer password"}
-        )
-        return Response(content=resp.content, media_type="application/json")
-```
-
-#### 4.1.3 SENTINEL MCP Tool Server 启动
-
-```python
-def _start_sentinel_mcp_server():
-    """启动 SENTINEL MCP Tool Server（端口 8003，daemon 线程）"""
-    import threading
-    from sentinel.services.mcp_server import create_app
-    mcp_app = create_app()
-    import uvicorn
-    config_server = uvicorn.Config(mcp_app, host="XXX.XX.XX.XX", port=8003, log_level="warning")
-    server = uvicorn.Server(config_server)
-    t = threading.Thread(target=server.run, daemon=True)
-    t.start()
-
-# 在 startup 事件中调用
-@app.on_event("startup")
-async def startup():
-    _start_sentinel_mcp_server()
-```
-
-### 4.2 服务器配置（`legacy/server/backend/config.py`，160 行）
-
-#### 4.2.1 `MODELS` 字典
-
-```python
-MODELS = {
-    "qwen3.6": {
-        "id": "qwen3.6",
-        "name": "Qwen3.6 (主对话模型)",
-        "context_length": 32768,
-        "max_tokens": 2048,
-        "temperature": 0.7,
-        "enable_thinking": True,
-        "provider": "vllm",
-        "port": 12345,
-        "gpu_layers": -1,  # 全部 GPU
-        "quantization": "iq4_xs",
-        "description": "远程 vLLM 部署的 Qwen3.6 主对话模型",
-        "loaded": True,
-        "recommended": True,
-    },
-    "ui-tars": {
-        "id": "ui-tars",
-        "name": "UI-TARS (桌面操作)",
-        "context_length": 16384,
-        "max_tokens": 512,
-        "temperature": 0.7,
-        "enable_thinking": False,
-        "provider": "vllm",
-        "port": 12345,
-        "gpu_layers": -1,
-        "quantization": "fp16",
-        "description": "UI-TARS 桌面操作模型",
-        "loaded": True,
-        "recommended": False,
-    },
-}
-```
-
-#### 4.2.2 `MEMORY_CONFIG`
-
-```python
-MEMORY_CONFIG = {
-    "enabled": True,
-    "embedding_model": "BAAI/bge-m3",
-    "dimensions": 1024,
-    "dedup_threshold": 0.85,
-    "type_weights": {"semantic": 1.2, "episodic": 1.0, "summary": 0.8},
-    "retrieval_top_k": 5,
-    "max_context_tokens": 1500,
-    "extract_interval": 1,
-}
-```
-
-#### 4.2.3 外部服务配置
-
-```python
-LM_STUDIO_URL = "http://localhost:12345/v1"
-SEARXNG_URL = "http://localhost:8888"
-POSTGRES_DSN = "postgresql://petai:petai@localhost:5432/petai"
-REDIS_URL = "redis://localhost:6379/0"
-NEO4J_URL = "bolt://localhost:7687"
-NEO4J_USER = "neo4j"
-NEO4J_PASS = "petai"
-CHROMA_DB_DIR = "/opt/petai/data/chroma"
-```
-
-### 4.3 认证（`legacy/server/backend/auth/api_key.py`）
-
-```python
-PUBLIC_PATHS = {"/", "/health", "/sentinel/health", "/sentinel/tools",
-                "/sentinel/agents", "/sentinel/info", "/docs", "/openapi.json"}
-
-class APIKeyMiddleware(BaseHTTPMiddleware):
-    """API Key 认证中间件
-
-    - 白名单路径免认证
-    - 其他路径要求 Authorization: Bearer password
-    - 失败返回 401
-    """
-    async def dispatch(self, request, call_next):
-        if request.url.path in PUBLIC_PATHS:
-            return await call_next(request)
-        auth = request.headers.get("Authorization", "")
-        if not auth.startswith("Bearer ") or auth[7:] != API_KEY:
-            return JSONResponse(status_code=401, content={"detail": "Invalid API key"})
-        return await call_next(request)
-```
-
-### 4.4 聊天路由（`legacy/server/backend/chat/router.py`，450 行）
-
-#### 4.4.1 6 个端点
-
-| 方法 | 路径 | 用途 |
-|------|------|------|
-| POST | `/chat` | 非流式对话 |
-| POST | `/chat/stream` | SSE 流式对话（7 种事件） |
-| POST | `/chat/clear` | 清空历史 |
-| POST | `/chat/action` | 触发 3D 动作 |
-| GET | `/chat/history` | 获取历史 |
-| GET | `/chat/context` | 获取当前上下文 |
-
-#### 4.4.2 SSE 7 种事件类型
-
-```python
-# 1. 思考块（流式）
-yield "event: thinking_chunk\ndata: " + json.dumps({"content": "..."}) + "\n\n"
-
-# 2. 思考完成（一次性）
-yield "event: thinking\ndata: " + json.dumps({"content": "完整思考"}) + "\n\n"
-
-# 3. 工具调用开始
-yield "event: tool_calling\ndata: " + json.dumps({"name": "screenshot", "arguments": {}}) + "\n\n"
-
-# 4. 工具结果
-yield "event: tool_result\ndata: " + json.dumps({"name": "screenshot", "result": {...}}) + "\n\n"
-
-# 5. 回复块（流式）
-yield "event: reply_chunk\ndata: " + json.dumps({"content": "..."}) + "\n\n"
-
-# 6. 错误
-yield "event: error\ndata: " + json.dumps({"message": "..."}) + "\n\n"
-
-# 7. 完成
-yield "event: done\ndata: " + json.dumps({"usage": {...}}) + "\n\n"
-```
-
-### 4.5 历史管理（`legacy/server/backend/chat/history.py`，333 行）
-
-#### 4.5.1 内存降级存储
-
-```python
-from collections import deque
-
-class InMemoryHistoryStore:
-    """PostgreSQL 不可用时的内存降级存储
-
-    使用 deque(maxlen=200) 自动丢弃最旧记录
-    """
-    def __init__(self):
-        self._store = {}  # {device_id: deque(maxlen=200)}
-        self._lock = asyncio.Lock()
-
-    async def add(self, device_id, message):
-        async with self._lock:
-            if device_id not in self._store:
-                self._store[device_id] = deque(maxlen=200)
-            self._store[device_id].append(message)
-
-    async def get(self, device_id, limit=50):
-        async with self._lock:
-            msgs = list(self._store.get(device_id, []))
-            return msgs[-limit:] if limit < len(msgs) else msgs
-
-    async def clear(self, device_id):
-        async with self._lock:
-            self._store.pop(device_id, None)
-```
-
-#### 4.5.2 `build_messages_for_llm`
-
-```python
-async def build_messages_for_llm(device_id: str, system_prompt: str,
-                                  user_message: str, images: list = None) -> list:
-    """构造发送给 LLM 的消息列表
-
-    1. 拼接 system_prompt
-    2. 从 PostgreSQL / 内存降级 获取历史
-    3. 应用上下文压缩（_compress_messages）
-    4. 添加当前用户消息（含图片）
-    """
-    history = await history_store.get(device_id, limit=20)
-    messages = [{"role": "system", "content": system_prompt}]
-    messages.extend(history)
-    if images:
-        # 构造多模态 content
-        content = [{"type": "text", "text": user_message}]
-        for img in images[:5]:  # 最多 5 张
-            content.append({"type": "image_url", "image_url": {"url": img["dataUrl"]}})
-        messages.append({"role": "user", "content": content})
-    else:
-        messages.append({"role": "user", "content": user_message})
-    return messages
-```
-
-### 4.6 LLM 客户端（`legacy/server/backend/llm/client.py`，813 行）
-
-#### 4.6.1 `LMStudioClient`（无状态版）
-
-```python
-class LMStudioClient:
-    """服务器端 LLM 客户端（无状态，每次调用从 history_store 恢复上下文）
-
-    与客户端版本区别：
-    - 无 conversation_history 实例变量
-    - 无 display_history
-    - 无本地 fallback（直接返回错误）
-    """
-
-    async def chat(self, messages, **kwargs) -> str: ...
-    async def chat_stream(self, messages, **kwargs) -> AsyncGenerator[str, None]: ...
-    async def chat_with_tools_iter(self, messages, tools, **kwargs) -> AsyncGenerator[dict, None]: ...
-
-    def _build_tools_schema(self) -> list:
-        """从 MCP_TOOL_SCHEMAS 构造 OpenAI tools 参数"""
-        return [{"type": "function", "function": t} for t in MCP_TOOL_SCHEMAS]
-```
-
-### 4.7 MCP 代理（`legacy/server/backend/mcp_proxy/`）
-
-#### 4.7.1 WebSocket Manager（292 行）
-
-```python
-class ConnectionManager:
-    """管理所有客户端的 WebSocket 连接"""
-
-    def __init__(self):
-        self._connections: dict[str, WebSocket] = {}  # {device_id: WebSocket}
-        self._pending_calls: dict[str, asyncio.Future] = {}  # {call_id: Future}
-        self._lock = asyncio.Lock()
-
-    async def connect(self, device_id: str, ws: WebSocket): ...
-    async def disconnect(self, device_id: str): ...
-
-    async def call_tool(self, device_id: str, tool_name: str, args: dict,
-                        timeout: float = 60.0) -> dict:
-        """通过 WebSocket 调用客户端工具
-
-        1. 生成 call_id (uuid4)
-        2. 生成 timestamp (int(time.time()))
-        3. 计算 HMAC 签名：hmac_sha256(SECRET, f"{call_id}|{tool_name}|{args_json}|{timestamp}")
-        4. 发送 {"type": "mcp_call", "call_id": ..., "tool": ..., "args": ..., "timestamp": ..., "signature": ...}
-        5. 等待 Future 结果（超时 timeout）
-        """
-        ...
-
-    def _sign(self, call_id, tool_name, args_json, timestamp) -> str:
-        message = f"{call_id}|{tool_name}|{args_json}|{timestamp}".encode("utf-8")
-        return hmac.new(SECRET.encode(), message, hashlib.sha256).hexdigest()
-
-    async def verify_signature(self, call_id, tool_name, args_json,
-                                timestamp, signature) -> bool:
-        """验证客户端回传的签名"""
-        ...
-
-# 全局单例
-manager = ConnectionManager()
-```
-
-#### 4.7.2 12 个 MCP 工具 schema
-
-经源码 grep 验证（`legacy/server/backend/mcp_proxy/router.py` 第 50-236 行）：
-
-| 序号 | 工具名 | 类别 | 描述 |
-|------|--------|------|------|
-| 1 | `screenshot` | 桌面 | 截取当前屏幕 |
-| 2 | `execute_action` | 桌面 | 执行桌面动作（点击/输入/滚动等） |
-| 3 | `execute_command` | 桌面 | 执行 shell 命令 |
-| 4 | `read_file` | 文件 | 读取文件内容 |
-| 5 | `list_directory` | 文件 | 列出目录内容 |
-| 6 | `create_file` | 文件 | 创建文件 |
-| 7 | `edit_file` | 文件 | 编辑文件（字符串替换） |
-| 8 | `delete_file` | 文件 | 删除文件 |
-| 9 | `parse_document` | 文件 | 解析文档（PDF/DOCX/TXT） |
-| 10 | `load_skill` | 技能 | 加载技能模板 |
-| 11 | `web_search` | 搜索 | SearXNG 搜索 |
-| 12 | `claude_code` | Claude | Claude Code 调用 |
-
-#### 4.7.3 Router 端点（`router.py`，419 行）
-
-| 方法 | 路径 | 用途 |
-|------|------|------|
-| WS | `/ws/mcp` | WebSocket 连接（客户端连接） |
-| GET | `/mcp/tools` | 列出所有工具 schema |
-| POST | `/mcp/call/{tool_name}` | 同步调用工具（HTTP） |
-
-### 4.8 PostgreSQL 持久化（`legacy/server/backend/storage/`）
-
-#### 4.8.1 schema.sql（81 行，6 张表）
-
-经 grep `CREATE TABLE` 验证：
-
-```sql
--- 1. 设备表
-CREATE TABLE IF NOT EXISTS devices (
-    device_id VARCHAR(64) PRIMARY KEY,
-    name VARCHAR(128),
-    created_at TIMESTAMP DEFAULT NOW(),
-    last_seen TIMESTAMP DEFAULT NOW()
-);
-
--- 2. 聊天历史
-CREATE TABLE IF NOT EXISTS chat_history (
-    id SERIAL PRIMARY KEY,
-    device_id VARCHAR(64) NOT NULL,
-    role VARCHAR(16) NOT NULL,  -- user / assistant / system
-    content TEXT NOT NULL,
-    images JSONB,                -- 图片列表
-    thinking TEXT,               -- 思考过程
-    tool_calls JSONB,            -- 工具调用记录
-    created_at TIMESTAMP DEFAULT NOW(),
-    INDEX idx_device_created (device_id, created_at)
-);
-
--- 3. 用户设置
-CREATE TABLE IF NOT EXISTS user_settings (
-    device_id VARCHAR(64) PRIMARY KEY,
-    settings JSONB NOT NULL,
-    updated_at TIMESTAMP DEFAULT NOW()
-);
-
--- 4. Token 用量
-CREATE TABLE IF NOT EXISTS token_usage (
-    id SERIAL PRIMARY KEY,
-    device_id VARCHAR(64) NOT NULL,
-    model VARCHAR(64) NOT NULL,
-    prompt_tokens INT,
-    completion_tokens INT,
-    created_at TIMESTAMP DEFAULT NOW()
-);
-
--- 5. 审计日志
-CREATE TABLE IF NOT EXISTS audit_logs (
-    id SERIAL PRIMARY KEY,
-    case_id VARCHAR(64) NOT NULL,
-    action VARCHAR(64) NOT NULL,
-    detail JSONB,
-    created_at TIMESTAMP DEFAULT NOW()
-);
-
--- 6. 记忆元数据
-CREATE TABLE IF NOT EXISTS memory_metadata (
-    id SERIAL PRIMARY KEY,
-    device_id VARCHAR(64) NOT NULL,
-    memory_id VARCHAR(64) NOT NULL,  -- ChromaDB 中的 ID
-    memory_type VARCHAR(32) NOT NULL,  -- semantic / episodic / summary
-    content_preview TEXT,
-    created_at TIMESTAMP DEFAULT NOW(),
-    UNIQUE(device_id, memory_id)
-);
-```
-
-#### 4.8.2 postgres.py（309 行）
-
-```python
-class PostgresStorage:
-    """PostgreSQL 连接池 + 断路器"""
-
-    def __init__(self):
-        self._pool: Optional[ThreadedConnectionPool] = None
-        self._breaker = get_breaker("postgres")
-        self._lock = threading.Lock()
-
-    def _get_pool(self) -> ThreadedConnectionPool:
-        """懒初始化连接池（minconn=2, maxconn=10）"""
-        with self._lock:
-            if self._pool is None:
-                self._pool = ThreadedConnectionPool(2, 10, dsn=POSTGRES_DSN)
-        return self._pool
-
-    @circuit_call("postgres")
-    async def add_message(self, device_id, role, content, **kwargs): ...
-    @circuit_call("postgres")
-    async def get_history(self, device_id, limit=50): ...
-    @circuit_call("postgres")
-    async def clear_history(self, device_id): ...
-    # ... 其他 CRUD
-```
-
-### 4.9 记忆系统（`legacy/server/backend/memory/`，7 个端点）
-
-| 方法 | 路径 | 用途 |
-|------|------|------|
-| GET | `/memory/stats` | 记忆统计（数量/类型分布） |
-| GET | `/memory/list` | 列出记忆（分页） |
-| POST | `/memory/add` | 添加记忆 |
-| POST | `/memory/search` | 语义搜索记忆 |
-| DELETE | `/memory/clear` | 清空指定类型 |
-| DELETE | `/memory/clear-all` | 清空所有记忆 |
-| POST | `/memory/sync` | 同步客户端记忆到服务器 |
-
-记忆类型：
-- `semantic` — 语义记忆（事实、偏好、知识），权重 1.2
-- `episodic` — 情景记忆（事件、对话），权重 1.0
-- `summary` — 摘要记忆（周期性总结），权重 0.8
-
-### 4.10 模型管理（`legacy/server/backend/model_manager.py`，276 行）
-
-```python
-class ModelManager:
-    """LM Studio 生命周期管理
-
-    - 启动 / 停止 LM Studio 进程
-    - 加载 / 卸载模型
-    - 模型切换
-    - 健康检查
-    """
-
-    async def start(self): ...
-    async def stop(self): ...
-    async def load_model(self, model_id: str): ...
-    async def unload_model(self, model_id: str): ...
-    async def list_models(self) -> list: ...
-    async def get_status(self) -> dict: ...
+        logger.warning(f"[SHUTDOWN] 鍋滄 MCP WS 瀹㈡埛绔け璐? {e}")
+    try:
+        await close_server_proxy()
+    except Exception as e:
+        logger.warning(f"[SHUTDOWN] 鍏抽棴 ServerProxy 澶辫触: {e}")
+    logger.info("[SHUTDOWN] 瀹㈡埛绔悗绔凡鍏抽棴")
 ```
 
 ---
 
-## 5. 通信协议
+## 7. 瀹㈡埛绔厤缃郴缁?
+### 7.1 姒傝堪
 
-### 5.1 HTTP（客户端 ↔ 服务器）
+**鏂囦欢**锛歚legacy/backend/config.py`锛?47 琛岋級
+**妗嗘灦**锛歱ydantic.BaseModel
 
-#### 5.1.1 请求格式
-
-所有请求携带：
-```
-Authorization: Bearer password
-X-Device-ID: <device_id>
-Content-Type: application/json
-```
-
-#### 5.1.2 响应格式
-
-成功：
-```json
-{"code": 0, "data": {...}, "message": "ok"}
-```
-
-失败：
-```json
-{"code": <errno>, "message": "...", "detail": "..."}
-```
-
-### 5.2 SSE（Server-Sent Events）
-
-#### 5.2.1 客户端 → 服务器
-
-```
-POST /chat/stream
-Content-Type: application/json
-
-{"message": "...", "images": [...], "device_id": "..."}
-```
-
-#### 5.2.2 服务器 → 客户端（8 种事件）
-
-服务器发出 7 种事件（`thinking_chunk`, `thinking`, `tool_calling`, `tool_result`, `reply_chunk`, `error`, `done`），客户端 `chat.js` 处理 8 种（额外有 `done` 后的 UI 清理事件）。
-
-每个事件格式：
-```
-event: <event_type>
-data: <json_payload>
-
-```
-
-### 5.3 WebSocket
-
-#### 5.3.1 MCP WebSocket（客户端 → 服务器）
-
-URL: `ws://<server>:<port>/ws/mcp?device_id=<id>`
-
-**客户端 → 服务器**：
-```json
-{"type": "register", "tools": ["screenshot", "execute_action", ...]}
-{"type": "heartbeat", "ts": 1234567890}
-{"type": "mcp_result", "call_id": "...", "result": {...}, "signature": "..."}
-```
-
-**服务器 → 客户端**：
-```json
-{"type": "mcp_call", "call_id": "...", "tool": "screenshot", "args": {}, "timestamp": 123, "signature": "hmac..."}
-{"type": "heartbeat_ack", "ts": 1234567890}
-```
-
-#### 5.3.2 UE Bridge WebSocket（前端 ↔ 后端）
-
-URL: `ws://XXX.XX.XX.XX:8001/ws/ue`
-
-消息：
-```json
-{"type": "expression", "name": "happy", "intensity": 0.8}
-{"type": "action", "name": "wave", "duration": 2.0}
-{"type": "light", "params": {...}}
-```
-
-#### 5.3.3 唤醒词 WebSocket（前端 ↔ 后端）
-
-URL: `ws://XXX.XX.XX.XX:8001/ws/wake`
-
-消息：
-```json
-{"type": "wake", "word": "Crowl", "ts": 1234567890}
-{"type": "command_end", "audio_base64": "..."}
-```
-
-### 5.4 HMAC 签名
-
-#### 5.4.1 算法
+閰嶇疆绯荤粺绠＄悊瀹㈡埛绔墍鏈夐厤缃弬鏁帮紝鏀寔杩愯鏃剁儹鏇存柊鍜岀幆澧冨彉閲忚鐩栥€?
+### 7.2 閰嶇疆绫绘竻鍗?
+#### RemoteModelConfig锛堣繙绋嬫ā鍨嬮厤缃級
 
 ```python
-import hmac, hashlib
+class RemoteModelConfig(BaseModel):
+    """杩滅▼妯″瀷锛圠M Studio 缁熶竴鍚庣锛?""
+    enabled: bool = True
+    host: str = "xx.xx.xx.xx"
+    port: int = 9000
+    model: str = "qwen3.6"
+    api_key: str = "password"
+    timeout: float = 300.0           # 涓绘ā鍨嬭姹傝秴鏃?    retry_interval: float = 30.0     # 閲嶈瘯闂撮殧
+    context_window: int = 32768      # 涓婁笅鏂囩獥鍙?```
 
-def sign(secret: str, call_id: str, tool_name: str, args_json: str, timestamp: int) -> str:
-    message = f"{call_id}|{tool_name}|{args_json}|{timestamp}".encode("utf-8")
-    return hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
-```
-
-#### 5.4.2 验证流程
-
+#### LMStudioConfig锛堟湰鍦?LM Studio 閰嶇疆锛?
 ```python
-def verify(call_id, tool_name, args_json, timestamp, signature) -> bool:
-    # 1. 时间戳容差检查（±60 秒）
-    now = int(time.time())
-    if abs(now - timestamp) > 60:
-        return False
-    # 2. call_id 去重（已用过的 call_id 拒绝）
-    if call_id in _used_call_ids:
-        return False
-    _used_call_ids.add(call_id)
-    # 3. HMAC 验签
-    expected = sign(SECRET, call_id, tool_name, args_json, timestamp)
-    return hmac.compare_digest(expected, signature)
+class LMStudioConfig(BaseModel):
+    """LM Studio LLM 閰嶇疆锛圤penAI 鍏煎 API锛屾湰鍦板鐢級"""
+    base_url: str = "http://127.0.0.1:12345/v1"
+    api_key: str = "lm-studio"
+    model: str = "Qwen3 VL 4B"       # 鏈湴澶囩敤妯″瀷
+    temperature: float = 0.7
+    max_tokens: int = 2048
+    context_window: int = 128000     # 妯″瀷鏈€澶т笂涓嬫枃绐楀彛
+    timeout: float = 300.0           # 涓绘ā鍨嬭姹傝秴鏃?    enable_thinking: bool = True     # qwen3.x 鎬濊€冩ā寮?    kv_cache_quantization: str = "Q8_0"  # KV 缂撳瓨閲忓寲
 ```
 
-### 5.5 JSON-RPC（MCP 工具服务器）
-
-#### 5.5.1 协议
-
-通过子进程 stdin/stdout 通信，每行一个 JSON-RPC 消息：
-
-请求：
-```json
-{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "screenshot", "arguments": {}}}
-```
-
-响应：
-```json
-{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "..."}]}}
-```
-
-错误：
-```json
-{"jsonrpc": "2.0", "id": 1, "error": {"code": -32601, "message": "Method not found"}}
-```
-
-#### 5.5.2 支持的方法
-
-| 方法 | 用途 |
-|------|------|
-| `initialize` | 握手，返回 serverInfo |
-| `tools/list` | 返回工具列表 |
-| `tools/call` | 调用工具 |
-| `health/check` | 健康检查 |
-| `ping` | 心跳 |
-
----
-
-## 6. 数据流详解
-
-### 6.1 对话流程（带工具调用）
-
-```
-用户在 chat.js 输入消息
-  │
-  ▼
-chat.js → POST /chat/stream (经 IPC → main.js → fetch → 客户端后端 8001)
-  │
-  ▼
-客户端后端 forward_stream → 服务器 /chat/stream
-  │
-  ▼
-服务器 chat/router.py:
-  ├─ build_messages_for_llm(device_id, system, user_msg, images)
-  │    ├─ 从 PostgreSQL 获取历史（断路器保护）
-  │    └─ 应用上下文压缩（_compress_messages）
-  ├─ LMStudioClient.chat_with_tools_iter(messages, tools)
-  │    └─ 流式调用 vLLM (Qwen3.6)
-  └─ 解析流式响应，产出 SSE 事件:
-       event: thinking_chunk  → 客户端 chat.js 实时显示思考
-       event: tool_calling    → 客户端显示工具调用卡片 + MCP 状态灯绿色呼吸
-       │
-       ├─ 服务器通过 MCP WebSocket 调用客户端工具
-       │    ConnectionManager.call_tool(device_id, tool_name, args)
-       │      └─ WebSocket 发送 mcp_call 到客户端
-       │           └─ 客户端 MCPWebSocketClient._handle_mcp_call
-       │                └─ _default_tool_executor → desktop_action_server (JSON-RPC)
-       │                     └─ 工具执行（如截图）
-       │                └─ _send_result (HMAC 签名)
-       │      └─ 服务器收到 result，Future.set_result
-       │
-       event: tool_result    → 客户端显示工具结果
-       │
-       ├─ 将工具结果加入 messages，继续调用 LLM
-       │
-       event: reply_chunk    → 客户端实时显示回复
-       event: done           → 客户端结束流
-  │
-  ▼
-chat.js 完成渲染
-  ├─ 触发 TTS 合成（如启用）
-  └─ 触发 3D 动作（如启用）
-```
-
-### 6.2 唤醒词流程
-
-```
-WakeWordDetector 持续监听麦克风
-  │
-  ▼
-VAD 检测到语音段 (min_speech_ms=300, max_speech_ms=8000)
-  │
-  ▼
-Whisper 快速识别 (beam_size=1, language=zh)
-  │
-  ▼
-匹配唤醒词变体（"Crowl" / "Crowl" / "Crowl" / ...）
-  │ 匹配成功
-  ▼
-_trigger_wake_event:
-  ├─ 暂停唤醒检测 (echo_suppress_ms=500)
-  ├─ WebSocket 推送 wake 事件到前端
-  ├─ 启动 CommandRecorder 录音
-  │    └─ VAD 自动停止 (silence_ms=800)
-  ├─ 调用 STT /stt/transcribe
-  ├─ 转发到 /chat/stream
-  ├─ SSE 流式接收 → TTS 合成 → 播放
-  └─ 恢复唤醒检测
-```
-
-### 6.3 记忆同步流程
-
-```
-客户端对话完成
-  │
-  ▼
-客户端 memory_manager.extract_and_store
-  ├─ 调用 LLM 提取记忆要点
-  ├─ 生成 embedding (bge-m3, 1024 维)
-  ├─ 写入本地 ChromaDB
-  └─ 触发异步同步到服务器
-       │
-       ▼
-       POST /memory/sync (携带新记忆列表)
-       │
-       ▼
-       服务器 memory/router.py:
-         ├─ 去重检查 (cosine > 0.85)
-         ├─ 写入服务器 ChromaDB
-         └─ 写入 memory_metadata 表（PostgreSQL）
-
-检索时:
-  客户端 /memory/search
-  ├─ 本地 ChromaDB 查询 (top_k=5)
-  └─ 服务器 /memory/search（如本地结果不足）
-       └─ 服务器 ChromaDB 查询 + 类型加权排序
-```
-
-### 6.4 3D 动作触发流程
-
-```
-LLM 输出 reply 包含特殊标记（如 [action:wave]）
-  │
-  ▼
-chat.js 解析标记
-  │
-  ▼
-两种渲染后端分发:
-
-Electron + Three.js:
-  ├─ IPC → main.js
-  └─ mainWindow.webContents.send('play-action', {name: 'wave'})
-       └─ renderer.js 接收
-            └─ ACTION_LIBRARY.wave.play()
-                 └─ 骨骼动画播放
-
-UE5:
-  ├─ WebSocket /ws/ue
-  └─ ue_bridge 广播 {"type": "action", "name": "wave", "duration": 2.0}
-       └─ UE5 FoxWebSocketComponent 接收
-            └─ 触发 AnimMontage 播放
-```
-
-### 6.5 部署流程
-
-```
-用户在设置面板点击"部署到服务器"
-  │
-  ▼
-settings.js → IPC → main.js → POST /deploy/start
-  │
-  ▼
-客户端后端:
-  ├─ 生成 deploy_id (uuid)
-  ├─ 启动后台线程执行部署
-  └─ 立即返回 deploy_id
-
-部署线程:
-  ├─ 1. SSH 连接服务器 (paramiko)
-  ├─ 2. 上传文件 (16 并发 SSH 管道)
-  │    └─ 分块上传大文件（如模型文件）
-  ├─ 3. 远程执行 install 脚本
-  │    ├─ 创建 Python venv
-  │    ├─ pip install -r requirements.txt (分两批)
-  │    ├─ 初始化 PostgreSQL (init_db.sql)
-  │    ├─ 启动 Docker 全栈 (SENTINEL)
-  │    └─ 启动 systemd 服务
-  ├─ 4. 健康检查
-  └─ 5. 更新部署状态
-
-前端轮询 /deploy/progress/{deploy_id} 显示进度
-```
-
----
-
-## 7. MCP 工具系统
-
-### 7.1 工具总览
-
-经源码验证，共 17 个工具（客户端 4 个直接实现 + 服务器 12 个 schema + OpenClaw 1 个）：
-
-| 序号 | 工具名 | 实现位置 | 类别 | 描述 |
-|------|--------|---------|------|------|
-| 1 | `screenshot` | 客户端 desktop_action_server | 桌面 | 截取当前屏幕，返回 base64 PNG |
-| 2 | `execute_action` | 客户端 desktop_action_server | 桌面 | 执行桌面动作（点击/输入/滚动/按键/拖拽） |
-| 3 | `execute_command` | 客户端 desktop_action_server | 桌面 | 执行 shell 命令（30s 超时） |
-| 4 | `openclaw_chat` | 客户端 desktop_action_server | OpenClaw | 调用 OpenClaw agent |
-| 5 | `read_file` | 服务器代理 | 文件 | 读取文件内容 |
-| 6 | `list_directory` | 服务器代理 | 文件 | 列出目录内容 |
-| 7 | `create_file` | 服务器代理 | 文件 | 创建文件 |
-| 8 | `edit_file` | 服务器代理 | 文件 | 编辑文件（字符串替换） |
-| 9 | `delete_file` | 服务器代理 | 文件 | 删除文件 |
-| 10 | `parse_document` | 服务器代理 | 文件 | 解析文档（PDF/DOCX/TXT） |
-| 11 | `load_skill` | 服务器代理 | 技能 | 加载技能模板 |
-| 12 | `web_search` | 服务器代理 | 搜索 | SearXNG 搜索（Bing/百度） |
-| 13 | `claude_code` | 服务器代理 | Claude | Claude Code CLI 调用 |
-| 14-17 | （网盘相关） | 客户端 main.js TaskManager | 网盘 | 上传/下载/列表/删除 |
-
-### 7.2 工具调用链路
-
-```
-LLM 输出 tool_call
-  │
-  ▼
-服务器 LMStudioClient 解析 tool_call
-  │
-  ▼
-判断工具类别:
-  ├─ 客户端工具 (screenshot, execute_action, ...)
-  │    └─ ConnectionManager.call_tool(device_id, tool_name, args)
-  │         └─ WebSocket → 客户端 MCPWebSocketClient
-  │              └─ _default_tool_executor
-  │                   └─ desktop_action_server (JSON-RPC over stdio)
-  │                        └─ 工具执行
-  │              └─ _send_result (HMAC 签名)
-  │         └─ Future.get() (60s 超时)
-  │
-  └─ 服务器工具 (read_file, web_search, ...)
-       └─ 直接在服务器执行
-```
-
-### 7.3 工具确认机制（敏感操作）
-
+#### UITarsConfig锛圲I-TARS 閰嶇疆锛?
 ```python
-# 客户端 main.py
-@app.post("/tools/confirm")
-async def confirm_tool(req: ConfirmRequest):
-    """敏感工具调用前需用户确认
-
-    ConfirmRequest: {tool_name, args, risk_level}
-    返回: {confirmed: bool}
-    """
-    # 通过 WebSocket 推送到前端
-    # 前端显示确认对话框
-    # 等待用户响应（30s 超时）
+class UITarsConfig(BaseModel):
+    """UI-TARS 娣峰悎鏋舵瀯閰嶇疆"""
+    enabled: bool = True
+    server_url: str = ""             # 鏈嶅姟鍣ㄦ贩鍚堟灦鏋勭鐐?    api_key: str = ""
+    model: str = "ui-tars"
+    timeout: float = 300.0           # 鎺ㄧ悊瓒呮椂
+    coordinate_factor: int = 1000    # 鍧愭爣鍥犲瓙
 ```
 
-敏感工具列表：
-- `execute_command`（执行任意命令）
-- `delete_file`（删除文件）
-- `edit_file`（修改文件）
-
-### 7.4 技能系统（`legacy/skill/`）
-
-每个技能是一个 `.md` 文件，包含预定义的提示词模板：
-
-```
-legacy/skill/
-  ├─ translator.md      # 翻译技能
-  ├─ coder.md           # 编程助手
-  ├─ writer.md          # 写作助手
-  └─ ...
-```
-
-LLM 通过 `load_skill` 工具加载技能，技能内容会注入到 system prompt 中。
-
----
-
-## 8. SENTINEL-OSINT 情报系统
-
-### 8.1 系统概述
-
-SENTINEL-OSINT 是服务器端独立运行的情报检索子系统，提供 5 阶段 OSINT 调查流程，由 4 个 LLM 实例协同工作。
-
-### 8.2 端口分配
-
-| 端口 | 服务 | 模型 | 硬件 |
-|------|------|------|------|
-| 8003 | SENTINEL MCP Tool Server | — | — |
-| 8005 | Writer LLM | Qwen3-32B | GPU |
-| 8006 | Supervisor LLM | Qwen3-14B | CPU |
-| 8007 | Worker LLM | Qwen3-8B | CPU |
-| 8008 | VL LLM | Qwen3-VL-8B | GPU |
-
-### 8.3 5 阶段调查流程（`supervisor.py`，559 行）
-
-```
-Scope（规划阶段）
-  │  Supervisor LLM 分析查询，生成调查计划
-  │  确定目标类型（person/email/username/domain/face）
-  ▼
-Research（执行阶段）
-  │  并行调度 5 个 Sub-Agent:
-  │    ├─ UsernameAgent — 用户名搜索
-  │    ├─ EmailAgent — 邮箱搜索（holehe + searxng + leak_lookup）
-  │    ├─ DomainAgent — 域名/WHOIS 搜索
-  │    ├─ FaceAgent — 人脸搜索（CompreFace + VRAG 多跳）
-  │    └─ ClearWebAgent — 表层网页搜索
-  │  每个 Agent 调用 6 个工具之一
-  ▼
-Reflect（反思阶段）
-  │  Supervisor LLM 评估当前发现
-  │  决定是否需要补充调查
-  ▼
-Resolve（消歧阶段）
-  │  PersonResolver 跨源实体消歧
-  │    ├─ 精确分组（按用户名/邮箱/域名）
-  │    ├─ rapidfuzz 模糊合并
-  │    ├─ CompreFace 人脸验证
-  │    ├─ 置信度计算
-  │    └─ Neo4j 图谱写入
-  ▼
-Write（报告阶段）
-  │  WriterService (Qwen3-32B GPU) 生成最终报告
-  │  失败时回退到 LM Studio
-  ▼
-返回 InvestigationReport
-```
-
-### 8.4 5 个 Sub-Agent（`sub_agents.py`，478 行）
-
+#### WhisperConfig锛圫TT 閰嶇疆锛?
 ```python
-AGENT_REGISTRY = {
-    "username":  UsernameAgent,   # 用户名搜索
-    "email":     EmailAgent,      # 邮箱搜索（集成 LeakLookupClient）
-    "domain":    DomainAgent,     # 域名/WHOIS 搜索
-    "face":      FaceAgent,       # 人脸搜索（集成 CompreFace + VRAG）
-    "clearweb":  ClearWebAgent,   # 表层网页搜索
-}
-```
-
-### 8.5 6 个工具（`tool_wrappers.py`，486 行）
-
-```python
-TOOL_REGISTRY = {
-    "searxng":          SearXNGTool,        # SearXNG 元搜索
-    "holehe":           HoleheTool,         # 邮箱归属地查询
-    "spiderfoot":       SpiderFootTool,     # OSINT 自动化
-    "wayback":          WaybackTool,        # Wayback Machine
-    "leak_lookup":      LeakLookupTool,     # 泄露库查询
-    "compreface":       CompreFaceTool,     # 人脸识别
-}
-```
-
-### 8.6 13 个 API 端点（`router.py`，361 行）
-
-经源码 grep `@router.` 验证：
-
-| 序号 | 方法 | 路径 | 用途 | 认证 |
-|------|------|------|------|------|
-| 1 | POST | `/sentinel/investigate` | 启动调查 | ✅ |
-| 2 | GET | `/sentinel/investigations` | 调查列表 | ✅ |
-| 3 | GET | `/sentinel/investigation/{inv_id}` | 调查详情 | ✅ |
-| 4 | GET | `/sentinel/audit/{case_id}` | 审计日志 | ✅ |
-| 5 | GET | `/sentinel/health` | 健康检查 | ❌ |
-| 6 | GET | `/sentinel/tools` | 工具列表 | ❌ |
-| 7 | GET | `/sentinel/agents` | Agent 列表 | ❌ |
-| 8 | GET | `/sentinel/info` | 系统信息 | ❌ |
-| 9 | GET | `/sentinel/graph/{case_id}` | Neo4j 图谱 | ✅ |
-| 10 | POST | `/sentinel/leak/search` | 泄露库查询 | ✅ |
-| 11 | POST | `/sentinel/face/search` | 人脸搜索 | ✅ |
-| 12 | POST | `/sentinel/vrag/search` | VRAG 多跳 | ✅ |
-| 13 | POST | `/sentinel/case/create` | 创建 case | ✅ |
-
-### 8.7 PersonResolver 5 步聚类（`services/person_resolver.py`）
-
-```python
-class PersonResolver:
-    """跨源实体消歧"""
-
-    async def resolve(self, findings: list) -> list[Person]:
-        # 步骤 1: 精确分组
-        groups = self._exact_grouping(findings)
-        # 按 username/email/domain 精确匹配分组
-
-        # 步骤 2: rapidfuzz 模糊合并
-        groups = self._fuzzy_merge(groups, threshold=85)
-        # 使用 rapidfuzz 计算字符串相似度，合并相似组
-
-        # 步骤 3: CompreFace 人脸验证
-        groups = await self._face_verify(groups, threshold=0.85)
-        # 对含头像的组，调用 CompreFace 验证是否为同一人
-
-        # 步骤 4: 置信度计算
-        for g in groups:
-            g.confidence = self._calculate_confidence(g)
-        # 综合: 精确匹配数 + 模糊匹配数 + 人脸匹配数
-
-        # 步骤 5: Neo4j 图谱写入
-        await self._write_to_neo4j(groups)
-        # 创建 Person 节点 + 关系（HAS_EMAIL, HAS_USERNAME, ...）
-
-        return groups
-```
-
-### 8.8 GPU 互斥锁（`services/gpu_mutex.py`）
-
-```python
-import redis
-
-class GPUMutex:
-    """Redis 分布式锁，防止 GPU 资源竞争
-
-    Writer LLM (Qwen3-32B GPU) 和 VL LLM (Qwen3-VL-8B GPU) 共享 GPU，
-    需要互斥访问避免 OOM。
-    """
-
-    def __init__(self, redis_url=REDIS_URL, ttl=300):
-        self._redis = redis.from_url(redis_url)
-        self._ttl = ttl
-        self._local_lock = threading.Lock()
-        self._held_locks = set()  # 当前进程持有的锁
-
-    async def acquire(self, key: str, timeout: float = 30) -> bool:
-        """获取锁
-
-        使用 SET key value NX EX ttl 原子操作
-        """
-        import time
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            if self._redis.set(f"gpu_lock:{key}", "1", nx=True, ex=self._ttl):
-                self._held_locks.add(key)
-                return True
-            await asyncio.sleep(0.5)
-        return False
-
-    async def release(self, key: str):
-        """释放锁"""
-        self._redis.delete(f"gpu_lock:{key}")
-        self._held_locks.discard(key)
-
-def gpu_locked(key: str):
-    """装饰器：自动获取/释放 GPU 锁"""
-    def decorator(func):
-        @wraps(func)
-        async def wrapper(*args, **kwargs):
-            mutex = get_gpu_mutex()
-            if not await mutex.acquire(key):
-                raise RuntimeError(f"GPU 锁获取失败: {key}")
-            try:
-                return await func(*args, **kwargs)
-            finally:
-                await mutex.release(key)
-        return wrapper
-    return decorator
-```
-
-### 8.9 VRAG 多跳搜索（`agents/vrag_agent.py`）
-
-```python
-class VRAGAgent:
-    """Visual Retrieval-Augmented Generation，多跳视觉搜索
-
-    最多 3 跳:
-    1. CLIP 粗看图像 → 提取关键实体
-    2. ROI 放大 → 细节识别
-    3. OCR 融合 → 文字提取
-    4. 实体搜索 → SearXNG 搜索每个实体
-    """
-
-    async def dynamic_dag_search(self, image_url: str, context: str = "") -> list:
-        hops = []
-        for hop_idx in range(3):  # 最多 3 跳
-            hop_result = await self._do_hop(image_url, context, hop_idx, hops)
-            if not hop_result.new_entities:
-                break  # 无新实体，停止
-            hops.append(hop_result)
-        return hops
-```
-
-### 8.10 EthicalGuardrailMiddleware（`middleware/ethical_guardrails.py`，346 行）
-
-```python
-class EthicalGuardrailMiddleware(BaseHTTPMiddleware):
-    """合规中间件
-
-    5 步骤:
-    1. API Key 认证
-    2. Case 验证（X-Case-ID 头）
-    3. Redis 限流（60 req/min/case）
-    4. 内容审核（敏感词过滤）
-    5. 审计日志（PostgreSQL audit_logs 表，保留 90 天）
-    """
-
-    async def dispatch(self, request, call_next):
-        # 1. 认证
-        if not self._check_api_key(request):
-            return JSONResponse(401, {"detail": "Invalid API key"})
-
-        # 2. Case 验证
-        case_id = request.headers.get("X-Case-ID", "default")
-        if not await self._validate_case(case_id):
-            return JSONResponse(403, {"detail": "Invalid case"})
-
-        # 3. 限流
-        if not await self._check_rate_limit(case_id):
-            return JSONResponse(429, {"detail": "Rate limit exceeded"})
-
-        # 4. 内容审核
-        body = await request.body()
-        if not self._content_moderate(body):
-            return JSONResponse(400, {"detail": "Content rejected"})
-
-        # 5. 执行 + 审计
-        response = await call_next(request)
-        await self._audit_log(case_id, request, response)
-        return response
-```
-
-### 8.11 SENTINEL MCP Tool Server（端口 8003）
-
-独立 FastAPI 进程，提供 8 个 OSINT 工具供外部 MCP 客户端调用：
-
-| 工具 | 用途 |
-|------|------|
-| `osint_username_search` | 用户名多平台搜索 |
-| `osint_email_search` | 邮箱归属 + 泄露查询 |
-| `osint_domain_lookup` | 域名 WHOIS + DNS |
-| `osint_face_recognition` | 人脸识别 |
-| `osint_leak_search` | 泄露库查询 |
-| `osint_wayback_search` | Wayback Machine |
-| `osint_spiderfoot_scan` | SpiderFoot 自动化扫描 |
-| `osint_vrag_search` | VRAG 多跳视觉搜索 |
-
-### 8.12 4 个 LLM 实例协同
-
-```python
-# services/llm_clients.py
-class LLMClients:
-    """4 个 LLM 实例的统一访问层
-
-    每个实例有 60 秒可用性缓存，避免频繁探测。
-    """
-
-    async def call_writer(self, messages, **kwargs) -> str:
-        """调用 Writer (Qwen3-32B GPU)，受 GPU 锁保护"""
-        @gpu_locked("writer_gpu")
-        async def _call():
-            return await self._call_llm("http://localhost:8005/v1", messages, **kwargs)
-        return await _call()
-
-    async def call_supervisor(self, messages, **kwargs) -> str:
-        """调用 Supervisor (Qwen3-14B CPU)"""
-        return await self._call_llm("http://localhost:8006/v1", messages, **kwargs)
-
-    async def call_worker(self, messages, **kwargs) -> str:
-        """调用 Worker (Qwen3-8B CPU)"""
-        return await self._call_llm("http://localhost:8007/v1", messages, **kwargs)
-
-    async def call_vl(self, messages, **kwargs) -> str:
-        """调用 VL (Qwen3-VL-8B GPU)，受 GPU 锁保护"""
-        @gpu_locked("vl_gpu")
-        async def _call():
-            return await self._call_llm("http://localhost:8008/v1", messages, **kwargs)
-        return await _call()
-
-    async def _call_llm(self, base_url, messages, timeout=300):
-        """通用 LLM 调用，含 60 秒可用性缓存"""
-        cache_key = base_url
-        if cache_key in self._availability_cache:
-            ts, available = self._availability_cache[cache_key]
-            if time.time() - ts < 60:
-                if not available:
-                    raise RuntimeError(f"LLM 不可用: {base_url}")
-        # ... 实际调用
-```
-
-### 8.13 WriterService（`agents/writer.py`）
-
-```python
-class WriterService:
-    """报告生成服务（Qwen3-32B GPU）
-
-    Supervisor 在 Write 阶段优先调用此服务，
-    失败时回退到 LM Studio。
-    """
-
-    @gpu_locked("writer_gpu")
-    async def generate_report(self, findings: list, case_id: str) -> str:
-        """生成 Markdown 格式的调查报告"""
-        messages = [
-            {"role": "system", "content": WRITER_PROMPT},
-            {"role": "user", "content": self._format_findings(findings)},
-        ]
-        return await self._llm.call_writer(messages, max_tokens=4096)
-```
-
-### 8.14 LeakLookupClient（`services/leak_lookup.py`）
-
-```python
-class LeakLookupClient:
-    """泄露库查询客户端
-
-    集成两个数据源:
-    - dump-hub (端口 8001): 主泄露库
-    - Leaky (端口 8002): 备用泄露库
-    """
-
-    async def search_email(self, email: str) -> dict:
-        """并发查询两个泄露库"""
-        tasks = [
-            self._query_dump_hub(email),
-            self._query_leaky(email),
-        ]
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-        return self._merge_results(results)
-
-    async def search_username(self, username: str) -> dict: ...
-    async def search_domain(self, domain: str) -> dict: ...
-```
-
----
-
-## 9. 安全与容错框架
-
-### 9.1 安全模块总览（`legacy/backend/safety/`，6 文件）
-
-| 文件 | 行数 | 用途 |
-|------|------|------|
-| `atomic.py` | ~120 | 原子文件操作 |
-| `circuit_breaker.py` | ~180 | 断路器 |
-| `degradation.py` | ~250 | 4 级降级管理 |
-| `exceptions.py` | ~50 | 自定义异常 |
-| `logger.py` | ~200 | 3 文件轮转日志 |
-| `retry.py` | ~80 | 指数退避重试 |
-
-### 9.2 原子操作（`atomic.py`）
-
-```python
-def atomic_write(path: str, content: str, encoding="utf-8"):
-    """原子写入文件
-
-    1. 写入临时文件 (path + ".tmp.<pid>")
-    2. os.fsync 刷盘
-    3. os.replace 原子替换（POSIX rename）
-    """
-    tmp = f"{path}.tmp.{os.getpid()}"
-    with open(tmp, "w", encoding=encoding) as f:
-        f.write(content)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
-
-def atomic_write_bytes(path: str, data: bytes): ...
-def atomic_write_json(path: str, obj: dict): ...
-def atomic_read_json(path: str, default=None) -> dict: ...
-```
-
-### 9.3 断路器（`circuit_breaker.py`）
-
-```python
-class CircuitBreaker:
-    """3 状态断路器
-
-    状态: CLOSED (正常) → OPEN (熔断) → HALF_OPEN (半开试探)
-    """
-
-    def __init__(self, name: str, failure_threshold=5, recovery_timeout=60):
-        self.name = name
-        self.failure_threshold = failure_threshold
-        self.recovery_timeout = recovery_timeout
-        self._state = "closed"
-        self._failure_count = 0
-        self._last_failure_time = 0
-        self._lock = threading.Lock()
-
-    def record_success(self):
-        with self._lock:
-            self._failure_count = 0
-            self._state = "closed"
-
-    def record_failure(self):
-        with self._lock:
-            self._failure_count += 1
-            self._last_failure_time = time.time()
-            if self._failure_count >= self.failure_threshold:
-                self._state = "open"
-
-    def allow_request(self) -> bool:
-        with self._lock:
-            if self._state == "closed":
-                return True
-            if self._state == "open":
-                if time.time() - self._last_failure_time > self.recovery_timeout:
-                    self._state = "half_open"
-                    return True
-                return False
-            return True  # half_open
-
-# 全局注册表
-_breakers: dict[str, CircuitBreaker] = {}
-
-def get_breaker(name: str) -> CircuitBreaker:
-    if name not in _breakers:
-        _breakers[name] = CircuitBreaker(name)
-    return _breakers[name]
-
-def circuit_call(name: str):
-    """装饰器：断路器包裹函数调用"""
-    def decorator(func):
-        @wraps(func)
-        async def wrapper(*args, **kwargs):
-            breaker = get_breaker(name)
-            if not breaker.allow_request():
-                raise CircuitOpenError(f"断路器开启: {name}")
-            try:
-                result = await func(*args, **kwargs)
-                breaker.record_success()
-                return result
-            except Exception as e:
-                breaker.record_failure()
-                raise
-        return wrapper
-    return decorator
-```
-
-### 9.4 4 级降级（`degradation.py`）
-
-```python
-class DegradationLevel(Enum):
-    NORMAL = "normal"          # 一切正常
-    WARNING = "warning"        # 部分功能降级，核心可用
-    DEGRADED = "degraded"      # 多个功能降级，核心受影响
-    EMERGENCY = "emergency"    # 紧急模式，仅基础功能
-
-class DegradationEvent:
-    level: DegradationLevel
-    component: str
-    message: str
-    timestamp: float
-
-class DegradationManager:
-    """全局降级管理器
-
-    - 接收各组件上报的降级事件
-    - 根据事件严重程度自动调整全局级别
-    - 提供 get_current_level() 查询当前状态
-    - 事件自动过期（5 分钟无新事件则恢复）
-    """
-
-    def report_event(self, event: DegradationEvent): ...
-    def get_current_level(self) -> DegradationLevel: ...
-    def get_status(self) -> dict: ...
-
-degradation_manager = DegradationManager()
-```
-
-### 9.5 异常类（`exceptions.py`）
-
-```python
-class SafetyError(Exception): ...
-class DegradedError(SafetyError): ...
-class CircuitOpenError(SafetyError): ...
-class AtomicWriteError(SafetyError): ...
-class RetryExhaustedError(SafetyError): ...
-```
-
-### 9.6 日志系统（`logger.py`）
-
-3 文件轮转：
-
-| 文件 | 用途 | 大小限制 | 保留份数 |
-|------|------|---------|---------|
-| `logs/pet_ai.log` | 主日志（INFO+） | 5 MB | 5 |
-| `logs/error.log` | 错误日志（ERROR+） | 5 MB | 3 |
-| `logs/crash.log` | 崩溃日志（CRITICAL） | 5 MB | 3 |
-
-```python
-def get_logger(name: str) -> logging.Logger:
-    """获取模块专用 logger
-
-    - 同时输出到控制台和文件
-    - 文件按大小轮转
-    - 自动捕获未处理异常到 crash.log
-    """
-    logger = logging.getLogger(name)
-    if logger.handlers:
-        return logger  # 已配置
-    logger.setLevel(logging.DEBUG)
-
-    # 控制台 handler
-    ch = logging.StreamHandler()
-    ch.setLevel(logging.INFO)
-    ch.setFormatter(logging.Formatter("%(asctime)s [%(name)s] %(levelname)s: %(message)s"))
-    logger.addHandler(ch)
-
-    # 文件 handler（轮转）
-    from logging.handlers import RotatingFileHandler
-    fh = RotatingFileHandler(
-        LOG_DIR / "pet_ai.log",
-        maxBytes=5*1024*1024, backupCount=5, encoding="utf-8"
-    )
-    fh.setLevel(logging.DEBUG)
-    logger.addHandler(fh)
-
-    return logger
-
-# 全局异常钩子
-def _excepthook(exc_type, exc_value, tb):
-    crash_logger.critical("未处理异常", exc_info=(exc_type, exc_value, tb))
-sys.excepthook = _excepthook
-```
-
-### 9.7 指数退避重试（`retry.py`）
-
-```python
-def retry(max_attempts=3, base_delay=1.0, max_delay=30.0,
-          exceptions=(Exception,)):
-    """指数退避重试装饰器
-
-    delay = min(base_delay * 2^attempt, max_delay)
-    """
-    def decorator(func):
-        @wraps(func)
-        async def wrapper(*args, **kwargs):
-            last_exc = None
-            for attempt in range(max_attempts):
-                try:
-                    return await func(*args, **kwargs)
-                except exceptions as e:
-                    last_exc = e
-                    if attempt < max_attempts - 1:
-                        delay = min(base_delay * (2 ** attempt), max_delay)
-                        await asyncio.sleep(delay)
-            raise RetryExhaustedError(f"重试 {max_attempts} 次后仍失败: {last_exc}")
-        return wrapper
-    return decorator
-```
-
-### 9.8 降级与容错机制汇总
-
-| 组件 | 断路器名 | 失败阈值 | 半开超时 | 降级行为 |
-|------|---------|---------|---------|---------|
-| ServerProxy | `server_proxy` | 5 | 60s | 返回 `circuit_open` 错误 |
-| PostgreSQL | `postgres` | 5 | 60s | 切换到 InMemoryHistoryStore |
-| ChromaDB | `chromadb` | 3 | 30s | 跳过记忆功能 |
-| SearXNG | `searxng` | 3 | 60s | 返回空结果 |
-| LM Studio | `lmstudio` | 3 | 30s | 客户端回退本地 LM Studio |
-| MCP WebSocket | `mcp_ws` | 5 | 60s | 工具调用直接失败 |
-| Redis | `redis` | 3 | 30s | GPU 锁失效，允许并发 |
-| Neo4j | `neo4j` | 3 | 60s | Person 图谱跳过 |
-| CompreFace | `compreface` | 3 | 60s | 人脸验证跳过 |
-
----
-
-## 10. 3D 渲染系统
-
-### 10.1 双后端设计
-
-| 后端 | 文件 | 用途 | 默认 |
-|------|------|------|------|
-| Three.js | `legacy/renderer.js` (763 行) | Electron 内 WebGL 渲染 | ✅ |
-| UE5 | `legacy/ue_project/` (13 C++ 文件) | 独立进程，高保真 PBR | ❌ |
-
-切换方式：设置面板 → 服务器设置 → use_ue5 开关。
-
-### 10.2 Three.js 渲染细节
-
-#### 10.2.1 场景配置
-
-```javascript
-// renderer.js
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-camera.position.set(0, 1.5, 5);
-
-const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: true,           // 透明背景
-    powerPreference: "high-performance"
-});
-renderer.setPixelRatio(window.devicePixelRatio);
-renderer.setSize(400, 400);
-
-// MSAA 8x（用户偏好，画质优先）
-renderer.setClearColor(0x000000, 0);
-```
-
-#### 10.2.2 Blockbench .bbmodel 解析
-
-```javascript
-function parseBBModel(json) {
-    """解析 Blockbench .bbmodel 格式
-
-    - 解析 cubes 数组（每个含 from, to, origin, rotation）
-    - 解析 bones 数组（骨骼层级）
-    - 解析 animations 数组
-    - 构造 Three.js Mesh + Bone hierarchy
-    """
-    // 标准立方体: 72 顶点（6 面 × 2 三角形 × 3 顶点）
-    // 每个面 4 个顶点 + 法线 + UV
-}
-```
-
-#### 10.2.3 12 个动作定义（`ACTION_LIBRARY`）
-
-```javascript
-const ACTION_LIBRARY = {
-    idle:    { duration: 2.0, loop: true,  bones: {/* 轻微呼吸 */} },
-    walk:    { duration: 1.0, loop: true,  bones: {/* 四肢摆动 */} },
-    run:     { duration: 0.5, loop: true,  bones: {/* 快速摆动 */} },
-    jump:    { duration: 0.8, loop: false, bones: {/* 跳跃曲线 */} },
-    sit:     { duration: 0.5, loop: true,  bones: {/* 后腿弯曲 */} },
-    lie:     { duration: 0.5, loop: true,  bones: {/* 趴下 */} },
-    wave:    { duration: 1.5, loop: false, bones: {/* 前爪抬起摆动 */} },
-    dance:   { duration: 3.0, loop: false, bones: {/* 全身律动 */} },
-    eat:     { duration: 2.0, loop: false, bones: {/* 头部低下 */} },
-    drink:   { duration: 2.0, loop: false, bones: {/* 舌头动作 */} },
-    sleep:   { duration: 5.0, loop: true,  bones: {/* 缩成一团 */} },
-    greet:   { duration: 1.5, loop: false, bones: {/* 招手 + 点头 */} },
-};
-```
-
-#### 10.2.4 骨骼系统
-
-```javascript
-// 骨骼层级
-const skeleton = {
-    root: { name: "root", children: ["body"] },
-    body: { name: "body", children: ["head", "frontLeftLeg", "frontRightLeg", "backLeftLeg", "backRightLeg", "tail"] },
-    head: { name: "head", children: ["leftEar", "rightEar", "snout"] },
-    tail: { name: "tail", children: ["tailTip"] },
-    // ...
-};
-```
-
-#### 10.2.5 WebSocket 通信
-
-```javascript
-// 与客户端后端 /ws/ue 通信
-const ws = new WebSocket("ws://XXX.XX.XX.XX:8001/ws/ue");
-ws.onmessage = (event) => {
-    const msg = JSON.parse(event.data);
-    switch (msg.type) {
-        case "action":
-            ACTION_LIBRARY[msg.name]?.play(msg.duration);
-            break;
-        case "expression":
-            setExpression(msg.name, msg.intensity);
-            break;
-        case "light":
-            updateLight(msg.params);
-            break;
-    }
-};
-```
-
-### 10.3 UE5 渲染细节
-
-#### 10.3.1 13 个 C++ 文件
-
-| 文件 | 行数 | 用途 |
-|------|------|------|
-| `FoxCharacter.h` | ~80 | 狐狸角色类声明 |
-| `FoxCharacter.cpp` | ~250 | 角色实现（移动、动画） |
-| `FoxWebSocketComponent.h` | ~60 | WebSocket 组件声明 |
-| `FoxWebSocketComponent.cpp` | ~200 | WebSocket 通信实现 |
-| `TransparentWindowBPLibrary.h` | ~40 | 透明窗口工具库声明 |
-| `TransparentWindowBPLibrary.cpp` | ~180 | 透明窗口实现（Win32 API） |
-| `FoxGameMode.h` | ~30 | GameMode 声明 |
-| `FoxGameMode.cpp` | ~80 | GameMode 实现 |
-| `PetFox.h` | ~20 | 模块声明 |
-| `PetFox.cpp` | ~30 | 模块实现 |
-| `PetFox.Build.cs` | ~30 | 构建配置 |
-| `PetFox.Target.cs` | ~15 | Target 配置 |
-| `PetFoxEditor.Target.cs` | ~15 | Editor Target 配置 |
-
-#### 10.3.2 类关系
-
-```
-PetFox (Module)
-  ├─ FoxGameMode
-  │    └─ Default Pawn Class: FoxCharacter
-  │
-  ├─ FoxCharacter (APawn)
-  │    ├─ USkeletalMeshComponent  (狐狸模型)
-  │    ├─ UAnimMontage* AnimMontages[12]  (12 个动作)
-  │    ├─ UFoxWebSocketComponent* WSComponent  (WebSocket)
-  │    └─ Expressions (8 个 MorphTarget)
-  │
-  ├─ FoxWebSocketComponent (UActorComponent)
-  │    ├─ Connect(url)
-  │    ├─ OnMessage(event) → 解析 JSON
-  │    ├─ OnAction(name, duration) → 触发 AnimMontage
-  │    ├─ OnExpression(name, intensity) → 设置 MorphTarget
-  │    └─ OnLight(params) → 修改 DirectionalLight
-  │
-  └─ TransparentWindowBPLibrary (UBlueprintFunctionLibrary)
-       ├─ SetTransparentWindow() → Win32 SetWindowLong + DWM
-       ├─ SetWindowClickThrough() → WS_EX_TRANSPARENT
-       └─ SetWindowTopmost() → HWND_TOPMOST
-```
-
-#### 10.3.3 透明窗口实现（`TransparentWindowBPLibrary.cpp`）
-
-```cpp
-void UTransparentWindowBPLibrary::SetTransparentWindow(HWND hWnd) {
-    // 1. 扩展窗口边框
-    MARGINS Margins = { -1 };
-    DwmExtendFrameIntoClientArea(hWnd, &Margins);
-
-    // 2. 设置窗口样式
-    LONG Style = GetWindowLong(hWnd, GWL_STYLE);
-    SetWindowLong(hWnd, GWL_STYLE, Style | WS_POPUP);
-    SetWindowLong(hWnd, GWL_EXSTYLE,
-        GetWindowLong(hWnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TOPMOST);
-
-    // 3. 启用 DWM 模糊（透明）
-    DWORD attr = DWMWA_ALLOW_NCPAINT;
-    BOOL value = TRUE;
-    DwmSetWindowAttribute(hWnd, attr, &value, sizeof(value));
-}
-```
-
-#### 10.3.4 WebSocket 消息处理（`FoxWebSocketComponent.cpp`）
-
-```cpp
-void UFoxWebSocketComponent::OnMessage(const FString& Message) {
-    TSharedPtr<FJsonObject> Json;
-    TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Message);
-    if (!FJsonSerializer::Deserialize(Reader, Json)) return;
-
-    FString Type = Json->GetStringField("type");
-    if (Type == "action") {
-        FString Name = Json->GetStringField("name");
-        float Duration = Json->GetNumberField("duration");
-        PlayAction(Name, Duration);
-    } else if (Type == "expression") {
-        FString Name = Json->GetStringField("name");
-        float Intensity = Json->GetNumberField("intensity");
-        SetExpression(Name, Intensity);
-    } else if (Type == "light") {
-        // 更新光照参数
-    }
-}
-
-void UFoxWebSocketComponent::PlayAction(FString Name, float Duration) {
-    // 查找 AnimMontage
-    int32 Index = ActionNames.IndexOfByKey(Name);
-    if (Index != INDEX_NONE && AnimMontages[Index]) {
-        UAnimInstance* AnimInst = GetOwner()->FindComponentByClass<USkeletalMeshComponent>()
-            ->GetAnimInstance();
-        AnimInst->Montage_Play(AnimMontages[Index], 1.0f);
-    }
-}
-```
-
----
-
-## 11. 语音与唤醒系统
-
-### 11.1 STT（faster-whisper）
-
-```python
-# config.py
 class WhisperConfig(BaseModel):
-    model_size: str = "base"          # tiny/base/small/medium/large-v3
+    """faster-whisper STT 閰嶇疆"""
+    model_size: str = "base"
     device: str = "cpu"
-    compute_type: str = "int8"        # int8/float16/float32
+    compute_type: str = "int8"
     language: str = "zh"
-    local_model_dir: str = "whisper_model"  # 相对 backend/data/
+    local_model_dir: str = "whisper_model"
 ```
 
-### 11.2 TTS（ChatTTS）
-
+#### ChatTTSConfig锛圱TS 閰嶇疆锛?
 ```python
-# config.py
 class ChatTTSConfig(BaseModel):
+    """ChatTTS 閰嶇疆"""
     device: str = "cpu"
-    speaker_seed: int = 42            # 固定音色
+    speaker_seed: int = 42           # 鍥哄畾闊宠壊
     speed: float = 1.0
     temperature: float = 0.3
 ```
 
-### 11.3 唤醒词检测（`legacy/backend/wake_word/`）
-
-#### 11.3.1 WakeWordDetector（`wake_detector.py`）
+#### MemoryConfig锛堣蹇嗛厤缃級
 
 ```python
-class WakeWordDetector:
-    """唤醒词检测器
-
-    流程: 麦克风 → VAD 分段 → Whisper 快速识别 → 匹配唤醒词变体
-    """
-
-    def __init__(self):
-        self.vad = webrtcvad.Vad(config.wake_word.vad_aggressiveness)  # 0-3
-        self.whisper = WhisperModel(config.whisper.model_size, ...)
-        self._running = False
-        self._paused = False
-
-    def start(self, callback):
-        """启动检测
-
-        callback(word, timestamp) — 唤醒时回调
-        """
-        self._running = True
-        self._thread = threading.Thread(target=self._run, daemon=True)
-        self._thread.start()
-
-    def _run(self):
-        stream = pyaudio.Stream(...)
-        while self._running:
-            if self._paused:
-                time.sleep(0.1)
-                continue
-            frame = stream.read(960)  # 30ms @ 16kHz
-            if self.vad.is_speech(frame, 16000):
-                # 收集语音段
-                speech = self._collect_speech(stream, max_ms=8000)
-                # 快速识别
-                text = self._transcribe(speech)
-                # 匹配唤醒词
-                for variant in config.wake_word.wake_word_variants:
-                    if variant in text:
-                        self._callback(variant, time.time())
-                        break
-
-    def pause(self):
-        """暂停检测（TTS 播放期间）"""
-        self._paused = True
-
-    def resume(self, delay_ms=500):
-        """延迟恢复（等 TTS 播放完）"""
-        threading.Timer(delay_ms / 1000, lambda: setattr(self, '_paused', False)).start()
+class MemoryConfig(BaseModel):
+    """鏈湴璁板繂绯荤粺閰嶇疆"""
+    enabled: bool = True
+    embedding_model: str = "BAAI/bge-m3"
+    local_model_dir: str = "embedding_model"
+    db_dir: str = "memory_db"
+    retrieval_top_k: int = 5
+    max_context_tokens: int = 1500
+    dedup_threshold: float = 0.85
+    extract_interval: int = 1
+    type_weights: dict = {
+        "semantic": 1.2,
+        "episodic": 1.0,
+        "summary": 0.8
+    }
 ```
 
-#### 11.3.2 唤醒词变体（7 个）
+#### WakeWordConfig锛堝敜閱掕瘝閰嶇疆锛?
+```python
+class WakeWordConfig(BaseModel):
+    """璇煶鍞ら啋閰嶇疆"""
+    wake_word: str = "Crowl"
+    wake_word_variants: list = [
+
+    ]
+    vad_aggressiveness: int = 3      # VAD 婵€杩涘害锛?-3锛?    vad_frame_ms: int = 30           # VAD 甯уぇ灏忥紙姣锛?    min_speech_ms: int = 300         # 鏈€灏忚闊虫闀垮害
+    max_speech_ms: int = 8000        # 鏈€澶ц闊虫闀垮害
+    silence_ms_to_end: int = 700     # 闈欓煶缁撴潫鏃堕暱
+    command_max_ms: int = 10000      # 鍛戒护褰曢煶鏈€澶ф椂闀?    command_silence_ms: int = 1000   # 鍛戒护褰曢煶闈欓煶缁撴潫
+    echo_suppress_ms: int = 500      # 鍥炲０鎶戝埗鏃堕暱
+    wake_whisper_language: str = "zh"
+    wake_whisper_beam_size: int = 5
+```
+
+#### ServerConfig锛堟湇鍔″櫒浠ｇ悊閰嶇疆锛?
+```python
+class ServerConfig(BaseModel):
+    """鏈嶅姟鍣ㄤ唬鐞嗛厤缃?""
+    mode: str = "auto"               # auto / remote / local
+    url: str = "http://xx.xx.xx.xx:9000"
+    api_key: str = "password"
+    device_id: str = "default-device"
+    timeout: float = 30.0
+    ws_reconnect_intervals: list = [3, 6, 12, 30, 60]
+    use_ue5: bool = False
+    ue5_exe_path: str = ""           # UE5 鍙墽琛岃矾寰?```
+
+#### BrowserUseConfig锛堟祻瑙堝櫒鑷姩鍖栭厤缃級
 
 ```python
-wake_word_variants = [
-    "Crowl", "Crowl", "Crowl", "Crowl",
-    "Crowl", "Crowl", "Crowl",
+class BrowserUseConfig(BaseModel):
+    """Browser-Use 娴忚鍣ㄨ嚜鍔ㄥ寲閰嶇疆"""
+    enabled: bool = True
+    python_exe: str = ""             # 鑷姩鎺㈡祴 3.12鈫?.11鈫扐naconda
+    max_steps: int = 50
+    timeout_seconds: int = 300
+    disable_telemetry: bool = True
+    headless: bool = False
+```
+
+#### OpenClawConfig锛圤penClaw 閰嶇疆锛?
+```python
+class OpenClawConfig(BaseModel):
+    """OpenClaw Gateway 妗ユ帴閰嶇疆"""
+    base_url: str = "http://127.0.0.1:18789"
+    timeout: float = 180.0           # CLI 瓒呮椂
+    agent_id: str = "main"
+```
+
+#### AppConfig锛堝簲鐢ㄦ€婚厤缃級
+
+```python
+class AppConfig(BaseModel):
+    """搴旂敤鎬婚厤缃?""
+    host: str = "127.0.0.1"
+    port: int = 8001
+    sample_rate: int = 16000
+    remote_model: RemoteModelConfig = RemoteModelConfig()
+    lm_studio: LMStudioConfig = LMStudioConfig()
+    ui_tars: UITarsConfig = UITarsConfig()
+    ollama: OllamaConfig = OllamaConfig()
+    whisper: WhisperConfig = WhisperConfig()
+    chattts: ChatTTSConfig = ChatTTSConfig()
+    memory: MemoryConfig = MemoryConfig()
+    openclaw: OpenClawConfig = OpenClawConfig()
+    browser_use: BrowserUseConfig = BrowserUseConfig()
+    wake_word: WakeWordConfig = WakeWordConfig()
+    server: ServerConfig = ServerConfig()
+    project_root: Path = Path(__file__).parent.parent
+    identity_file: Path = Path(__file__).parent.parent / "IDENTITY.md"
+    notes_file: Path = Path(__file__).parent.parent / "NOTES.md"
+    skill_dir: Path = Path(__file__).parent.parent / "skill"
+```
+
+### 7.3 杩愯鏃惰缃寔涔呭寲
+
+```python
+_SETTINGS_FILE = Path(__file__).parent.parent / "data" / "runtime_settings.json"
+
+def load_runtime_settings():
+    """鍚姩鏃跺姞杞斤紝瑕嗙洊 config.remote_model 鍜?config.server 瀛楁"""
+    settings = atomic_read_json(_SETTINGS_FILE, default={})
+    # 鏇存柊 config 瀹炰緥
+
+def save_runtime_settings(settings):
+    """浣跨敤 safety.atomic_write_json 鍘熷瓙鍐欏叆锛屽苟鐑洿鏂?config 瀹炰緥"""
+    with _settings_lock:
+        atomic_write_json(_SETTINGS_FILE, settings)
+        # 鐑洿鏂?config
+```
+
+### 7.4 妯″潡绾у父閲?
+```python
+SERVER_MODE = os.environ.get("PET_SERVER_MODE", config.server.mode)
+SERVER_URL = os.environ.get("PET_SERVER_URL", config.server.url)
+SERVER_API_KEY = os.environ.get("PET_API_KEY", config.server.api_key)
+DEVICE_ID = os.environ.get("PET_DEVICE_ID", config.server.device_id)
+SERVER_TIMEOUT = config.server.timeout
+WS_RECONNECT_INTERVALS = config.server.ws_reconnect_intervals
+```
+
+### 7.5 璺緞杩佺Щ鍙嬪ソ
+
+鎵€鏈夎矾寰勫熀浜?`Path(__file__).resolve().parent.parent` 璁＄畻锛岄」鐩縼绉诲悗鏃犻渶淇敼锛?
+```python
+project_root = Path(__file__).resolve().parent.parent
+# project_root / "IDENTITY.md"
+# project_root / "NOTES.md"
+# project_root / "skill"
+# project_root / "data" / "runtime_settings.json"
+```
+
+UE5 璺緞鑷姩鎺ㄦ柇锛?
+```python
+if not config.server.ue5_exe_path:
+    config.server.ue5_exe_path = str(config.project_root / "ue_project" / "Dist" / "DesktopPet.exe")
+```
+
+---
+
+## 8. ServerProxy 杩滅▼浠ｇ悊
+
+### 8.1 姒傝堪
+
+**鏂囦欢**锛歚legacy/backend/proxy.py`锛?20 琛岋級
+**渚濊禆**锛歨ttpx銆乻afety锛堟柇璺櫒/闄嶇骇锛夈€乧onfig
+
+ServerProxy 鏄鎴风涓庢湇鍔″櫒涔嬮棿鐨勫敮涓€ HTTP 閫氶亾锛岃礋璐ｆ墍鏈夐潪 WebSocket 璇锋眰鐨勮浆鍙戙€傚畠瀹炵幇浜嗚繛鎺ユ睜澶嶇敤銆佹柇璺櫒淇濇姢銆佸仴搴锋鏌ョ紦瀛樺拰闄嶇骇閫氱煡銆?
+### 8.2 ServerProxy 绫?
+```python
+class ServerProxy:
+    """鍗曚緥鏈嶅姟鍣ㄤ唬鐞?""
+
+    def __init__(self, url, api_key, device_id, timeout=30.0):
+        self._url = url
+        self._api_key = api_key
+        self._device_id = device_id
+        self._timeout = timeout
+        self._client: Optional[httpx.AsyncClient] = None
+        self._breaker = get_breaker(
+            "server_proxy",
+            failure_threshold=5,    # 杩炵画 5 娆″け璐ョ啍鏂?            reset_timeout=60.0,     # 60 绉掑悗鍗婂紑
+        )
+        self._last_health: Optional[bool] = None
+        self._last_health_check: float = 0.0
+```
+
+### 8.3 杩炴帴姹犻厤缃?
+```python
+def _get_client(self) -> httpx.AsyncClient:
+    if self._client is None:
+        self._client = httpx.AsyncClient(
+            timeout=httpx.Timeout(self._timeout),
+            limits=httpx.Limits(
+                max_keepalive_connections=20,
+                max_connections=50,
+                keepalive_expiry=30.0,
+            ),
+        )
+    return self._client
+```
+
+### 8.4 璇锋眰澶存瀯寤?
+```python
+def _build_headers(self, extra: dict = None) -> dict:
+    headers = {
+        "X-API-Key": self._api_key,
+        "X-Device-Id": self._device_id,
+    }
+    if extra:
+        headers.update(extra)
+    return headers
+```
+
+### 8.5 HTTP 杞彂
+
+```python
+async def forward(self, method, path, json_body=None, raw_content=None,
+                  params=None, headers=None, timeout=None):
+    """HTTP 杞彂锛堟敮鎸?json_body / raw_content / params锛?""
+    # 1. 妫€鏌ユ柇璺櫒鐘舵€?    if self._breaker.state == "open":
+        raise CircuitOpenError(
+            f"鏈嶅姟鍣ㄦ柇璺櫒宸叉墦寮€",
+            component="server_proxy",
+            reset_after=self._breaker.reset_timeout
+        )
+
+    # 2. 鏋勫缓璇锋眰
+    url = f"{self._url}{path}"
+    req_headers = self._build_headers(headers)
+
+    # 3. 鍙戦€佽姹?    client = self._get_client()
+    response = await client.request(
+        method, url,
+        json=json_body,
+        content=raw_content,
+        params=params,
+        headers=req_headers,
+        timeout=timeout or self._timeout
+    )
+
+    # 4. 澶勭悊鍝嶅簲
+    if response.status_code < 400:
+        self._breaker._on_success()
+        degradation_manager.report_recovery("ServerProxy")
+        return response.json()
+    else:
+        self._breaker._on_failure()
+        # 闄嶇骇閫氱煡
+        if not degradation_manager.is_degraded("ServerProxy"):
+            degradation_manager.report_degradation(...)
+        raise HTTPException(status_code=response.status_code, ...)
+```
+
+### 8.6 SSE 娴佸紡杞彂
+
+```python
+async def forward_stream(self, method, path, json_body=None, timeout=300.0):
+    """SSE 娴佸紡杞彂锛堝紓姝ョ敓鎴愬櫒锛?""
+    url = f"{self._url}{path}"
+    req_headers = self._build_headers({"Accept": "text/event-stream"})
+
+    async with self._get_client().stream(
+        method, url,
+        json=json_body,
+        headers=req_headers,
+        timeout=timeout
+    ) as response:
+        if response.status_code != 200:
+            # 娴佸紡鍝嶅簲闈?200锛屼粛 yield 閿欒 body 缁欏鎴风
+            body = await response.aread()
+            yield f"data: {json.dumps({'error': body.decode()[:500]})}\n\n"
+            return
+
+        async for line in response.aiter_lines():
+            if line:
+                yield line + "\n"
+```
+
+### 8.7 鍋ュ悍妫€鏌?
+```python
+async def check_server_health(self, force=False) -> bool:
+    """鍋ュ悍妫€鏌ワ紙5 绉掔紦瀛橈級"""
+    if not force and (time.time() - self._last_health_check) < 5.0:
+        return self._last_health if self._last_health is not None else False
+
+    try:
+        client = self._get_client()
+        resp = await client.get(f"{self._url}/health", timeout=5.0)
+        ok = resp.status_code == 200
+    except Exception:
+        ok = False
+
+    self._last_health = ok
+    self._last_health_check = time.time()
+    return ok
+```
+
+### 8.8 MCP WebSocket URL
+
+```python
+def get_mcp_ws_url(self) -> str:
+    """杩斿洖 ws://.../ws/mcp?api_key=...&device_id=..."""
+    ws_url = self._url.replace("http://", "ws://").replace("https://", "wss://")
+    return f"{ws_url}/ws/mcp?api_key={self._api_key}&device_id={self._device_id}"
+```
+
+### 8.9 鍗曚緥绠＄悊
+
+```python
+_proxy_lock = asyncio.Lock()
+_server_proxy: Optional[ServerProxy] = None
+
+async def get_server_proxy() -> ServerProxy:
+    """寮傛鑾峰彇鍗曚緥锛堝甫閿侊級"""
+    global _server_proxy
+    if _server_proxy is None:
+        async with _proxy_lock:
+            if _server_proxy is None:
+                _server_proxy = ServerProxy(
+                    SERVER_URL, SERVER_API_KEY, DEVICE_ID, SERVER_TIMEOUT
+                )
+    return _server_proxy
+
+def get_server_proxy_sync() -> Optional[ServerProxy]:
+    """鍚屾鑾峰彇鍗曚緥锛堜笉瑙﹀彂 httpx 鍒涘缓锛?""
+    return _server_proxy
+```
+
+### 8.10 鍏抽敭鍙傛暟閫熸煡
+
+| 鍙傛暟 | 鍊?| 璇存槑 |
+|------|-----|------|
+| 鏂矾鍣ㄥけ璐ラ槇鍊?| 5 娆?| 杩炵画 5 娆″け璐ュ悗鐔旀柇 |
+| 鏂矾鍣ㄧ啍鏂椂闀?| 60 绉?| 60 绉掑悗杩涘叆鍗婂紑鐘舵€?|
+| 鍋ュ悍妫€鏌ョ紦瀛?| 5 绉?| 閬垮厤棰戠箒妫€鏌?|
+| 鍋ュ悍妫€鏌ヨ秴鏃?| 5 绉?| 蹇€熷け璐?|
+| 杩炴帴姹?keepalive | 20 | 鏈€澶т繚鎸佽繛鎺ユ暟 |
+| 杩炴帴姹犳渶澶ц繛鎺?| 50 | 鏈€澶у苟鍙戣繛鎺ユ暟 |
+| keepalive 杩囨湡 | 30 绉?| 绌洪棽杩炴帴杩囨湡鏃堕棿 |
+| SSE 榛樿瓒呮椂 | 300 绉?| 娴佸紡鍝嶅簲瓒呮椂 |
+
+---
+
+## 9. UE5 / Three.js 3D 娓叉煋妗ユ帴
+
+### 9.1 姒傝堪
+
+**鏂囦欢**锛歚legacy/backend/ue_bridge.py`锛?06 琛岋級
+**渚濊禆**锛歠astapi.WebSocket銆乻afety.get_logger
+
+UEBridge 鏄悗绔笌鍓嶇 3D 娓叉煋绐楀彛涔嬮棿鐨?WebSocket 妗ユ帴鍣紝璐熻矗鎺ㄩ€佽〃鎯呫€佸姩浣溿€佽璇濈姸鎬佸拰鍏夌収鍙樺寲銆?
+### 9.2 妯″潡绾у父閲?
+```python
+VALID_EXPRESSIONS = {
+    "idle", "happy", "sad", "angry", "shy",
+    "thinking", "sleeping", "excited"
+}
+
+VALID_ACTIONS = {
+    "wave", "nod", "shake_head", "shrug", "clap", "bow",
+    "jump", "tilt_head", "stretch", "angry_stomp", "shy_cover", "think_pose"
+}
+```
+
+### 9.3 UEState 鐘舵€佺被
+
+```python
+class UEState:
+    """鍐呭瓨鐘舵€佸崟渚?""
+    def __init__(self):
+        self.expression: str = "idle"
+        self.is_speaking: bool = False
+        self.scale: float = 28.0
+        self.action: Optional[str] = None
+        self.action_timestamp: float = 0.0
+        self.ambient_light: float = 2.2
+        self.dir_light: float = 1.4
+        self.fill_light: float = 0.8
+
+    def to_dict(self) -> dict:
+        return {
+            "expression": self.expression,
+            "is_speaking": self.is_speaking,
+            "scale": self.scale,
+            "action": self.action,
+            "action_timestamp": self.action_timestamp,
+            "ambient_light": self.ambient_light,
+            "dir_light": self.dir_light,
+            "fill_light": self.fill_light,
+        }
+```
+
+### 9.4 UEBridge 绫?
+```python
+class UEBridge:
+    """3D 娓叉煋妗ユ帴鍣ㄥ崟渚?""
+
+    def __init__(self):
+        self._state = UEState()
+        self._connections: Set[WebSocket] = set()
+
+    async def connect(self, websocket: WebSocket):
+        """鎺ュ彈杩炴帴 + 绔嬪嵆鍙戦€佸畬鏁寸姸鎬?""
+        await websocket.accept()
+        self._connections.add(websocket)
+        # 鏂拌繛鎺ョ珛鍗虫敹鍒板綋鍓嶅畬鏁寸姸鎬?        await websocket.send_json({
+            "type": "state_update",
+            "state": self._state.to_dict()
+        })
+
+    def disconnect(self, websocket: WebSocket):
+        """浠庤繛鎺ユ睜绉婚櫎"""
+        self._connections.discard(websocket)
+
+    async def handle_message(self, websocket: WebSocket, data: dict):
+        """澶勭悊鍓嶇鍙戞潵鐨勬秷鎭?""
+        msg_type = data.get("type")
+        if msg_type == "ping":
+            await websocket.send_json({"type": "pong"})
+        elif msg_type == "ready":
+            await self.broadcast_state()
+        elif msg_type == "set_state":
+            self._apply_state_update(data.get("state", {}))
+            await self.broadcast_state()
+```
+
+### 9.5 鍔ㄤ綔骞挎挱锛堝甫鍘婚噸锛?
+```python
+async def broadcast_action(self, action_name: str, params: dict = None):
+    """骞挎挱涓€娆℃€у姩浣滐紙甯?timestamp 鍘婚噸锛?""
+    if action_name not in VALID_ACTIONS:
+        logger.warning(f"鏃犳晥鍔ㄤ綔: {action_name}")
+        return
+
+    self._state.action = action_name
+    self._state.action_timestamp = time.time()
+
+    payload = {
+        "type": "action",
+        "action": action_name,
+        "timestamp": self._state.action_timestamp,
+        "params": params or {}
+    }
+    await self._broadcast_raw(payload)
+
+    # 骞挎挱鍚庣珛鍗虫竻绌?action锛岄伩鍏嶆柊瀹㈡埛绔繛涓婃椂閲嶅瑙﹀彂
+    self._state.action = None
+```
+
+### 9.6 琛ㄦ儏骞挎挱
+
+```python
+async def broadcast_expression(self, expression: str, intensity: float = 1.0):
+    """骞挎挱琛ㄦ儏锛堢櫧鍚嶅崟鏍￠獙锛屾湭鐭ラ檷绾т负 idle锛?""
+    if expression not in VALID_EXPRESSIONS:
+        logger.warning(f"鏈煡琛ㄦ儏 '{expression}'锛岄檷绾т负 idle")
+        expression = "idle"
+
+    self._state.expression = expression
+
+    payload = {
+        "type": "expression",
+        "expression": expression,
+        "intensity": intensity
+    }
+    await self._broadcast_raw(payload)
+```
+
+### 9.7 搴曞眰骞挎挱锛堣嚜鍔ㄦ竻鐞嗗け鏁堣繛鎺ワ級
+
+```python
+async def _broadcast_raw(self, payload: dict):
+    """搴曞眰骞挎挱 + 鑷姩娓呯悊澶辨晥杩炴帴"""
+    dead = set()
+    for ws in self._connections:
+        try:
+            await ws.send_json(payload)
+        except Exception as e:
+            logger.debug(f"骞挎挱澶辫触锛屾爣璁拌繛鎺ヤ负澶辨晥: {e}")
+            dead.add(ws)
+
+    # 缁熶竴娓呯悊澶辨晥杩炴帴
+    for ws in dead:
+        self._connections.discard(ws)
+```
+
+### 9.8 WebSocket 鍗忚
+
+**鏈嶅姟绔啋鍓嶇**锛?- `state_update`锛氬畬鏁寸姸鎬佹洿鏂?- `action`锛氫竴娆℃€у姩浣滐紙甯?timestamp 鍘婚噸锛?- `expression`锛氳〃鎯呭垏鎹?- `pong`锛氬績璺冲搷搴?
+**鍓嶇鈫掓湇鍔＄**锛?- `ping`锛氬績璺宠姹?- `ready`锛氬墠绔氨缁€氱煡
+- `set_state`锛氬墠绔富鍔ㄦ洿鏂扮姸鎬侊紙鍏夌収銆乻cale锛?
+### 9.9 鍗曚緥
+
+```python
+_ue_bridge: Optional[UEBridge] = None
+
+def get_ue_bridge() -> UEBridge:
+    global _ue_bridge
+    if _ue_bridge is None:
+        _ue_bridge = UEBridge()
+    return _ue_bridge
+```
+
+---
+
+## 10. MCP WebSocket 瀹㈡埛绔?
+### 10.1 姒傝堪
+
+**鏂囦欢**锛歚legacy/backend/mcp_ws_client.py`锛?17 琛岋級
+**渚濊禆**锛歸ebsockets銆乻afety銆乧onfig
+
+MCPWebSocketClient 鏄鎴风涓庢湇鍔″櫒涔嬮棿鐨?WebSocket 闀胯繛鎺ュ鎴风锛岀敤浜庢帴鏀舵湇鍔″櫒鍙戞潵鐨?MCP 宸ュ叿璋冪敤璇锋眰骞跺湪鏈湴鎵ц鍚庤繑鍥炵粨鏋溿€?
+### 10.2 妯″潡绾у父閲?
+```python
+MCP_WS_SECRET = os.environ.get(
+    "MCP_WS_SECRET",
+    "password"
+).encode("utf-8")
+
+HEARTBEAT_INTERVAL = 30.0    # 蹇冭烦闂撮殧
+TOOL_CALL_TIMEOUT = 60       # 榛樿宸ュ叿璋冪敤瓒呮椂
+```
+
+### 10.3 `_get_app()` 鍑芥暟
+
+瑙ｅ喅 Python 妯″潡閲嶅瀵煎叆闂锛?
+```python
+def _get_app():
+    """鑾峰彇 FastAPI app 瀹炰緥锛岄伩鍏嶉噸澶嶅鍏?""
+    # 浼樺厛浠?__main__ 鑾峰彇锛坧ython main.py 鍚姩锛?    main_mod = sys.modules.get("__main__")
+    if main_mod and hasattr(main_mod, "app"):
+        return main_mod.app
+
+    # 鍏舵浠?main 妯″潡鑾峰彇锛坲vicorn main:app 鍚姩锛?    main_mod = sys.modules.get("main")
+    if main_mod and hasattr(main_mod, "app"):
+        return main_mod.app
+
+    # 鍏滃簳锛歩mport main
+    from main import app as _app
+    return _app
+```
+
+鍏抽敭淇锛氶伩鍏?`from main import app` 鍦?`__main__` 妯″紡涓嬮噸鏂板姞杞?main.py 瀵艰嚧 `app.state.mcp` 涓?None銆?
+### 10.4 MCPWebSocketClient 绫?
+```python
+class MCPWebSocketClient:
+    """MCP WS 瀹㈡埛绔崟渚?""
+
+    def __init__(self, tool_executor=None, ws_url=None):
+        self._tool_executor = tool_executor or self._default_tool_executor
+        self._ws_url = ws_url
+        self._websocket = None
+        self._reconnect_task = None
+        self._heartbeat_task = None
+        self._running = False
+        self._reconnect_attempts = 0
+```
+
+### 10.5 HMAC 绛惧悕楠岃瘉
+
+```python
+def _verify_hmac(self, call_id, tool_name, args_json, timestamp, signature):
+    """HMAC-SHA256 绛惧悕楠岃瘉"""
+    # 鏃堕棿鎴冲宸?卤60 绉掞紙闃查噸鏀炬敾鍑伙級
+    now = int(time.time())
+    if abs(now - timestamp) > 60:
+        return False
+
+    # 鏋勫缓娑堟伅
+    message = f"{call_id}|{tool_name}|{args_json}|{timestamp}".encode("utf-8")
+
+    # 璁＄畻鏈熸湜绛惧悕
+    expected = hmac.new(MCP_WS_SECRET, message, hashlib.sha256).hexdigest()
+
+    # 甯搁噺鏃堕棿姣旇緝锛堥槻鏃跺簭鏀诲嚮锛?    return hmac.compare_digest(expected, signature)
+```
+
+### 10.6 鏂嚎閲嶈繛
+
+```python
+async def _run_with_reconnect(self):
+    """涓诲惊鐜細杩炴帴鈫掔洃鍚啋閲嶈繛"""
+    while self._running:
+        try:
+            url = self._get_ws_url()
+            async with websockets.connect(
+                url,
+                ping_interval=None,    # 鑷繁瀹炵幇蹇冭烦
+                ping_timeout=None,
+                close_timeout=5,
+                open_timeout=10,
+                max_size=50 * 1024 * 1024,  # 50MB锛堟埅鍥惧彲鑳借緝澶э級
+            ) as websocket:
+                self._websocket = websocket
+                self._reconnect_attempts = 0
+                degradation_manager.report_recovery("MCPWebSocket")
+
+                # 鍚姩蹇冭烦
+                self._heartbeat_task = asyncio.create_task(
+                    self._heartbeat_loop(websocket)
+                )
+
+                # 娉ㄥ唽宸ュ叿
+                await self._register_tools(websocket)
+
+                # 鐩戝惉娑堟伅
+                await self._listen(websocket)
+
+        except ConnectionClosed:
+            logger.warning("MCP WebSocket 杩炴帴鍏抽棴")
+        except InvalidStatusCode as e:
+            logger.error(f"MCP WebSocket 鎻℃墜琚嫆缁? status={e.status_code}")
+        except Exception as e:
+            logger.error(f"MCP WebSocket 閿欒: {type(e).__name__}: {e}")
+
+        # 闄嶇骇閫氱煡
+        degradation_manager.report_degradation(
+            "MCPWebSocket", DegradationLevel.DEGRADED,
+            "MCP WebSocket 杩炴帴鏂紑",
+            "宸ュ叿璋冪敤灏嗘棤娉曢€氳繃鏈嶅姟鍣ㄥ洖璋冩墽琛?
+        )
+
+        # 鎸囨暟閫€閬块噸杩?        intervals = WS_RECONNECT_INTERVALS or [3, 6, 12, 30, 60]
+        delay = intervals[min(self._reconnect_attempts, len(intervals) - 1)]
+        self._reconnect_attempts += 1
+        await asyncio.sleep(delay)
+```
+
+### 10.7 宸ュ叿璋冪敤澶勭悊
+
+```python
+async def _handle_mcp_call(self, websocket, msg):
+    """楠岃瘉绛惧悕鈫掕皟鐢ㄥ伐鍏封啋鍥炰紶缁撴灉"""
+    call_id = msg.get("call_id", "")
+    tool_name = msg.get("tool", "")
+    args = msg.get("args", {})
+    timestamp = msg.get("timestamp", 0)
+    signature = msg.get("hmac", "")
+
+    # 1. HMAC 绛惧悕楠岃瘉
+    args_json = json.dumps(args, sort_keys=True)
+    if not self._verify_hmac(call_id, tool_name, args_json, timestamp, signature):
+        await self._send_result(websocket, call_id, {
+            "ok": False,
+            "error": "HMAC 绛惧悕楠岃瘉澶辫触"
+        })
+        return
+
+    # 2. 鎵ц宸ュ叿璋冪敤
+    call_timeout = msg.get("timeout", TOOL_CALL_TIMEOUT)
+    try:
+        result = await asyncio.wait_for(
+            self._tool_executor(tool_name, args),
+            timeout=call_timeout
+        )
+    except asyncio.TimeoutError:
+        result = {"ok": False, "error": f"宸ュ叿璋冪敤瓒呮椂 ({call_timeout}s)", "timeout": True}
+    except Exception as e:
+        result = {"ok": False, "error": f"{type(e).__name__}: {str(e)[:200]}"}
+
+    # 3. 鍥炰紶缁撴灉
+    await self._send_result(websocket, call_id, result)
+```
+
+### 10.8 榛樿宸ュ叿鎵ц鍣?
+```python
+async def _default_tool_executor(self, tool_name: str, args: dict):
+    """榛樿鎵ц鍣紙閫氳繃 _get_app() 鑾峰彇 MCP Client锛?""
+    app = _get_app()
+    if not app or not getattr(app.state, "mcp", None):
+        return {"ok": False, "error": "MCP Client 鏈氨缁?}
+
+    mcp = app.state.mcp
+    try:
+        result = await asyncio.to_thread(mcp.call_tool, tool_name, args)
+        return {"ok": True, "result": result}
+    except Exception as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {str(e)[:200]}"}
+```
+
+### 10.9 蹇冭烦淇濇椿
+
+```python
+async def _heartbeat_loop(self, websocket):
+    """30 绉掑績璺充繚娲?""
+    while self._running and self._websocket is websocket:
+        try:
+            await asyncio.sleep(HEARTBEAT_INTERVAL)
+            await websocket.send_json({
+                "type": "heartbeat",
+                "timestamp": int(time.time())
+            })
+        except Exception:
+            break
+```
+
+### 10.10 宸ュ叿娉ㄥ唽
+
+```python
+async def _register_tools(self, websocket):
+    """鍚戞湇鍔″櫒娉ㄥ唽鍙敤宸ュ叿鍒楄〃"""
+    app = _get_app()
+    tools = getattr(app.state, "tools", []) if app else []
+    if tools:
+        await websocket.send_json({
+            "type": "register_tools",
+            "tools": [{"name": t.name, "description": t.description} for t in tools]
+        })
+```
+
+### 10.11 鍏抽敭鍙傛暟
+
+| 鍙傛暟 | 鍊?| 璇存槑 |
+|------|-----|------|
+| 蹇冭烦闂撮殧 | 30 绉?| WebSocket 淇濇椿 |
+| 閲嶈繛闂撮殧 | 3/6/12/30/60 绉?| 鎸囨暟閫€閬?|
+| 娑堟伅鏈€澶?| 50 MB | 鎴浘鍙兘杈冨ぇ |
+| HMAC 鏃堕棿鎴冲宸?| 卤60 绉?| 闃查噸鏀炬敾鍑?|
+| 榛樿宸ュ叿瓒呮椂 | 60 绉?| 鏈嶅姟鍣ㄥ彲瑕嗙洊 |
+
+---
+
+## 11. LLM 瀹㈡埛绔郴缁?
+### 11.1 姒傝堪
+
+**鏂囦欢**锛歚legacy/backend/llm/ollama_client.py`锛?478 琛岋級
+
+LLM 瀹㈡埛绔郴缁熸槸瀹㈡埛绔殑鏍稿績缁勪欢锛岃礋璐ｏ細
+
+- 缁存姢瀵硅瘽鍘嗗彶
+- 鏋勫缓鍙戦€佺粰 LLM 鐨?messages
+- 涓婁笅鏂囧垎绾у帇缂?- 娴佸紡瑙ｆ瀽鎬濊€冨唴瀹?- 宸ュ叿璋冪敤寰幆
+- 澶氬悗绔嚜鍔?fallback
+- 璁板繂涓婁笅鏂囨敞鍏?
+### 11.2 杈呭姪鍑芥暟
+
+#### `_now_ts()`
+
+```python
+def _now_ts() -> str:
+    """杩斿洖褰撳墠鏃堕棿鐨?'YYYY-MM-DD HH:MM:SS' 瀛楃涓?""
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+```
+
+#### `_format_msg_for_llm(msg)`
+
+鎶婂甫 timestamp 鐨勫巻鍙叉秷鎭牸寮忓寲涓哄彂缁?LLM 鐨勬秷鎭紙content 鍓嶅姞鏃堕棿鎴筹級銆傚鏋滄秷鎭寘鍚浘鐗囷紝杩斿洖 OpenAI 澶氭ā鎬?content 鏁扮粍鏍煎紡锛?
+```python
+def _format_msg_for_llm(msg: Dict) -> Dict:
+    ts = msg.get("timestamp")
+    content = msg.get("content", "")
+    images = msg.get("images") or []
+    text_prefix = f"[{ts}] {content}" if ts else content
+
+    if images:
+        content_parts = [{"type": "text", "text": text_prefix}]
+        for img in images:
+            mime = img.get("mime", "image/png")
+            b64 = img.get("base64", "")
+            if b64:
+                content_parts.append({
+                    "type": "image_url",
+                    "image_url": {"url": f"data:{mime};base64,{b64}"}
+                })
+        return {"role": msg["role"], "content": content_parts}
+
+    return {"role": msg["role"], "content": text_prefix}
+```
+
+#### `_estimate_tokens(text)`
+
+```python
+def _estimate_tokens(text: str) -> int:
+    """绮楃暐浼扮畻 token 鏁帮細瀛楃鏁?/ 4锛堜腑鏂囧亸淇濆畧锛?""
+    return max(1, len(text) // 4)
+```
+
+#### `_estimate_message_tokens(msg)`
+
+```python
+def _estimate_message_tokens(msg: Dict) -> int:
+    """浼扮畻鍗曟潯娑堟伅鐨?token 鏁?""
+    content = msg.get("content") or ""
+    images = msg.get("images") or []
+    base = _estimate_tokens(content) + 4  # role 鍜屾牸寮忓紑閿€
+    image_tokens = len(images) * 256      # 鍥剧墖鎸夋瘡寮犵害 256 tokens 浼扮畻
+    return base + image_tokens
+```
+
+### 11.3 涓婁笅鏂囧垎绾у帇缂?
+```python
+def _compress_messages(messages: List[Dict], context_window: int) -> Tuple[List[Dict], float]:
+    """
+    涓婁笅鏂囧垎绾у帇缂┿€?
+    瑙勫垯锛?      - 绱鍗犳瘮 <= 10%锛氫笉鍘嬬缉
+      - 10% < 绱鍗犳瘮 <= 60%锛氬鏃ф秷鎭腑鐨?tool 缁撴灉鍙繚鐣?executed/finished/error 鎽樿
+      - 绱鍗犳瘮 > 60%锛氬鏃ф秷鎭繘涓€姝ュ垹闄?<think>...</think> 鎬濊€冭繃绋?
+    鍘嬬缉鎸夋秷鎭椂闂撮『搴忚繘琛岋紙瓒婃棫鐨勬秷鎭秺鏃╄鍘嬬缉锛夛紝鏈€杩戠殑娑堟伅淇濇寔瀹屾暣銆?    杩斿洖 (鍘嬬缉鍚庣殑娑堟伅鍒楄〃, 鍘嬬缉鐜?0.0~1.0)銆?    """
+    if not messages or context_window <= 0:
+        return messages, 0.0
+
+    original_tokens = sum(_estimate_message_tokens(m) for m in messages)
+    if original_tokens <= int(context_window * 0.1):
+        return messages, 0.0
+
+    compressed = [dict(m) for m in messages]
+    cumulative = 0
+    level2_applied = 0
+    level1_applied = 0
+
+    for msg in compressed:
+        cumulative += _estimate_message_tokens(msg)
+        ratio = cumulative / context_window
+
+        if ratio > 0.6:
+            # Level 2锛氬垹闄?assistant 涓殑鎬濊€冭繃绋?            if msg.get("role") == "assistant":
+                content = msg.get("content", "")
+                new_content = re.sub(r'<think>.*?</think>', '', content, flags=re.DOTALL).strip()
+                if new_content != content:
+                    msg["content"] = new_content
+                    level2_applied += 1
+            # Level 2 涔熷寘鍚?Level 1 鐨?tool 鍘嬬缉
+            if msg.get("role") == "tool":
+                _compress_tool_message(msg)
+                level1_applied += 1
+        elif ratio > 0.1:
+            # Level 1锛歵ool 缁撴灉鍙繚鐣欐墽琛屾憳瑕?            if msg.get("role") == "tool":
+                _compress_tool_message(msg)
+                level1_applied += 1
+
+    compressed_tokens = sum(_estimate_message_tokens(m) for m in compressed)
+    compression_rate = (original_tokens - compressed_tokens) / original_tokens
+    return compressed, max(0.0, min(1.0, compression_rate))
+```
+
+#### `_compress_tool_message(msg)`
+
+```python
+def _compress_tool_message(msg: Dict):
+    """鎶?tool 缁撴灉鍘嬬缉涓哄彧淇濈暀鎵ц鐘舵€佹憳瑕?""
+    content = msg.get("content", "")
+    try:
+        data = json.loads(content)
+    except Exception:
+        return
+    if not isinstance(data, dict):
+        return
+    simplified = {
+        "executed": data.get("executed", False),
+        "finished": data.get("finished", False),
+    }
+    if data.get("error"):
+        simplified["error"] = str(data["error"])[:120]
+    msg["content"] = json.dumps(simplified, ensure_ascii=False)
+```
+
+### 11.4 StreamThinkParser 鐘舵€佹満
+
+娴佸紡瑙ｆ瀽鎬濊€冨唴瀹逛笌鍥炲鏂囨湰锛屾敮鎸佷袱绉嶆€濊€冩潵婧愶細
+
+- `delta.reasoning_content`锛圠M Studio / Qwen3 绯诲垪锛?- `delta.content` 涓殑 `<think>...</think>` 鏍囩
+
+```python
+class StreamThinkParser:
+    """娴佸紡瑙ｆ瀽鎬濊€冨唴瀹逛笌鍥炲鏂囨湰"""
+
+    def __init__(self):
+        self.state = "initial"   # initial / thinking / replying
+        self.pending = ""        # 璺?chunk 鐨勪笉瀹屾暣鏍囩缂撳啿
+        self.thinking = ""       # 绱Н鐨勫畬鏁存€濊€冩枃鏈?        self.reply = ""          # 绱Н鐨勫畬鏁村洖澶嶆枃鏈?
+    def feed(self, text: str, reasoning: Optional[str] = None) -> Tuple[str, str]:
+        """鍠傚叆涓€娈垫枃鏈拰鍙€夌殑 reasoning_content锛岃繑鍥?(thinking_part, reply_part)"""
+        out_thinking = ""
+        out_reply = ""
+
+        # 浼樺厛澶勭悊 reasoning_content锛堢嫭绔嬪瓧娈碉紝涓嶉渶瑕佹爣绛捐В鏋愶級
+        if reasoning:
+            out_thinking += reasoning
+            self.thinking += reasoning
+
+        if not text:
+            return out_thinking, out_reply
+
+        buf = self.pending + text
+        self.pending = ""
+
+        while buf:
+            if self.state == "initial":
+                if buf.startswith("<think>"):
+                    buf = buf[7:]
+                    self.state = "thinking"
+                elif len(buf) < 7 and "<think>".startswith(buf):
+                    # 鍙兘鏄?<think> 鏍囩鐨勫墠缂€
+                    self.pending = buf
+                    break
+                else:
+                    self.state = "replying"
+                    continue
+
+            elif self.state == "thinking":
+                idx = buf.find("</think>")
+                if idx >= 0:
+                    out_thinking += buf[:idx]
+                    self.thinking += buf[:idx]
+                    buf = buf[idx + 8:]
+                    self.state = "replying"
+                else:
+                    # 妫€鏌ユ湯灏炬槸鍚︽湁 </think> 鐨勯儴鍒嗗墠缂€
+                    partial = ""
+                    for i in range(min(8, len(buf)), 0, -1):
+                        if buf.endswith("</think>"[:i]):
+                            partial = buf[-i:]
+                            break
+                    if partial:
+                        out_thinking += buf[:-len(partial)]
+                        self.thinking += buf[:-len(partial)]
+                        self.pending = partial
+                    else:
+                        out_thinking += buf
+                        self.thinking += buf
+                    break
+
+            elif self.state == "replying":
+                out_reply += buf
+                self.reply += buf
+                break
+
+        return out_thinking, out_reply
+
+    def flush(self) -> Tuple[str, str]:
+        """娴佺粨鏉熷悗璋冪敤锛岃繑鍥炵紦鍐插尯涓墿浣欑殑鍐呭"""
+        if not self.pending:
+            return "", ""
+        if self.state == "thinking":
+            self.thinking += self.pending
+            return self.pending, ""
+        else:
+            self.reply += self.pending
+            return "", self.pending
+```
+
+### 11.5 BaseLLMClient 鍩虹被
+
+```python
+class BaseLLMClient:
+    """LLM 瀹㈡埛绔熀绫伙細缁熶竴缁存姢瀵硅瘽鍘嗗彶"""
+
+    # 鍙戦€佺粰妯″瀷鏃舵渶澶氫繚鐣欑殑鏈€杩戝璇濊疆鏁?    MAX_HISTORY_TURNS = 10
+
+    def __init__(self):
+        self.conversation_history: List[Dict[str, str]] = history_storage.load_history()
+
+    def _build_messages(self, user_message: str, images: list = None) -> List[Dict[str, Any]]:
+        """鏋勫缓鍙戠粰 LLM 鐨?messages锛堝惈 system + 璁板繂 + 鍘嗗彶 + 褰撳墠鐢ㄦ埛娑堟伅锛?""
+        # 褰撳墠鐢ㄦ埛娑堟伅甯﹀綋鍓嶆椂闂存埑
+        self.conversation_history.append({
+            "role": "user",
+            "content": user_message,
+            "timestamp": _now_ts(),
+            "images": images or []
+        })
+
+        messages = [{"role": "system", "content": get_system_prompt()}]
+
+        # 娉ㄥ叆璁板繂涓婁笅鏂囷紙濡傛灉鍚敤锛?        if config.memory.enabled:
+            try:
+                from memory.memory_manager import memory_manager
+                memory_context = memory_manager.get_memory_context(user_message)
+                if memory_context:
+                    messages.append({"role": "system", "content": memory_context})
+            except Exception as e:
+                print(f"[LLM] 璁板繂妫€绱㈠け璐? {type(e).__name__}: {e}")
+
+        # 鍙戦€佺粰妯″瀷鏃舵埅鏂嚦鏈€杩?N 杞?        max_history_messages = self.MAX_HISTORY_TURNS * 2
+        history_to_send = self.conversation_history
+        if len(self.conversation_history) > max_history_messages:
+            history_to_send = self.conversation_history[-max_history_messages:]
+
+        # 鍘嗗彶 + 褰撳墠娑堟伅閮藉姞鏃堕棿鎴冲墠缂€鍙戠粰 LLM
+        messages += [_format_msg_for_llm(m) for m in history_to_send]
+
+        # 濡傛灉鏈夊浘鐗囷紝灏嗘渶鍚庝竴鏉＄敤鎴锋秷鎭敼涓哄妯℃€?content 鏍煎紡
+        if images and len(images) > 0:
+            last_msg = messages[-1] if messages else None
+            if last_msg and last_msg.get("role") == "user":
+                text_content = last_msg["content"]
+                content_parts = [{"type": "text", "text": text_content}]
+                for img in images:
+                    mime = img.get("mime", "image/png")
+                    b64 = img.get("base64", "")
+                    if b64:
+                        content_parts.append({
+                            "type": "image_url",
+                            "image_url": {"url": f"data:{mime};base64,{b64}"}
+                        })
+                last_msg["content"] = content_parts
+
+        return messages
+
+    def _save_turn(self, assistant_message: str):
+        self.conversation_history.append({
+            "role": "assistant",
+            "content": assistant_message,
+            "timestamp": _now_ts()
+        })
+        history_storage.save_history(self.conversation_history)
+
+    def _rollback_user(self):
+        if self.conversation_history and self.conversation_history[-1].get("role") == "user":
+            self.conversation_history.pop()
+
+    def clear_history(self):
+        self.conversation_history.clear()
+        history_storage.clear_history()
+```
+
+### 11.6 LMStudioClient 涓诲姏瀹炵幇
+
+LMStudioClient 缁ф壙 BaseLLMClient锛屽疄鐜帮細
+
+- 鍙屽悗绔嚜鍔?fallback锛堣繙绋嬩紭鍏堬紝鏈湴鍏滃簳锛?- 娴佸紡瀵硅瘽锛坄chat_stream`锛?- 甯﹀伐鍏疯皟鐢ㄧ殑瀵硅瘽锛坄chat_with_tools_iter`锛?- 鐪熷疄 context_window 鍔ㄦ€佽幏鍙?- 宸ュ叿璋冪敤寰幆锛堟渶澶?8 杞級
+- 宸ュ叿缁撴灉鍒嗙骇澶勭悊
+
+#### 鍙屽悗绔嚜鍔?fallback
+
+```python
+def _get_active_client_and_model(self):
+    """浼樺厛杩滅▼ LM Studio 缁熶竴鍚庣锛屽け璐ユ椂鍥為€€鏈湴"""
+    # 妫€鏌ユ槸鍚﹀湪寮哄埗鏈湴妯″紡
+    if hasattr(self, '_force_local_until') and time.time() < self._force_local_until:
+        return self._local_client, config.lm_studio.model
+
+    # 灏濊瘯杩滅▼
+    if config.remote_model.enabled:
+        try:
+            # 鍋ュ悍妫€鏌ワ紙5 绉掕秴鏃讹級
+            if self._check_remote_health():
+                return self._remote_client, config.remote_model.model
+        except Exception:
+            pass
+
+    # 鍥為€€鏈湴
+    return self._local_client, config.lm_studio.model
+```
+
+#### 宸ュ叿璋冪敤寰幆
+
+```python
+def chat_with_tools_iter(self, user_message, images=None, max_steps=8):
+    """甯﹀伐鍏疯皟鐢ㄧ殑瀵硅瘽鐢熸垚鍣?""
+    messages = self._build_messages(user_message, images)
+    tools = self._get_tool_schemas()
+    display_record = []  # 鍓嶇灞曠ず鎭㈠
+
+    for step in range(max_steps):
+        # 1. 璋冪敤 LLM锛堟祦寮忥級
+        for event in self._call_llm_stream(messages, tools):
+            if event["type"] == "thinking_chunk":
+                yield {"type": "thinking_chunk", "content": event["content"]}
+            elif event["type"] == "reply_chunk":
+                yield {"type": "reply_chunk", "content": event["content"]}
+
+        # 2. 妫€鏌ユ槸鍚︽湁宸ュ叿璋冪敤
+        if not tool_calls:
+            # 鏃犲伐鍏疯皟鐢?鈫?鏈€缁堝洖澶?            self._save_turn(full_reply)
+            yield {"type": "done", "reply": full_reply}
+            return
+
+        # 3. 鎵ц宸ュ叿
+        for tc in tool_calls:
+            tool_name = tc["function"]["name"]
+            tool_args = json.loads(tc["function"]["arguments"])
+
+            yield {"type": "tool_calling", "name": tool_name, "args": tool_args}
+
+            # 鎵ц宸ュ叿
+            result = self._execute_tool(tool_name, tool_args)
+
+            # 宸ュ叿缁撴灉鍒嗙骇澶勭悊
+            if tool_name == "screenshot":
+                # screenshot 涓嶅洖浼?base64 缁欐枃鏈ā鍨?                result_summary = {"size": result.get("size"), "captured": True}
+            elif tool_name == "execute_action":
+                # 绮剧畝涓烘憳瑕?                result_summary = {"executed": result.get("executed"), "steps": result.get("steps")}
+            elif tool_name == "execute_command":
+                # 鎴柇鍒?2000 瀛楃
+                result_summary = str(result)[:2000]
+            else:
+                result_summary = result
+
+            # 鍔犲叆涓婁笅鏂?            messages.append({"role": "tool", "content": json.dumps(result_summary, ensure_ascii=False)})
+
+            yield {"type": "tool_result", "name": tool_name, "result": result}
+
+    # 杈惧埌鏈€澶ц疆娆?    yield {"type": "done", "reply": full_reply, "max_steps_reached": True}
+```
+
+### 11.7 load_skill 宸ュ叿
+
+`load_skill` 鏄湰鍦板鐞嗙殑宸ュ叿锛屼笉缁忚繃 MCP锛?
+```python
+def _execute_load_skill(self, args):
+    """鍔犺浇鎶€鑳芥枃浠跺唴瀹瑰埌褰撳墠瀵硅瘽涓婁笅鏂?""
+    skill_name = args.get("name", "")
+    content = load_skill(skill_name)
+    if content:
+        return {
+            "status": "loaded",
+            "skill": skill_name,
+            "content": content,
+            "instruction": "浠ヤ笅鎶€鑳藉凡鍔犺浇锛岃鍩轰簬鎶€鑳藉唴瀹逛娇鐢ㄧ浉搴斿伐鍏枫€傛妧鑳藉唴瀹逛粎鐢ㄤ簬褰撳墠瀵硅瘽杞€?
+        }
+    return {"status": "error", "error": f"鎶€鑳?'{skill_name}' 涓嶅瓨鍦?}
+```
+
+### 11.8 妯″潡绾у崟渚?
+```python
+llm_client = LMStudioClient()
+```
+
+---
+
+## 12. MCP 宸ュ叿绯荤粺
+
+### 12.1 姒傝堪
+
+MCP 宸ュ叿绯荤粺鏄鎴风鐨勬牳蹇冭兘鍔涳紝閫氳繃 JSON-RPC over stdio 涓庡瓙杩涚▼閫氫俊锛屾彁渚?34 涓伐鍏疯鐩栨闈㈡搷浣溿€佹枃浠剁鐞嗐€丆laude Code銆佹祻瑙堝櫒鑷姩鍖栥€侀煶涔愭挱鏀俱€佹枃妗ｈВ鏋愮瓑銆?
+### 12.2 MCP 瀹㈡埛绔紙desktop_action_client.py锛?
+**鏂囦欢**锛歚legacy/backend/mcp/desktop_action_client.py`锛?95 琛岋級
+
+#### MCPInitStatus 鐘舵€佽窡韪?
+```python
+@dataclass
+class MCPInitStatus:
+    stage: str = "idle"           # idle / starting / ready / error
+    progress: float = 0.0         # 0.0 ~ 1.0
+    message: str = ""
+    error: Optional[str] = None
+```
+
+#### DesktopActionClient 绫?
+```python
+class DesktopActionClient:
+    """MCP 瀹㈡埛绔富绫?""
+
+    def __init__(self):
+        self._server_process = None
+        self._server_stale = False  # 鐘舵€佹崯鍧忔爣璁?        self._stderr_thread = None
+        self._stderr_lines = deque(maxlen=100)  # stderr 缂撳瓨
+
+    def start(self):
+        """鍚姩 MCP Server 瀛愯繘绋?""
+        python_exe = _resolve_server_python()
+        self._server_process = subprocess.Popen(
+            [python_exe, __file__],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            bufsize=0,  # 鏃犵紦鍐蹭簩杩涘埗 pipe
+            creationflags=CREATE_NO_WINDOW,  # Windows 闅愯棌绐楀彛
+        )
+        # 鍚姩 stderr 娑堣垂绾跨▼
+        self._stderr_thread = threading.Thread(target=self._consume_stderr, daemon=True)
+        self._stderr_thread.start()
+
+    def _ensure_alive(self):
+        """杩涚▼涓嶅瓨娲绘垨鐘舵€佹崯鍧忔椂鑷姩閲嶅惎"""
+        if self._server_stale or not self.is_alive():
+            if self._server_stale:
+                logger.warning("Server 鐘舵€佸凡鎹熷潖锛屾鍦ㄩ噸鍚?..")
+                self._server_stale = False
+            self.stop()
+            self.start()
+
+    def call_tool(self, name: str, args: dict, timeout: float = None):
+        """璋冪敤宸ュ叿"""
+        self._ensure_alive()
+
+        # 宸ュ叿璋冪敤瓒呮椂鍒嗙骇
+        if name == "execute_action":
+            timeout = 600.0  # UI-TARS 鎺ㄧ悊
+        elif name.startswith("claude_"):
+            timeout = None   # 鏃犺秴鏃讹紙澶у瀷椤圭洰鍙兘寰堜箙锛?        elif name == "office_cli":
+            timeout = 200.0
+        else:
+            timeout = 120.0
+
+        # 鍙戦€?JSON-RPC 璇锋眰
+        request = {
+            "jsonrpc": "2.0",
+            "method": "tools/call",
+            "params": {"name": name, "arguments": args},
+            "id": self._next_id()
+        }
+        self._server_process.stdin.write(json.dumps(request).encode() + b"\n")
+        self._server_process.stdin.flush()
+
+        # 甯﹁秴鏃剁殑 stdout 璇诲彇
+        result = self._read_response(timeout)
+        return result
+```
+
+#### Windows 瀛愯繘绋嬩紭鍖?
+- `CREATE_NO_WINDOW` 闅愯棌鎺у埗鍙扮獥鍙?- `bufsize=0` 鏃犵紦鍐蹭簩杩涘埗 pipe锛岄伩鍏?Anaconda/Windows 闈?UTF-8 鐜瑙ｇ爜宕╂簝
+- stderr 鍚庡彴娑堣垂绾跨▼锛岀紦瀛樻渶杩?100 琛岀敤浜庤瘖鏂?
+#### 宸ュ叿璋冪敤瓒呮椂鍒嗙骇
+
+| 宸ュ叿绫诲瀷 | 瓒呮椂 | 璇存槑 |
+|---------|------|------|
+| `execute_action` | 600s | UI-TARS 鎺ㄧ悊鍙兘寰堟參 |
+| `claude_*` | 鏃犺秴鏃?| 澶у瀷椤圭洰鍙兘寰堜箙 |
+| `office_cli` | 200s | Office 鎿嶄綔 |
+| 鍏朵粬 | 120s | 榛樿瓒呮椂 |
+
+### 12.3 MCP 鏈嶅姟鍣紙desktop_action_server.py锛?
+**鏂囦欢**锛歚legacy/backend/mcp/desktop_action_server.py`锛?022 琛岋級
+
+MCP 鏈嶅姟鍣ㄤ綔涓哄瓙杩涚▼杩愯锛岄€氳繃 stdin/stdout JSON-RPC 涓庡鎴风閫氫俊銆?
+#### 鏍稿績宸ュ叿
+
+| 宸ュ叿鍚?| 鍙傛暟 | 浣滅敤 |
+|--------|------|------|
+| `screenshot` | 锛堟棤锛?| 鎴彇鍏ㄥ睆锛屾寜闇€缂╂斁鍒?1600px 瀹藉唴锛岃繑鍥?base64 PNG + 灏哄 |
+| `execute_action` | `instruction` (string), `timeout` (int, 30-900, default 300) | UI-TARS 鑷劧璇█鎸囦护鎵ц |
+| `execute_command` | `command` (string), `shell` (cmd/powershell), `timeout` (int), `use_shell` (bool) | 缁堢鍛戒护鎵ц |
+
+#### 鎴浘宸ュ叿
+
+```python
+def tool_screenshot(args):
+    """鎴睆宸ュ叿"""
+    _ensure_imported()  # 寤惰繜瀵煎叆 mss/PIL
+
+    # 鎴彇鍏ㄥ睆
+    with mss.mss() as sct:
+        monitor = sct.monitors[1]
+        screenshot = sct.grab(monitor)
+        img = Image.frombytes("RGB", screenshot.size, screenshot.bgra, "raw", "BGRX")
+
+    orig_w, orig_h = img.size
+    scale = 1.0
+
+    # 瓒呰繃 1600px 瀹藉害鎸夋瘮渚嬬缉灏?    if orig_w > SCREENSHOT_MAX_WIDTH:
+        scale = SCREENSHOT_MAX_WIDTH / orig_w
+        new_w = int(orig_w * scale)
+        new_h = int(orig_h * scale)
+        img = img.resize((new_w, new_h), Image.LANCZOS)
+
+    _last_screenshot_scale = scale  # 淇濆瓨渚涘潗鏍囪繕鍘?
+    # 杞?base64
+    buffer = io.BytesIO()
+    img.save(buffer, format="PNG")
+    b64 = base64.b64encode(buffer.getvalue()).decode()
+
+    return {
+        "image": b64,
+        "width": img.size[0],
+        "height": img.size[1],
+        "original_width": orig_w,
+        "original_height": orig_h,
+        "scale": scale
+    }
+```
+
+#### DPI 鎰熺煡
+
+```python
+if sys.platform == "win32":
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)  # PER_MONITOR_AWARE_V2
+```
+
+#### 鍗遍櫓鍛戒护榛戝悕鍗?
+```python
+_DANGEROUS_PATTERNS = [
+    "format ", "formatting", "shutdown", "restart", "rmdir /s",
+    "rd /s", "del /f /s /q", "rm -rf", "reg delete",
+    "diskpart", "cipher /w", "takeown /f",
 ]
 ```
 
-#### 11.3.3 CommandRecorder（`command_recorder.py`）
-
+#### 宸ュ叿闆嗗姩鎬佸悎骞?
 ```python
-class CommandRecorder:
-    """唤醒后的命令录音器
-
-    - VAD 自动停止（silence_ms=800）
-    - 最长 10 秒强制截断
-    """
-
-    def record(self, max_ms=10000, silence_ms=800) -> bytes:
-        """录音，返回 WAV 字节"""
-        ...
+# 鏉′欢鍚堝苟鍚勫伐鍏烽泦
+if _OPENCLAW_BRIDGE_AVAILABLE:
+    TOOL_SCHEMAS.extend(_OPENCLAW_TOOL_SCHEMAS)
+if _CLAUDE_AVAILABLE:
+    TOOL_SCHEMAS.extend(_CLAUDE_TOOL_SCHEMAS)
+if _FILE_TOOLS_AVAILABLE:
+    TOOL_SCHEMAS.extend(_FILE_TOOL_SCHEMAS)
+# 娉ㄦ剰锛歴earch_tools 宸茶縼绉诲埌鏈嶅姟鍣ㄧ
 ```
 
-### 11.4 音频流（`/audio/record`, `/audio/play`）
+#### JSON-RPC 浜岃繘鍒舵棤缂撳啿璇昏
 
 ```python
-@app.post("/audio/record")
-async def record_audio():
-    """开始录音"""
-    # 返回录音 ID，前端通过 WebSocket 接收音频数据
+def _read_line_binary() -> Optional[bytes]:
+    """姣忔鍙 1 瀛楄妭鐩村埌鎹㈣锛岄伩鍏?Windows pipe 缂撳啿闂"""
+    fd = sys.stdin.fileno()
+    chunks = []
+    while True:
+        ch = os.read(fd, 1)
+        if not ch:
+            return b"".join(chunks) if chunks else None
+        chunks.append(ch)
+        if ch == b"\n":
+            return b"".join(chunks)
+```
 
-@app.post("/audio/play")
-async def play_audio(audio_base64: str):
-    """播放音频"""
-    # 解码 base64 → 写入临时文件 → playsound 播放
+#### FailSafe 绱ф€ュ仠姝?
+```python
+if pyautogui is not None and isinstance(e, pyautogui.FailSafeException):
+    return {"error": {"code": -32000, "message": "FailSafe 瑙﹀彂锛氶紶鏍囧湪灞忓箷宸︿笂瑙掞紝宸茬揣鎬ュ仠姝?}}
+```
 
-@app.post("/audio/stop")
-async def stop_audio():
-    """停止播放"""
+### 12.4 鏂囦欢鎿嶄綔宸ュ叿锛坒ile_tools.py锛?
+**鏂囦欢**锛歚legacy/backend/mcp/file_tools.py`锛?411 琛岋級
+
+| 宸ュ叿鍚?| 鍙傛暟 | 浣滅敤 |
+|--------|------|------|
+| `read_file` | `path`, `max_lines` (default 2000) | 璇诲彇鏂囨湰鏂囦欢锛孶TF-8/GBK 鑷姩妫€娴?|
+| `list_directory` | `path` (default ".") | 鍒楀嚭鐩綍鍐呭 |
+| `create_file` | `path`, `content` | 鍒涘缓/瑕嗙洊鏂囦欢 |
+| `edit_file` | `path`, `old_string`, `new_string` | 鏂囨湰鏇挎崲 |
+| `delete_file` | `path`, `confirm` (bool) | 鍒犻櫎锛堜袱姝ョ‘璁わ級 |
+| `parse_document` | `file_path`, `backend` (auto/mineru/docling) | 鏂囨。瑙ｆ瀽锛堝绾?fallback锛?|
+| `office_cli` | `command`, `workdir` | OfficeCLI 鎿嶄綔 Office 鏂囨。 |
+
+#### 鏂囨。瑙ｆ瀽澶氱骇 fallback
+
+```
+0) 绾枃鏈洿鎺ヨ鍙?1) 鏈嶅姟鍣?/hybrid/parse_document锛堟贩鍚堟灦鏋勶紝GPU 瑙ｆ瀽锛?2) 鏈湴闅旂铏氭嫙鐜锛?doc_parser_venv锛?3) 鏈繘绋?MinerU 鈫?docling
+4) 杞婚噺绾?fallback锛歱ython-docx / pypdfium2 / pdfplumber
+```
+
+#### 璺緞瀹夊叏澶勭悊
+
+```python
+def _safe_path(path: str) -> Path:
+    """璺緞瑙勮寖鍖?""
+    path = path.strip().strip('"').strip("'")
+    path = os.path.normpath(path)
+    return Path(path).resolve()
+```
+
+### 12.5 Claude Code 宸ュ叿锛坈laude_code_tool.py锛?
+**鏂囦欢**锛歚legacy/backend/mcp/claude_code_tool.py`锛?432 琛岋級
+
+| 宸ュ叿鍚?| 鍙傛暟 | 浣滅敤 |
+|--------|------|------|
+| `claude_create_session` | `project_path`, `first_message`, `max_turns`, `timeout` | 鍒涘缓鏂颁細璇濆苟鎵ц鍒濆浠诲姟 |
+| `claude_send_message` | `session_id`, `message`, `project_path`, `max_turns`, `timeout` | 鎸佷箙浼氳瘽缁帴 |
+| `claude_list_sessions` | `project_path` | 鍒楀嚭鎵€鏈変細璇?|
+| `claude_get_session_content` | `session_id`, `project_path`, `limit` | 鑾峰彇浼氳瘽娑堟伅鍘嗗彶 |
+| `claude_get_file_changes` | `project_path`, `detail` | 鑾峰彇 git diff |
+| `claude_get_active_session` | `project_path` | 鏌ヨ娲昏穬浼氳瘽 |
+
+#### cc-haha CLI 璋冪敤
+
+```python
+cmd = [
+    bun_path,
+    "--preload", str(preload_path.resolve()),
+    f"--env-file={env_file.resolve()}",
+    str(cli_path.resolve()),
+    "-p",                          # print 妯″紡锛堥潪浜や簰锛?    "--dangerously-skip-permissions",
+]
+if stream:
+    cmd.extend(["--output-format", "stream-json", "--verbose"])
+else:
+    cmd.extend(["--output-format", "json"])
+if session_id:
+    cmd.extend(["--resume", session_id])
+```
+
+#### Anthropic 鍏煎绔偣
+
+```python
+env_override = {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8001",
+    "ANTHROPIC_API_KEY": "password",
+    "ANTHROPIC_MODEL": "qwythos",
+    # ... 鏀寔 Haiku/Sonnet/Opus 鍏ㄩ儴鏄犲皠鍒板悓涓€妯″瀷
+}
+```
+
+#### 瓒呮椂鍒嗙骇
+
+```python
+_DEFAULT_CLAUDE_TIMEOUT = int(os.environ.get("CLAUDE_CODE_TIMEOUT", "1200"))  # 20 鍒嗛挓
+_CLAUDE_TIMEOUT_CAP = 1800  # 纭笂闄?30 鍒嗛挓
+```
+
+### 12.6 娴忚鍣ㄨ嚜鍔ㄥ寲宸ュ叿锛坆rowser_use_tool.py锛?
+**鏂囦欢**锛歚legacy/backend/mcp/browser_use_tool.py`锛?38 琛岋級
+
+| 宸ュ叿鍚?| 鍙傛暟 | 浣滅敤 |
+|--------|------|------|
+| `browser_use_run_task` | `task`, `start_url`, `max_steps`, `headless`, `timeout_seconds` | AI 鑷富鎿嶄綔娴忚鍣?|
+| `browser_use_quick_extract` | `url`, `query`, `max_steps`, `headless` | 蹇€熸彁鍙栧唴瀹?|
+
+#### Python 瑙ｉ噴鍣ㄦ帰娴嬮『搴?
+```
+1. 鐜鍙橀噺 BROWSER_USE_PYTHON
+2. 褰撳墠 Python锛坰ys.executable锛?3. 鍊欓€夎矾寰勫垪琛紙Python312 鈫?Python311 鈫?Anaconda锛?4. PATH 涓殑 python3.12 / python3.11 / python.exe
+```
+
+#### 鏍规嵁 max_steps 鑷姩鎺ㄦ柇瓒呮椂
+
+```python
+if max_steps <= 20:
+    inferred_timeout = 300
+elif max_steps <= 50:
+    inferred_timeout = 600
+elif max_steps <= 100:
+    inferred_timeout = 900
+else:
+    inferred_timeout = 1800
+```
+
+### 12.7 UI-TARS 鎵ц鍣紙ui_tars_executor.py锛?
+**鏂囦欢**锛歚legacy/backend/mcp/ui_tars_executor.py`锛?51 琛岋級
+
+#### 娣峰悎鏋舵瀯
+
+- 鎺ㄧ悊鍦ㄦ湇鍔″櫒锛圥OST /hybrid/ui_tars_infer锛屽埄鐢ㄦ湇鍔″櫒 GPU + UI-TARS 妯″瀷锛?- 鎴浘鍜屽姩浣滄墽琛屽湪瀹㈡埛绔紙pyautogui 鎺у埗鏈満閿紶锛?- 鏈嶅姟鍣ㄨ嚜鍔ㄥ鐞嗘ā鍨嬪垏鎹紙qwen3.6 鈫?ui-tars 鈫?qwen3.6锛?
+#### 鏀寔鐨勫姩浣?
+```
+click / left_double / right_single / drag / hotkey / type / scroll / wait / finished
+```
+
+#### 鍧愭爣鏍煎紡澶氬吋瀹?
+鏀寔 4 绉嶅潗鏍囨牸寮忥細
+- `<point>x y</point>`锛圲I-TARS 鏍囧噯锛?- `<point>x,y</point>`锛堥€楀彿鍒嗛殧锛?- `<|box_start|>(x,y)<|box_end|>`锛坆ox 鏍煎紡锛?- `(x, y)` / `(x, y, w, h)`锛堟櫘閫氭嫭鍙凤級
+
+#### FailSafe 绱ф€ュ仠姝?
+榧犳爣绉诲埌灞忓箷宸︿笂瑙掕Е鍙?`pyautogui.FailSafeException`锛岀珛鍗冲仠姝㈠悗缁姩浣溿€?
+### 12.8 闊充箰宸ュ叿锛坢usic_tools.py锛?
+**鏂囦欢**锛歚legacy/backend/mcp/music_tools.py`锛?188 琛岋級
+
+| 宸ュ叿鍚?| 鍙傛暟 | 浣滅敤 |
+|--------|------|------|
+| `search_music` | `keyword`, `source` | 鎼滅储姝屾洸锛堝骞冲彴鑱氬悎锛?|
+| `play_music` | `keyword` / `song_id`+`source`+`name`+`artist` | 鎾斁姝屾洸 |
+| `stop_music` | 锛堟棤锛?| 鍋滄鎾斁 |
+| `pause_music` | 锛堟棤锛?| 鏆傚仠鎾斁 |
+| `resume_music` | 锛堟棤锛?| 缁х画鎾斁 |
+| `seek_music` | `time` | 璺宠浆鍒版寚瀹氭椂闂?|
+| `play_next` | 锛堟棤锛?| 涓嬩竴棣?|
+| `play_prev` | 锛堟棤锛?| 涓婁竴棣?|
+| `create_playlist` | `name` | 鍒涘缓姝屽崟 |
+| `list_playlists` | 锛堟棤锛?| 鍒楀嚭鎵€鏈夋瓕鍗?|
+| `add_to_playlist` | `playlist_id`, `song_id`, `source`, `name`, `artist`, `duration` | 娣诲姞鍒版瓕鍗?|
+| `list_playlist_songs` | `playlist_id` | 鍒楀嚭姝屽崟姝屾洸 |
+| `set_play_mode` | `mode` (sequence/single/list) | 璁剧疆鎾斁妯″紡 |
+| `get_play_status` | 锛堟棤锛?| 鑾峰彇鎾斁鐘舵€?|
+
+#### 鍙屾湇鍔℃灦鏋?
+```python
+MUSIC_GO_API = "http://127.0.0.1:9090/music"      # Go 鍚庣锛堟悳绱?涓嬭浇/姝屽崟锛?MUSIC_CONTROL_API = "http://127.0.0.1:9091"        # Electron 鎾斁鎺у埗锛圛PC 杞彂锛?```
+
+### 12.9 鎼滅储宸ュ叿锛坰earch_tools.py锛?
+**鏂囦欢**锛歚legacy/backend/mcp/search_tools.py`锛?13 琛岋級
+
+| 宸ュ叿鍚?| 鍙傛暟 | 浣滅敤 |
+|--------|------|------|
+| `web_search` | `query`, `categories`, `language`, `time_range`, `max_results` | SearXNG 鍏冩悳绱?|
+
+**娉ㄦ剰**锛歚web_search` 宸茶縼绉诲埌鏈嶅姟鍣ㄧ锛岀敱鏈嶅姟鍣ㄧ殑 `/chat/action` tool_executor 鏈湴澶勭悊锛屼笉閫氳繃 WebSocket 鍥炶皟鍒板鎴风銆?
+### 12.10 鏂囨。瑙ｆ瀽锛坉ocument_parser.py锛?
+**鏂囦欢**锛歚legacy/backend/mcp/document_parser.py`锛?13 琛岋級
+
+浣滀负澶栭儴鍏ュ彛琚?`file_tools.py` 浠ュ瓙杩涚▼鏂瑰紡璋冪敤锛岃繍琛屽湪鎷ユ湁 docling/MinerU 渚濊禆鐨?Python 瑙ｉ噴鍣ㄤ腑銆?
+#### 瑙ｆ瀽 fallback 閾?
+```
+1. MinerU锛圙PU 鍔犻€燂紝PDF/DOCX/PPTX 绛夛級
+2. docling锛圥ython API锛?3. 杞婚噺绾?fallback锛堟寜鏂囦欢绫诲瀷锛夛細
+   - .docx 鈫?python-docx
+   - .pdf 鈫?pypdfium2 鈫?pdfplumber
+   - .pptx 鈫?python-pptx
+   - .xlsx 鈫?openpyxl
+```
+
+### 12.11 宸ュ叿鎬绘暟缁熻
+
+| 宸ュ叿闆?| 鏁伴噺 | 璇存槑 |
+|--------|------|------|
+| 鏍稿績宸ュ叿 | 3 | screenshot, execute_action, execute_command |
+| OpenClaw 宸ュ叿 | 1 | openclaw_chat |
+| Claude Code 宸ュ叿 | 6 | claude_create_session, claude_send_message, ... |
+| 鏂囦欢鎿嶄綔宸ュ叿 | 7 | read_file, list_directory, create_file, edit_file, delete_file, parse_document, office_cli |
+| Browser-Use 宸ュ叿 | 2 | browser_use_run_task, browser_use_quick_extract |
+| 闊充箰宸ュ叿 | 14 | search_music, play_music, ... |
+| load_skill 宸ュ叿 | 1 | 鏈湴澶勭悊锛屼笉缁忚繃 MCP |
+| **鍚堣** | **34** | 瀹㈡埛绔敞鍐岀殑宸ュ叿 |
+
+---
+
+## 13. Skill 鎶€鑳界郴缁?
+### 13.1 姒傝堪
+
+**鏂囦欢**锛歚legacy/backend/skill/skill_loader.py`锛?91 琛岋級
+
+Skill 绯荤粺浣跨敤 Markdown 鏂囦欢鎻忚堪宸ュ叿浣跨敤瑙勫垯锛孡LM 閫氳繃 `load_skill("skill_name")` 宸ュ叿鎸夐渶鍔犺浇鎶€鑳藉唴瀹瑰埌褰撳墠瀵硅瘽涓婁笅鏂囥€?
+### 13.2 鎶€鑳芥枃浠剁洰褰?
+```
+legacy/skill/
+鈹溾攢鈹€ Claude浠ｇ爜鍔╂墜.md
+鈹溾攢鈹€ GUI鎿嶄綔.md
+鈹溾攢鈹€ OpenClaw鍔╂墜.md
+鈹溾攢鈹€ 浠诲姟缂栨帓.md
+鈹溾攢鈹€ 瀛怉gent.md
+鈹溾攢鈹€ 鏂囦欢鎿嶄綔.md
+鈹溾攢鈹€ 娴忚鍣ㄦ搷浣?md
+鈹溾攢鈹€ 缁堢鍛戒护.md
+鈹溾攢鈹€ 鑱旂綉鎼滅储.md
+鈹斺攢鈹€ 闊充箰鎺у埗.md
+```
+
+### 13.3 鎶€鑳芥弿杩版彁鍙?
+4 绾х瓥鐣ユ彁鍙栨妧鑳界畝鐭弿杩帮細
+
+1. YAML frontmatter 涓殑 `description:` 瀛楁
+2. H1 鏍囬鍚庣殑绗竴娈甸潪绌洪潪鏍囬鏂囨湰
+3. 宸ュ叿娓呭崟琛ㄦ牸涓殑宸ュ叿鍚嶅垪琛?4. 鍏滃簳锛氳繑鍥炴枃浠跺悕锛坰tem锛?
+### 13.4 璺緞绌胯秺闃叉姢
+
+```python
+def load_skill(name: str) -> Optional[str]:
+    """鍔犺浇鎶€鑳芥枃浠跺畬鏁村唴瀹?""
+    safe_name = Path(name).name  # 闃叉璺緞绌胯秺
+    skill_path = skill_dir / f"{safe_name}.md"
+
+    if not skill_path.exists():
+        # 澶у皬鍐欎笉鏁忔劅鍥為€€
+        for f in skill_dir.glob("*.md"):
+            if f.stem.lower() == safe_name.lower():
+                return f.read_text(encoding="utf-8")
+        return None
+
+    return skill_path.read_text(encoding="utf-8")
+```
+
+### 13.5 涓ょ骇缂撳瓨
+
+- `_skill_desc_cache`锛氭妧鑳芥弿杩扮紦瀛橈紙閬垮厤姣忔閲嶈鏂囦欢锛?- `_skill_list_cache`锛氭妧鑳藉垪琛ㄦ枃鏈紦瀛橈紙閬垮厤姣忔鎵弿鐩綍锛?
+### 13.6 绯荤粺鎻愮ず璇嶅姞杞?
+**鏂囦欢**锛歚legacy/backend/prompts/system_prompt.py`锛?0 琛岋級
+
+绯荤粺鎻愮ず璇嶅洓娈靛紡鎷兼帴锛?
+```
+1. 瀵硅瘽鎸囦护鍓嶇紑锛氱嫄濞樺コ浠嗕汉璁?+ 鎶€鑳芥満鍒惰鏄?2. IDENTITY.md锛堣韩浠借瀹氾紝蹇呴』瀛樺湪锛?3. NOTES.md锛堣鍒欑瑪璁帮紝鍙€夛級
+4. 鑷姩鐢熸垚鐨勬妧鑳藉垪琛紙浠?skill/ 鐩綍鎵弿锛?```
+
+#### 鎶€鑳芥満鍒惰鏄?
+```
+- 涓讳汉瑕佹眰鎿嶄綔鐢佃剳 鈫?鍔犺浇鐩稿叧妗岄潰鎿嶄綔鎶€鑳?- 鏅€氳亰澶?闂€?鎯呮劅浜ゆ祦/鐭ヨ瘑闂瓟 鈫?涓嶉渶瑕佸姞杞芥妧鑳?- 涓嶈鍑蹇嗕娇鐢ㄥ伐鍏凤紝蹇呴』鍏堝姞杞藉搴旀妧鑳?- 鍚屼竴涓妧鑳藉湪鍚屼竴杞璇濅腑鍙渶鍔犺浇涓€娆?```
+
+#### 缂撳瓨涓庣儹閲嶈浇
+
+```python
+_system_prompt_cache: str | None = None
+
+def get_system_prompt() -> str:
+    global _system_prompt_cache
+    if _system_prompt_cache is None:
+        _system_prompt_cache = load_system_prompt()
+    return _system_prompt_cache
+
+def reload_system_prompt() -> str:
+    global _system_prompt_cache
+    _system_prompt_cache = None
+    reload_skill_list()  # 鍚屾椂鍒锋柊鎶€鑳藉垪琛ㄧ紦瀛?    return get_system_prompt()
 ```
 
 ---
 
-## 12. 记忆系统
+## 14. 璁板繂绯荤粺锛堝鎴风锛?
+### 14.1 姒傝堪
 
-### 12.1 客户端记忆（`legacy/backend/memory/`，4 文件）
+瀹㈡埛绔蹇嗙郴缁熷熀浜?ChromaDB + BAAI/bge-m3 鍚戦噺鏁版嵁搴擄紝鎻愪緵闀挎湡璁板繂鐨勫瓨鍌ㄣ€佹绱㈠拰鍚屾鑳藉姏銆?
+### 14.2 MemoryManager
 
-#### 12.1.1 MemoryManager（`memory_manager.py`）
+**鏂囦欢**锛歚legacy/backend/memory/memory_manager.py`锛?97 琛岋級
 
 ```python
 class MemoryManager:
-    """本地记忆管理器（单例）"""
+    """璁板繂绠＄悊鍣ㄥ崟渚嬶紙鍙岄噸妫€鏌ラ攣锛?""
 
-    def __init__(self):
-        self._vector_store = VectorStore()
-        self._embedding = EmbeddingHelper()
+    def search_relevant(self, query: str, top_k: int = None) -> List[Dict]:
+        """妫€绱㈢浉鍏宠蹇嗗苟鎸夌被鍨嬪姞鏉冩帓搴?""
+        results = vector_store.query(query_text=query, top_k=top_k)
+        weights = config.memory.type_weights
+        for m in results:
+            m["weighted_score"] = m["similarity"] * weights.get(m["type"], 1.0)
+        results.sort(key=lambda x: x["weighted_score"], reverse=True)
+        return results
 
-    async def search_relevant(self, query: str, top_k: int = 5) -> list:
-        """检索相关记忆"""
-        embedding = await self._embedding.embed(query)
-        results = self._vector_store.query(embedding, top_k=top_k)
-        # 按类型加权排序
-        return sorted(results, key=lambda r: r.score * type_weights[r.metadata["type"]], reverse=True)
+    def format_memories_for_context(self, memories: List[Dict]) -> str:
+        """鎶婃绱㈠埌鐨勮蹇嗘牸寮忓寲涓?system prompt 娉ㄥ叆鏂囨湰銆?""
+        if not memories:
+            return ""
+        lines = ["[闀挎湡璁板繂] 浠ヤ笅鏄笌浣犵浉鍏崇殑鍘嗗彶璁板繂锛屼緵浣犲弬鑰冿細"]
+        for m in memories[:10]:  # 鏈€澶氭敞鍏?10 鏉★紝閬垮厤涓婁笅鏂囪繃闀?            mem_type = m.get("type", "unknown")
+            content = m.get("content", "")[:200]
+            score = m.get("weighted_score", 0)
+            lines.append(f"  - [{mem_type}] {content} (鐩稿叧搴? {score:.2f})")
+        return "\n".join(lines)
 
-    def format_memories_for_context(self, memories: list, max_tokens: int = 1500) -> str:
-        """格式化记忆为上下文文本"""
-        ...
-
-    async def extract_and_store(self, conversation: list):
-        """从对话中提取记忆并存储
-
-        1. 调用 LLM 提取记忆要点（semantic/episodic）
-        2. 生成 embedding
-        3. 去重检查（cosine > 0.85）
-        4. 写入 ChromaDB
-        5. 异步同步到服务器
-        """
-        ...
-
-memory_manager = MemoryManager()
+    def get_memory_context(self, query: str) -> str:
+        """瀵瑰鏆撮湶鐨勬帴鍙ｏ細妫€绱?+ 鏍煎紡鍖栵紝渚?LLM 瀹㈡埛绔皟鐢ㄣ€?""
+        if not config.memory.enabled:
+            return ""
+        try:
+            memories = self.search_relevant(query, top_k=config.memory.top_k)
+            return self.format_memories_for_context(memories)
+        except Exception as e:
+            logger.warning(f"[Memory] 妫€绱㈠け璐ワ紝闄嶇骇涓虹┖涓婁笅鏂? {type(e).__name__}: {e}")
+            return ""
 ```
 
-#### 12.1.2 VectorStore（`vector_store.py`）
+**鍏抽敭鏂规硶璇存槑**锛?
+| 鏂规硶 | 鍔熻兘 | 澶囨敞 |
+|------|------|------|
+| `search_relevant(query, top_k)` | 妫€绱?+ 鎸夌被鍨嬪姞鏉冩帓搴?| 鏉冮噸鏉ヨ嚜 `config.memory.type_weights` |
+| `format_memories_for_context(memories)` | 鏍煎紡鍖栦负 system 娉ㄥ叆鏂囨湰 | 鏈€澶?10 鏉★紝姣忔潯鎴?200 瀛楃 |
+| `get_memory_context(query)` | 妫€绱?+ 鏍煎紡鍖栵紙瀵瑰鎺ュ彛锛?| 澶辫触鏃堕檷绾ц繑鍥炵┖瀛楃涓?|
+
+### 14.3 VectorStore锛圕hromaDB 鍚戦噺瀛樺偍锛?
+**鏂囦欢**锛歚legacy/backend/memory/vector_store.py`锛?04 琛岋級
 
 ```python
 class VectorStore:
-    """ChromaDB 向量存储（cosine 距离）"""
+    """ChromaDB 鍚戦噺瀛樺偍灏佽"""
 
     def __init__(self):
-        self._client = chromadb.PersistentClient(path=str(DB_DIR))
-        self._collection = self._client.get_or_create_collection(
-            name="memories",
-            metadata={"hnsw:space": "cosine"}
-        )
+        self._client = None       # ChromaDB 鎸佷箙鍖栧鎴风
+        self._collection = None   # 榛樿 collection
+        self._embedding = None    # EmbeddingHelper 瀹炰緥
 
-    def add(self, embedding, metadata, document, memory_id): ...
-    def query(self, embedding, top_k=5): ...
-    def find_similar(self, embedding, threshold=0.85): ...
-    def count(self) -> int: ...
-    def get_all(self) -> list: ...
-    def delete_all(self): ...
+    def _ensure_initialized(self):
+        """寤惰繜鍒濆鍖栵紙棣栨鏌ヨ鏃跺姞杞斤級"""
+        if self._client is None:
+            persist_dir = backend_dir / "data" / "chromadb"
+            self._client = chromadb.PersistentClient(path=str(persist_dir))
+            self._collection = self._client.get_or_create_collection(
+                name="crowl_memories",
+                metadata={"hnsw:space": "cosine"}
+            )
+            self._embedding = get_embedding_helper()
+
+    def add(self, texts: List[str], metadatas: List[Dict], ids: List[str]):
+        """鎵归噺鎻掑叆璁板繂鍚戦噺"""
+        self._ensure_initialized()
+        embeddings = self._embedding.embed_texts(texts)
+        self._collection.add(embeddings=embeddings, documents=texts,
+                             metadatas=metadatas, ids=ids)
+
+    def query(self, query_text: str, top_k: int = 5) -> List[Dict]:
+        """鐩镐技搴︽绱?""
+        self._ensure_initialized()
+        query_embedding = self._embedding.embed_text(query_text)
+        results = self._collection.query(
+            query_embeddings=[query_embedding],
+            n_results=top_k,
+            include=["documents", "metadatas", "distances"]
+        )
+        # 杞崲涓虹粺涓€鏍煎紡锛宻imilarity = 1 - distance锛坈osine锛?        ...
 ```
 
-#### 12.1.3 EmbeddingHelper（`embedding_helper.py`）
+**鍏抽敭鍙傛暟**锛?
+- 鎸佷箙鍖栫洰褰曪細`backend/data/chromadb/`
+- Collection 鍚嶇О锛歚crowl_memories`
+- 璺濈搴﹂噺锛歚cosine`锛圚NSW 绱㈠紩锛?- 宓屽叆缁村害锛?024锛圔AAI/bge-m3锛?- `similarity = 1.0 - distance`锛堜綑寮﹁窛绂昏浆鐩镐技搴︼級
+
+### 14.4 EmbeddingHelper锛圔AAI/bge-m3 宓屽叆锛?
+**鏂囦欢**锛歚legacy/backend/memory/embedding_helper.py`锛?52 琛岋級
 
 ```python
 class EmbeddingHelper:
-    """嵌入模型加载（三级 fallback）
-
-    1. 本地路径 (data/embedding_model/)
-    2. HF 镜像站 (hf-mirror.com)
-    3. bge-small-zh-v1.5（小模型兜底）
-    """
+    """BAAI/bge-m3 宓屽叆妯″瀷灏佽锛?024 缁达紝澶氳瑷€锛?""
 
     def __init__(self):
         self._model = None
-        self._lock = threading.Lock()
+        self._dim = 1024
 
-    async def embed(self, text: str) -> np.ndarray:
-        """生成 1024 维 embedding"""
+    def _ensure_model(self):
         if self._model is None:
-            await self._load_model()
-        return self._model.encode(text, normalize_embeddings=True)
+            # HF 闀滃儚棰勮缃紙鍥藉唴鍙嬪ソ锛?            os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
+            from FlagEmbedding import BGEM3FlagModel
+            model_path = backend_dir / "data" / "embedding_model"
+            self._model = BGEM3FlagModel(
+                str(model_path),
+                use_fp16=True,
+                trust_remote_code=True
+            )
 
-    async def _load_model(self):
-        with self._lock:
-            if self._model is not None:
-                return
-            # 尝试三级加载
-            for path in [LOCAL_DIR, f"mirror:{MODEL_NAME}"] + FALLBACKS:
-                try:
-                    self._model = SentenceTransformer(path)
-                    return
-                except Exception:
-                    continue
-            raise RuntimeError("嵌入模型加载失败")
+    def embed_text(self, text: str) -> List[float]:
+        """鍗曟枃鏈祵鍏?""
+        self._ensure_model()
+        embedding = self._model.encode(text, return_dense=True)["dense_vecs"]
+        return embedding.tolist()
+
+    def embed_texts(self, texts: List[str]) -> List[List[float]]:
+        """鎵归噺鏂囨湰宓屽叆"""
+        self._ensure_model()
+        embeddings = self._model.encode(texts, return_dense=True)["dense_vecs"]
+        return embeddings.tolist()
 ```
 
-#### 12.1.4 SyncClient（`sync_client.py`）
+**鍏抽敭鍙傛暟**锛?
+- 妯″瀷锛歚BAAI/bge-m3`锛?024 缁达紝鏀寔 100+ 璇█锛宒ense/sparse/colbert锛?- 鏈湴璺緞锛歚backend/data/embedding_model/`锛坔f-mirror.com 涓嬭浇锛屾帓闄?ONNX 鏉冮噸锛?- `use_fp16=True`锛堝崐绮惧害鎺ㄧ悊锛岃妭鐪佸唴瀛橈級
+- `trust_remote_code=True`锛坆ge 绯诲垪蹇呴渶锛?- 鎵归噺缂栫爜鏃惰嚜鍔ㄥ垎鎵癸紙batch_size=12锛?
+### 14.5 璁板繂鎻愬彇涓庡悓姝?
+瀹㈡埛绔湪姣忚疆瀵硅瘽缁撴潫鍚庯紝鍚庡彴绾跨▼寮傛瑙﹀彂璁板繂鎻愬彇锛堜笉闃诲涓绘祦绋嬶級銆傛彁鍙栨祦绋嬶細
 
-```python
-class SyncClient:
-    """同步记忆到服务器"""
+1. 鏋勯€?LLM 璋冪敤鍣紙璺熼殢褰撳墠娲昏穬鍚庣锛氳繙绋嬪彲鐢ㄦ椂鐢ㄨ繙绋嬶紝鍚﹀垯鏈湴鍏滃簳锛?2. 璋冪敤 `memory_manager.extract_memories(user_message, assistant_reply)`
+3. 鎻愬彇鍑虹殑璁板繂缁忓幓閲嶅悗鍐欏叆 ChromaDB
+4. 澶辫触鏃朵粎鎵撳嵃璀﹀憡锛屼笉褰卞搷瀵硅瘽
 
-    async def sync_memories_to_remote(self, memories: list):
-        """POST /memory/sync"""
-        ...
+**璁板繂绫诲瀷鏉冮噸**锛坄config.memory.type_weights`锛夛細
 
-    async def fetch_remote_memories(self, device_id: str) -> list:
-        """GET /memory/list"""
-        ...
-```
+| 绫诲瀷 | 鏉冮噸 | 璇存槑 |
+|------|------|------|
+| semantic | 1.0 | 浜嬪疄鎬ц蹇嗭紙鍋忓ソ銆佽韩浠姐€佷範鎯級 |
+| episodic | 0.8 | 浜嬩欢鎬ц蹇嗭紙瀵硅瘽涓彂鐢熺殑浜嬶級 |
+| summary | 0.6 | 鎽樿鎬ц蹇嗭紙瀵硅瘽鎬荤粨锛?|
 
-### 12.2 服务器记忆
-
-服务器端 ChromaDB 作为主存储，客户端是本地副本。服务器额外维护 `memory_metadata` 表（PostgreSQL）用于元数据查询。
-
-### 12.3 三类记忆
-
-| 类型 | 权重 | 来源 | 用途 |
-|------|------|------|------|
-| `semantic` | 1.2 | LLM 提取的事实/偏好 | 长期知识（"用户喜欢猫"） |
-| `episodic` | 1.0 | 对话事件 | 事件记录（"昨天帮用户写了报告"） |
-| `summary` | 0.8 | 周期性总结 | 历史摘要（节省上下文） |
-
-### 12.4 去重
-
-新增记忆前，先查询 cosine 相似度：
-
-```python
-def is_duplicate(new_embedding, threshold=0.85) -> bool:
-    similar = vector_store.find_similar(new_embedding, threshold)
-    return len(similar) > 0
-```
-
-### 12.5 数据库表结构汇总
-
-| 表名 | 主要字段 | 索引 | 用途 |
-|------|---------|------|------|
-| `devices` | device_id (PK), name, created_at, last_seen | — | 设备注册 |
-| `chat_history` | id (PK), device_id, role, content, images, thinking, tool_calls | (device_id, created_at) | 对话历史 |
-| `user_settings` | device_id (PK), settings (JSONB), updated_at | — | 用户设置 |
-| `token_usage` | id (PK), device_id, model, prompt_tokens, completion_tokens | — | Token 计量 |
-| `audit_logs` | id (PK), case_id, action, detail (JSONB), created_at | — | 审计日志 |
-| `memory_metadata` | id (PK), device_id, memory_id, memory_type, content_preview | UNIQUE(device_id, memory_id) | 记忆元数据 |
+### 14.6 涓婁笅鏂囧帇缂╀笌璁板繂鐨勫崗鍚?
+褰撳璇濆巻鍙茶繃闀挎椂锛宍_compress_messages` 浼氬厛鍘嬬缉 tool 缁撴灉鍜屾€濊€冭繃绋嬶紝浣?*璁板繂涓婁笅鏂囦笉浼氳鍘嬬缉**锛堝畠鏄?system prompt 鐨勪竴閮ㄥ垎锛屼繚鎸佸畬鏁达級銆傝繖鏍疯璁＄殑鍘熷洜锛?
+1. 璁板繂宸茬粡杩囨绱㈢瓫閫夛紝鍙湁 top_k 鏉★紙榛樿 5 鏉★級
+2. 姣忔潯璁板繂鎴柇涓?200 瀛楃锛屾€婚暱搴﹀彲鎺?3. 璁板繂鏄珮瀵嗗害淇℃伅锛屽帇缂╀細涓㈠け鍏抽敭浜嬪疄
 
 ---
 
-## 13. 部署架构
+## 15. 闊抽涓庤闊崇郴缁?
+### 15.1 妯″潡姒傝
 
-### 13.1 客户端部署（Windows）
+**鐩綍**锛歚legacy/backend/audio/`
 
-#### 13.1.1 目录结构
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `__init__.py` | 1 | 鍖呭垵濮嬪寲 |
+| `player.py` | 37 | 闊抽鎾斁鍣紙sounddevice + soundfile锛?|
+| `recorder.py` | 57 | 楹﹀厠椋庡綍闊冲櫒锛坰ounddevice锛?|
 
-```
-legacy/
-  ├─ DesktopPetLauncher.exe        # 启动器
-  ├─ main.js                       # Electron 主进程
-  ├─ renderer.html / renderer.js   # 渲染窗口
-  ├─ chat.html / chat.js           # 聊天窗口
-  ├─ settings.html / settings.js   # 设置窗口
-  ├─ intro.html / intro.js         # 介绍窗口
-  ├─ monitor.html / monitor.js     # 监控窗口
-  ├─ cloud-drive.html              # 网盘窗口
-  ├─ package.json                  # Electron 依赖
-  ├─ backend/                      # Python 后端
-  │   ├─ main.py
-  │   ├─ proxy.py
-  │   ├─ mcp_ws_client.py
-  │   ├─ ue_bridge.py
-  │   ├─ config.py
-  │   ├─ llm/
-  │   ├─ mcp/
-  │   ├─ memory/
-  │   ├─ safety/
-  │   ├─ wake_word/
-  │   ├─ stats/
-  │   ├─ metrics/
-  │   ├─ monitoring/
-  │   └─ data/                     # 本地数据
-  │       ├─ whisper_model/
-  │       ├─ embedding_model/
-  │       ├─ memory_db/            # ChromaDB
-  │       └─ runtime_settings.json
-  ├─ frontend/                     # 前端公共资源
-  │   ├─ styles.css
-  │   ├─ titlebar.css / titlebar.js
-  │   ├─ click-sound.js
-  │   └─ assets/
-  ├─ skill/                        # 技能模板
-  ├─ launcher/                     # 启动器源码
-  │   ├─ launcher.cpp
-  │   └─ build.ps1
-  ├─ ue_project/                   # UE5 项目（可选）
-  │   └─ Dist/DesktopPet.exe
-  └─ logs/                         # 日志目录
-```
+### 15.2 AudioPlayer
 
-#### 13.1.2 启动顺序
-
-1. 用户双击 `DesktopPetLauncher.exe`
-2. 单实例检查（互斥量）
-3. `StartAll()`:
-   - 清理残留进程（5%）
-   - 查找 Python（10%）
-   - 启动 SearXNG（20%，可选）
-   - 启动 LM Studio（30%，可选）
-   - 启动 Python 后端（40%）
-   - 等待端口就绪（50%）
-   - 启动 Electron 渲染窗口（80%）
-   - 完成（100%）
-
-#### 13.1.3 Electron 启动
-
-```bash
-electron legacy/ --no-sandbox
-```
-
-Electron 加载 `legacy/package.json` 中的 `main: "main.js"`。
-
-### 13.2 服务器部署（Linux）
-
-#### 13.2.1 部署脚本（`legacy/server/deploy.py`，1008 行）
+**鏂囦欢**锛歚legacy/backend/audio/player.py`锛?7 琛岋級
 
 ```python
-class Deployer:
-    """SSH 管道并行部署"""
+class AudioPlayer:
+    """闊抽鎾斁鍣紝鍩轰簬 sounddevice + soundfile"""
 
-    def __init__(self, host, user, key_path):
-        self.ssh = paramiko.SSHClient()
-        self.ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        self.ssh.connect(host, username=user, key_filename=key_path)
-        self._sftp = self.ssh.open_sftp()
+    def __init__(self):
+        self.playing: bool = False
 
-    async def deploy(self, on_progress=None):
-        """完整部署流程"""
-        # 1. 上传项目文件（16 并发）
-        await self._upload_files(on_progress)
-        # 2. 安装系统依赖
-        await self._install_system_deps()
-        # 3. 创建 Python venv
-        await self._create_venv()
-        # 4. 安装 Python 依赖（分两批）
-        await self._install_python_deps()
-        # 5. 初始化 PostgreSQL
-        await self._init_database()
-        # 6. 上传 SENTINEL 部署文件
-        await self._upload_sentinel_deploy()
-        # 7. 启动 SENTINEL Docker 全栈（非致命）
-        await self._start_sentinel_stack()
-        # 8. 启动 systemd 服务
-        await self._start_systemd()
-        # 9. 健康检查
-        await self._health_check()
+    def play(self, audio_data: np.ndarray, sample_rate: int = 24000,
+             blocking: bool = True):
+        """鎾斁 numpy 鏁扮粍闊抽銆?        - sample_rate 榛樿 24000锛堜笌 ChatTTS 杈撳嚭涓€鑷达級
+        - 鑷姩杞负 float32
+        - blocking=True 鏃?sd.wait() 绛夊緟瀹屾垚
+        """
+        if audio_data.dtype != np.float32:
+            audio_data = audio_data.astype(np.float32)
+        self.playing = True
+        sd.play(audio_data, sample_rate)
+        if blocking:
+            sd.wait()
+        self.playing = False
+
+    def play_file(self, file_path: str, blocking: bool = True):
+        """鎾斁闊抽鏂囦欢锛堥€氳繃 soundfile 璇诲彇锛?""
+        data, sr = sf.read(file_path, dtype=np.float32)
+        self.play(data, sr, blocking)
+
+    def stop(self):
+        """绔嬪嵆鍋滄鎾斁"""
+        sd.stop()
+        self.playing = False
+
+# 鍏ㄥ眬鍗曚緥
+player = AudioPlayer()
 ```
 
-#### 13.2.2 16 并发上传
+**鍏抽敭璁捐**锛?
+- 榛樿閲囨牱鐜?**24000 Hz**锛堜笌 ChatTTS 杈撳嚭涓€鑷达紝鏃犻渶閲嶉噰鏍凤級
+- `blocking=True` 鍚屾鎾斁锛圱TS 鍚堟垚鍚庣瓑寰呮挱鏀惧畬鎴愭墠杩斿洖锛?- 鏃犵嫭绔嬮煶閲忔帶鍒讹紙渚濊禆绯荤粺闊抽噺锛?- `click_button.ogg` 绛夐煶鏁堢敱鍓嶇锛圗lectron锛夌洿鎺ヨ皟鐢?assets 璧勬簮锛屼笉缁忚繃鍚庣
+
+### 15.3 AudioRecorder
+
+**鏂囦欢**锛歚legacy/backend/audio/recorder.py`锛?7 琛岋級
 
 ```python
-async def _upload_files(self, on_progress):
-    """16 并发 SSH 管道上传
+class AudioRecorder:
+    """楹﹀厠椋庡綍闊冲櫒"""
 
-    - 小文件：单次 SFTP put
-    - 大文件（如模型）：分块上传，16 个并发 SSH 通道
-    """
-    files = self._collect_files()
-    # 按大小排序，大文件优先分块
-    large_files = [f for f in files if f.size > 100 * 1024 * 1024]
-    small_files = [f for f in files if f.size <= 100 * 1024 * 1024]
+    def __init__(self, sample_rate: int = 16000, channels: int = 1):
+        self.sample_rate = config.sample_rate  # 16000
+        self.channels = config.channels        # 1锛堝崟澹伴亾锛?
+    def record(self, duration: float = 10.0) -> np.ndarray:
+        """鍚屾褰曞埗鎸囧畾鏃堕暱鐨勯煶棰?""
+        frames = int(duration * self.sample_rate)
+        audio = sd.rec(frames, samplerate=self.sample_rate,
+                       channels=self.channels, dtype="float32")
+        sd.wait()
+        return audio
 
-    # 小文件串行上传
-    for f in small_files:
-        self._sftp.put(f.local, f.remote)
+    def record_to_file(self, output_path: str, duration: float = 10.0) -> str:
+        """褰曞埗骞朵繚瀛樺埌鏂囦欢"""
+        audio = self.record(duration)
+        Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+        sf.write(output_path, audio, self.sample_rate)
+        return output_path
 
-    # 大文件 16 并发分块上传
-    for f in large_files:
-        await self._upload_large_file(f, concurrency=16, on_progress=on_progress)
+    def stop(self):
+        sd.stop()
 
-async def _upload_large_file(self, file, concurrency=16, on_progress=None):
-    """分块上传大文件
-
-    1. 远程创建目标文件
-    2. 将文件分成 N 块（每块约 10MB）
-    3. 启动 16 个 SSH 通道，每个通道上传一块
-    4. 使用 asyncio.Semaphore 控制并发
-    """
-    chunks = self._split_file(file, chunk_size=10*1024*1024)
-    sem = asyncio.Semaphore(concurrency)
-
-    async def upload_chunk(chunk):
-        async with sem:
-            # 打开新的 SFTP 通道
-            with self._open_sftp_channel() as sftp:
-                with sftp.file(file.remote, 'r+b') as f:
-                    f.seek(chunk.offset)
-                    f.write(chunk.data)
-
-    await asyncio.gather(*[upload_chunk(c) for c in chunks])
+# 鍏ㄥ眬鍗曚緥
+recorder = AudioRecorder(sample_rate=config.sample_rate, channels=config.channels)
 ```
 
-#### 13.2.3 Python 依赖分两批安装
+**鍏抽敭鍙傛暟**锛?
+| 鍙傛暟 | 鍊?| 璇存槑 |
+|------|-----|------|
+| `sample_rate` | 16000 | Whisper STT 瑕佹眰鐨勯噰鏍风巼 |
+| `channels` | 1 | 鍗曞０閬擄紙璇煶璇嗗埆鏃犻渶绔嬩綋澹帮級 |
+| `dtype` | float32 | sounddevice 鍐呴儴鏍煎紡 |
 
-```python
-async def _install_python_deps(self):
-    """分两批安装（核心 + SENTINEL 高级）"""
-    # 第 1 批：核心依赖（必装）
-    await self._run(f"cd {REMOTE_DIR} && "
-                    f"venv/bin/pip install -r requirements-core.txt")
-
-    # 第 2 批：SENTINEL 高级依赖（非致命，失败降级）
-    try:
-        await self._run(f"cd {REMOTE_DIR} && "
-                        f"venv/bin/pip install -r requirements-sentinel.txt")
-    except Exception as e:
-        logger.warning(f"SENTINEL 依赖安装失败（降级运行）: {e}")
-```
-
-#### 13.2.4 Docker 全栈
-
-```python
-async def _start_sentinel_stack(self):
-    """启动 SENTINEL Docker 全栈（非致命）
-
-    使用 docker-compose 启动:
-    - PostgreSQL
-    - Redis
-    - Neo4j
-    - CompreFace
-    - SpiderFoot
-    - FlareSolverr
-    """
-    try:
-        await self._run(f"cd {REMOTE_DIR}/sentinel_deploy && "
-                        f"bash bootstrap.sh")
-        # 服务验证
-        for service in ["postgres", "redis", "neo4j"]:
-            await self._wait_for_service(service, timeout=60)
-    except Exception as e:
-        logger.warning(f"SENTINEL Docker 全栈启动失败: {e}")
-```
-
-### 13.3 systemd 服务
-
-服务器主后端通过 systemd 管理：
-
-```ini
-# /etc/systemd/system/petai.service
-[Unit]
-Description=Crowl Pet AI Server
-After=network.target
-
-[Service]
-Type=simple
-User=petai
-WorkingDirectory=/opt/petai
-ExecStart=/opt/petai/venv/bin/uvicorn backend.main:app --host XXX.XX.XX.XX --port 9000
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-### 13.4 服务器端目录结构
+### 15.4 闊抽閾捐矾鎬昏
 
 ```
-/opt/petai/
-  ├─ venv/                         # Python 虚拟环境
-  ├─ backend/
-  │   ├─ main.py
-  │   ├─ config.py
-  │   ├─ auth/
-  │   ├─ chat/
-  │   ├─ llm/
-  │   ├─ mcp_proxy/
-  │   ├─ memory/
-  │   ├─ sentinel/
-  │   ├─ storage/
-  │   │   ├─ postgres.py
-  │   │   └─ schema.sql
-  │   └─ model_manager.py
-  ├─ data/
-  │   ├─ chroma/                   # ChromaDB
-  │   ├─ postgres/                 # PostgreSQL 数据
-  │   └─ logs/
-  ├─ sentinel_deploy/              # SENTINEL Docker 部署
-  │   ├─ docker-compose.yml
-  │   ├─ bootstrap.sh
-  │   ├─ init_db.sql
-  │   ├─ remote_install.sh
-  │   └─ frontend/                 # SENTINEL Web UI
-  │       └─ dist/
-  ├─ requirements-core.txt
-  ├─ requirements-sentinel.txt
-  └─ petai.service                 # systemd 配置
+楹﹀厠椋庤緭鍏?                             闊抽杈撳嚭
+鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€                            鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+16kHz / 鍗曞０閬?/ float32                24kHz / 鍗曞０閬?/ float32
+     鈹?                                     鈻?     鈻?                                     鈹?鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?                       鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?鈹?AudioRecorder鈹? 鈫?鍞ら啋璇?鍛戒护褰曢煶       鈹?AudioPlayer鈹?鈫?TTS 鍚堟垚/闊虫晥鎾斁
+鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹攢鈹€鈹€鈹€鈹€鈹€鈹?                       鈹斺攢鈹€鈹€鈹€鈹攢鈹€鈹€鈹€鈹€鈹?       鈹?                                   鈹?       鈻?                                   鈹?鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?                            鈹?鈹?WakeWordDetector (VAD 鍒嗘)                鈹?鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹攢鈹€鈹€鈹€鈹€鈹€鈹?                            鈹?       鈹?                                   鈹?       鈻?                                   鈹?鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?                            鈹?鈹?WhisperSTT   鈹? 鈫?faster-whisper          鈹?鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹攢鈹€鈹€鈹€鈹€鈹€鈹?                            鈹?       鈹?                                   鈹?       鈻?                                   鈹?   鏂囨湰 鈫?LLM 鈫?鍥炲鏂囨湰 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈻?ChatTTSEngine
+                                                 鈹?                                                 鈻?                                           np.ndarray (24kHz)
 ```
 
+### 15.5 闊虫晥绯荤粺
+
+鍓嶇锛圗lectron Renderer锛夌洿鎺ラ€氳繃 HTML5 Audio API 鎾斁闊虫晥锛?
+- **鎸夐挳鐐瑰嚮闊虫晥**锛歚legacy/assets/click_button.ogg`
+  - 鎸変笅鎾斁涓€娆★紝閲婃斁鎾斁涓€娆?  - 闂撮殧 < 0.5s 鏃朵粎鎾斁鎸変笅闊虫晥锛堥伩鍏嶈繛鍑诲櫔闊筹級
+- **绐楀彛鍏抽棴闊虫晥**锛氬叧闂獥鍙ｆ椂鎾斁
+- **MCP 鐘舵€佺伅**锛氭ā鍨嬭皟鐢ㄥ伐鍏锋椂缁胯壊鍛煎惛鍔ㄧ敾锛堥潪闊虫晥锛?
+闊虫晥鐢?`legacy/click-sound.js` 缁熶竴绠＄悊锛屽湪 `index.html`銆乣chat.html`銆乣intro.html`銆乣settings.html`銆乣monitor.html` 涓紩鍏ャ€?
 ---
 
-## 14. 配置系统
+## 16. 鍞ら啋璇嶇郴缁?
+### 16.1 妯″潡姒傝
 
-### 14.1 客户端配置（`legacy/backend/config.py`，292 行，11 个配置类）
+**鐩綍**锛歚legacy/backend/wake_word/`
 
-经源码验证，11 个 Pydantic 配置类：
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `__init__.py` | 11 | 鍖呮枃妗ｅ瓧绗︿覆 |
+| `wake_detector.py` | 406 | 鍞ら啋璇嶆娴嬪櫒锛圴AD + Whisper锛?|
+| `command_recorder.py` | 212 | 鍛戒护褰曢煶鍣紙鍞ら啋鍚庡綍闊筹級 |
 
-| 序号 | 类名 | 字段数 | 用途 |
-|------|------|--------|------|
-| 1 | `RemoteModelConfig` | 11 | 远程 vLLM 配置（host/port/api_key/model/...） |
-| 2 | `LMStudioConfig` | 7 | 本地 LM Studio 配置（fallback） |
-| 3 | `UITarsConfig` | 6 | UI-TARS 桌面操作模型 |
-| 4 | `OllamaConfig` | 4 | Ollama 备用 |
-| 5 | `WhisperConfig` | 6 | faster-whisper STT |
-| 6 | `ChatTTSConfig` | 4 | ChatTTS TTS |
-| 7 | `MemoryConfig` | 9 | 记忆系统 |
-| 8 | `OpenClawConfig` | 8 | OpenClaw Gateway 桥接（WebSocket + CLI 调用） |
-| 9 | `WakeWordConfig` | 14 | 语音唤醒（KWS）+ VAD + 回声抑制 |
-| 10 | `ServerConfig` | 9 | 服务器代理（远程/本地/auto + WS 重连 + UE5） |
-| 11 | `AppConfig` | 14 | 应用总配置（聚合上述子配置 + 路径 + 音频参数） |
+### 16.2 璁捐鐞嗗康
 
-#### 14.1.1 `RemoteModelConfig` 字段详解（远程 vLLM 主后端）
+鍞ら啋璇嶆娴嬮噰鐢?**鏈湴闆跺欢杩?* 鏂规锛?
+1. **WebRTC VAD** 瀹炴椂妫€娴嬭闊虫锛?0ms 甯х骇妫€娴嬶紝闆跺欢杩燂級
+2. **faster-whisper** 璇嗗埆璇煶娈垫枃鏈紙澶嶇敤鍏ㄥ眬 STT 瀹炰緥锛?3. **鍙樹綋鍖归厤**锛氶櫎绮剧‘鍖归厤澶栵紝鏀寔杩戦煶鍙樹綋瀹归敊锛堝"灏忕硦閲?锛?4. **鏅鸿兘鍒囨崲**锛氬璇?鎬濊€?TTS 鎾斁鏃惰嚜鍔ㄦ殏鍋滄娴嬶紝閬垮厤鑷敜閱?5. **鍥炲０鎶戝埗**锛歍TS 缁撴潫鍚庡欢杩熶竴娈垫椂闂存墠鎭㈠妫€娴?
+### 16.3 WakeWordDetector
 
-| 字段 | 类型 | 默认值 | 用途 |
-|------|------|--------|------|
-| `enabled` | bool | `True` | 是否启用远程模型（连不上自动回退 LM Studio） |
-| `host` | str | `XXX.XX.XX.XX` | 远程服务器 IP |
-| `port` | int | `9000` | 远程服务器端口 |
-| `api_key` | str | `vllm-pet-ai` | API Key（Bearer 认证） |
-| `model` | str | `qwen3.6` | 模型标识 |
-| `temperature` | float | `0.7` | 采样温度 |
-| `max_tokens` | int | `2048` | 单次生成最大 tokens |
-| `context_window` | int | `32768` | 模型上下文窗口大小 |
-| `timeout` | float | `300.0` | 请求超时秒数 |
-| `enable_thinking` | bool | `True` | qwen3.x 系列输出 `<think>` 思考过程 |
-| `retry_interval` | float | `30.0` | 重试间隔 |
-| `base_url`（property） | str | `http://XXX.XX.XX.XX:9000/v1` | OpenAI 兼容 API 基础 URL |
-
-#### 14.1.2 `LMStudioConfig` 字段详解（本地 LM Studio 备用）
-
-| 字段 | 类型 | 默认值 | 用途 |
-|------|------|--------|------|
-| `base_url` | str | `http://XXX.XX.XX.XX:12345/v1` | LM Studio OpenAI 兼容 API |
-| `api_key` | str | `lm-studio` | LM Studio 默认 API Key |
-| `model` | str | `qwen3.6@iq4_xs` | LM Studio 中已下载的模型名 |
-| `temperature` | float | `0.7` | 采样温度 |
-| `max_tokens` | int | `2048` | 单次生成最大 tokens |
-| `context_window` | int | `32768` | 模型上下文窗口长度（用于计算占用率） |
-| `timeout` | float | `300.0` | 主模型请求超时（工具调用 + 多模态推理较慢） |
-| `enable_thinking` | bool | `True` | qwen3.x 系列输出 reasoning_content |
-
-#### 14.1.3 `UITarsConfig` 字段详解（UI-TARS 桌面操作模型）
-
-| 字段 | 类型 | 默认值 | 用途 |
-|------|------|--------|------|
-| `base_url` | str | `http://XXX.XX.XX.XX:12345/v1` | 与主模型共享 LM Studio 端口 |
-| `api_key` | str | `lm-studio` | LM Studio API Key |
-| `model` | str | `ui-tars` | LM Studio 中已下载的 UI-TARS 模型名 |
-| `temperature` | float | `0.7` | 采样温度 |
-| `max_tokens` | int | `512` | UI-TARS 输出简短动作即可 |
-| `coordinate_factor` | int | `1000` | 坐标系基准（smart_resize 后尺寸） |
-
-#### 14.1.4 `MemoryConfig` 字段详解（记忆系统）
-
-| 字段 | 类型 | 默认值 | 用途 |
-|------|------|--------|------|
-| `enabled` | bool | `True` | 是否启用记忆系统 |
-| `embedding_model` | str | `BAAI/bge-m3` | 多语言 1024 维（dense/sparse/colbert 三种检索） |
-| `local_model_dir` | str | `embedding_model` | 相对 `backend/data/`，避免联网下载与 SSL 问题 |
-| `db_dir` | str | `memory_db` | ChromaDB 持久化目录（相对 `backend/data/`） |
-| `retrieval_top_k` | int | `5` | 检索 top_k |
-| `max_context_tokens` | int | `1500` | 记忆注入到上下文时的最大 token 预算 |
-| `extract_interval` | int | `1` | 每 N 轮对话后提取一次记忆 |
-| `dedup_threshold` | float | `0.85` | 记忆去重相似度阈值（cosine） |
-| `type_weights` | dict | `{"semantic": 1.2, "episodic": 1.0, "summary": 0.8}` | 记忆类型权重（检索时按类型加权排序） |
-
-#### 14.1.5 `WakeWordConfig` 字段详解（语音唤醒 + VAD）
-
-| 字段 | 类型 | 默认值 | 用途 |
-|------|------|--------|------|
-| `enabled` | bool | `False` | 默认关闭，由前端按需启动 |
-| `wake_word` | str | `Crowl` | 唤醒词 |
-| `wake_word_variants` | list | 7 项 | 发音相近变体（Crowl/Crowl/Crowl/Crowl/Crowl/Crowl等） |
-| `vad_aggressiveness` | int | `3` | WebRTC VAD 激进度（0-3，3 最强） |
-| `vad_frame_ms` | int | `30` | WebRTC VAD 帧长（必须 10/20/30ms） |
-| `min_speech_ms` | int | `300` | 最短语音段，短于此认为是噪声 |
-| `max_speech_ms` | int | `8000` | 最长语音段，超过强制截断 |
-| `silence_ms_to_end` | int | `700` | 静音多少毫秒认为说话结束 |
-| `command_max_ms` | int | `10000` | 唤醒后命令录音最长 10 秒 |
-| `command_silence_ms` | int | `800` | 命令录音静音结束时间 |
-| `echo_suppress_ms` | int | `500` | TTS 播放结束后再等 500ms 才恢复检测 |
-| `wake_whisper_beam_size` | int | `1` | beam_size=1 快速识别 |
-| `wake_whisper_language` | str | `zh` | 限定中文提高速度和准确度 |
-
-#### 14.1.6 `ServerConfig` 字段详解（服务器代理配置）
-
-| 字段 | 类型 | 默认值 | 用途 |
-|------|------|--------|------|
-| `mode` | str | `auto` | 服务器模式：auto（自动选择）、remote（强制远程）、local（强制本地） |
-| `url` | str | `http://XXX.XX.XX.XX:9000` | 远程服务器 URL |
-| `api_key` | str | `vllm-pet-ai` | 服务器访问 API Key |
-| `device_id` | str | `default-device` | 设备 ID（用于服务器端数据隔离） |
-| `timeout` | float | `30.0` | 请求超时秒数 |
-| `ws_reconnect_intervals` | list | `[3, 6, 12, 30, 60]` | WebSocket 重连间隔（指数退避） |
-| `use_ue5` | bool | `False` | 是否启用 UE5 渲染（默认 Three.js） |
-| `ue5_exe_path` | str | `<project_root>/ue_project/Dist/DesktopPet.exe` | UE5 可执行文件路径 |
-
-### 14.2 运行时设置持久化（`runtime_settings.json`）
-
-`config.py` 提供两个函数用于运行时设置的持久化：
+**鏂囦欢**锛歚legacy/backend/wake_word/wake_detector.py`锛?06 琛岋級
 
 ```python
-_SETTINGS_FILE = Path(__file__).parent.parent / "backend" / "data" / "runtime_settings.json"
-_settings_lock = threading.Lock()
+class WakeWordDetector:
+    """鍞ら啋璇嶆娴嬪櫒锛圴AD + Whisper + 鍙樹綋鍖归厤锛?""
 
-def load_runtime_settings():
-    """从文件加载运行时设置（远程模型配置 + 服务器代理配置），覆盖 config 默认值"""
+    def __init__(self, on_wake: Callable[[str], None] = None,
+                 on_status: Callable[[str, dict], None] = None):
+        self._on_wake = on_wake
+        self._on_status = on_status
+        self._running = False
+        self._paused = False
+        self._is_playing_tts = False
+        self._tts_end_time = 0.0
 
-def save_runtime_settings(settings: dict):
-    """保存运行时设置到文件（前端修改后调用）"""
-```
+        # VAD 閰嶇疆
+        cfg = config.wake_word
+        self._vad = webrtcvad.Vad(cfg.vad_aggressiveness)  # 0-3
+        self._frame_size = int(config.sample_rate * cfg.vad_frame_ms / 1000)  # 480 samples
+        self._frame_bytes = self._frame_size * 2  # 960 bytes (int16)
 
-**持久化字段**：
-- `remote_model`：覆盖 `RemoteModelConfig` 字段（host/port/api_key/model/...）
-- `server`：覆盖 `ServerConfig` 字段（mode/url/api_key/device_id/timeout/...，但 `ue5_exe_path` 不被覆盖）
+        # 鐘舵€佹満
+        self._in_speech = False
+        self._speech_buffer = []
+        self._speech_start_time = 0
+        self._silence_start_time = 0
 
-**线程安全**：使用 `threading.Lock()` 保护并发写入。
-
-### 14.3 单例配置实例
-
-```python
-# 全局单例
-config = AppConfig()
-
-# 启动时加载运行时设置
-load_runtime_settings()
-```
-
-应用启动时调用 `load_runtime_settings()`，将 `runtime_settings.json` 中的字段覆盖到 `config.remote_model` 和 `config.server` 单例上。
-
-### 14.4 服务器端配置（`legacy/server/backend/config.py`，160 行）
-
-```python
-# LM Studio（备用 LLM）
-LM_STUDIO_URL = "http://XXX.XX.XX.XX:12345/v1"
-LM_STUDIO_API_KEY = "password"
-LM_STUDIO_MODEL = "qwen3.6@iq4_xs"
-
-# SearXNG 搜索引擎
-SEARXNG_URL = "http://XXX.XX.XX.XX:8888"
-
-# 主 API Key（客户端必须携带）
-API_KEY = "password"
-
-# PostgreSQL（用于聊天历史 + SENTINEL 调查记录 + 审计日志）
-POSTGRES_DSN = "postgresql://petai:petai@localhost:5432/petai"
-
-# ChromaDB（用于长期记忆向量检索）
-CHROMA_HOST = "localhost"
-CHROMA_PORT = 8001
-
-# 设备 ID 隔离
-DEFAULT_DEVICE_ID = "default-device"
-
-# WebSocket 心跳间隔
-WS_HEARTBEAT_INTERVAL = 30
-
-# HMAC 签名时间戳容差
-HMAC_TIMESTAMP_TOLERANCE = 60
-```
-
-### 14.5 前端配置（Electron `legacy/main.js`）
-
-**单实例保护**：使用 `app.requestSingleInstanceLock()`，第二个实例会向第一个实例发送 `second-instance` 事件并退出。
-
-**窗口配置**：
-- 宽度 1280，高度 800，最小宽度 400，最小高度 600
-- 透明窗口（`transparent: true`），无框架（`frame: false`）
-- `alwaysOnTop` 可切换
-- 加载 `legacy/index.html`（启动进度页）→ 启动完成后加载 `legacy/main.html`
-
-**右键菜单**：
-- 显示/隐藏聊天窗口
-- 切换置顶
-- 切换聊天窗口位置（角色左侧/右侧）
-- 切换开发者工具
-- 退出
-
-**IPC 通道**（部分）：
-- `window-close`：关闭窗口（延迟 120ms 以播放音效）
-- `window-minimize`：最小化
-- `toggle-always-on-top`：切换置顶
-- `chat-toggle-visibility`：切换聊天窗口可见性
-- `set-chat-position`：设置聊天窗口位置
-
----
-
-## 15. 监控与统计系统
-
-### 15.1 CodeStats（`legacy/backend/stats/code_stats.py`，826 行）
-
-代码统计模块用于实时监控后端代码运行状态，包括：
-
-- **Token 速度追踪**（`TokenSpeedTracker`）：滑动窗口统计 tokens/s
-- **系统监控**（`SystemMonitor`）：CPU、内存、磁盘、网络、进程信息
-- **任务追踪**（`TaskTracker`）：任务状态机（pending → running → completed/failed）
-- **历史记录**：保留最近 N 次统计快照（默认 100）
-- **API 端点**：通过 `main.py` 的 `/stats/*` 路由暴露给前端
-
-#### 15.1.1 `TokenSpeedTracker`
-
-```python
-class TokenSpeedTracker:
-    """滑动窗口 token 速度追踪器"""
-    def __init__(self, window_seconds: int = 60):
-        self.window_seconds = window_seconds
-        self._samples = collections.deque()  # [(timestamp, token_count), ...]
-        self._total_tokens = 0
-        self._total_seconds = 0.0
-
-    def add_sample(self, token_count: int):
-        """添加一次采样的 token 数"""
-        now = time.time()
-        self._samples.append((now, token_count))
-        self._total_tokens += token_count
-        self._cleanup(now)
-
-    def _cleanup(self, now: float):
-        """清理超出窗口的旧样本"""
-        cutoff = now - self.window_seconds
-        while self._samples and self._samples[0][0] < cutoff:
-            ts, cnt = self._samples.popleft()
-            self._total_tokens -= cnt
-
-    @property
-    def tokens_per_second(self) -> float:
-        """当前窗口内平均 tokens/s"""
-        if not self._samples:
-            return 0.0
-        return sum(c for _, c in self._samples) / self.window_seconds
-
-    @property
-    def total_tokens(self) -> int:
-        """总 token 数（自启动以来）"""
-        return self._total_tokens
-```
-
-#### 15.1.2 `SystemMonitor`
-
-```python
-class SystemMonitor:
-    """系统资源监控（基于 psutil）"""
-    def __init__(self, sample_interval: float = 5.0):
-        self.sample_interval = sample_interval
-        self._process = psutil.Process()
-        self._history = collections.deque(maxlen=100)
-
-    def sample(self) -> dict:
-        """采集一次系统快照"""
-        snap = {
-            "timestamp": time.time(),
-            "cpu_percent": psutil.cpu_percent(interval=None),
-            "memory_percent": psutil.virtual_memory().percent,
-            "memory_used_mb": psutil.virtual_memory().used / (1024 * 1024),
-            "disk_percent": psutil.disk_usage('/').percent,
-            "net_bytes_sent": psutil.net_io_counters().bytes_sent,
-            "net_bytes_recv": psutil.net_io_counters().bytes_recv,
-            "process_cpu": self._process.cpu_percent(),
-            "process_memory_mb": self._process.memory_info().rss / (1024 * 1024),
-            "process_threads": self._process.num_threads(),
+        # 缁熻
+        self._stats = {
+            "frames_processed": 0,
+            "speech_segments": 0,
+            "wake_detected": 0,
+            "false_wakes": 0,
+            "start_time": 0
         }
-        self._history.append(snap)
-        return snap
 
-    def get_history(self, limit: int = 100) -> list:
-        """返回历史快照"""
-        return list(self._history)[-limit:]
+        # 闊抽闃熷垪锛堢敓浜ц€?娑堣垂鑰呮ā寮忥級
+        self._audio_queue = queue.Queue(maxsize=100)
+        # Whisper 寤惰繜鍔犺浇
+        self._whisper = None
+        self._whisper_loading = False
 ```
 
-#### 15.1.3 `TaskTracker`
+### 16.4 鍏抽敭閰嶇疆鍙傛暟
+
+鏉ヨ嚜 `config.wake_word`锛?
+| 鍙傛暟 | 榛樿鍊?| 璇存槑 |
+|------|--------|------|
+| `wake_word` | "Crowl" | 涓诲敜閱掕瘝 |
+| `wake_word_variants` | | 瀹归敊鍙樹綋锛? 涓級 |
+| `vad_aggressiveness` | 3 | WebRTC VAD 渚电暐鎬э紙0=鏈€瀹芥澗, 3=鏈€涓ユ牸锛?|
+| `vad_frame_ms` | 30 | VAD 甯ф椂闀匡紙ms锛夛紝瀵瑰簲 480 samples @16kHz |
+| `echo_suppress_ms` | 1000 | TTS 缁撴潫鍚庡洖澹版姂鍒舵椂闀匡紙ms锛?|
+| `silence_ms_to_end` | 700 | 杩炵画闈欓煶澶氫箙璁や负璇磋瘽缁撴潫锛坢s锛?|
+| `max_speech_ms` | 5000 | 鏈€闀胯闊虫锛岃秴鏃跺己鍒舵埅鏂紙ms锛?|
+| `min_speech_ms` | 300 | 鏈€鐭闊虫锛岀煭浜庢瑙嗕负鍣０锛坢s锛?|
+| `wake_whisper_language` | "zh" | Whisper 璇嗗埆璇█ |
+| `wake_whisper_beam_size` | 5 | Whisper beam_size |
+
+### 16.5 妫€娴嬫祦绋?
+```
+sd.InputStream (int16, blocksize=480)
+        鈹?        鈻?_audio_callback 鈫?_audio_queue (maxsize=100)
+        鈹?        鈻?_process_loop (瀹堟姢绾跨▼)
+        鈹?   鈹屸攢鈹€鈹€鈹€鈹粹攢鈹€鈹€鈹€鈹?   鈹?妫€鏌ユ殏鍋? 鈹傗攢鈹€Yes鈹€鈹€鈻?璺宠繃甯?   鈹斺攢鈹€鈹€鈹€鈹攢鈹€鈹€鈹€鈹?        鈹?No
+        鈻?   _process_frame(frame):
+   1. 杞负 int16 bytes
+   2. 楠岃瘉甯ч暱 == 960 bytes
+   3. webrtcvad.is_speech(bytes, 16000)
+   4. 鐘舵€佹満绠＄悊:
+      - 闈炶闊?鈫?璇煶: 寮€濮?speech_buffer
+      - 璇煶 鈫?闈欓煶: 绱Н silence
+      - silence > 700ms 鎴?speech > 5000ms: _finalize_speech_segment()
+        鈹?        鈻?_finalize_speech_segment():
+   1. np.concatenate(speech_buffer)
+   2. 娈甸暱 < 300ms 鈫?涓㈠純锛堝櫔澹帮級
+   3. Whisper 鏈氨缁?鈫?璺宠繃
+   4. int16 鈫?float32 (/ 32768.0)
+   5. whisper.transcribe(audio, language="zh", beam_size=5, vad_filter=False)
+      鈥?宸茬敤 WebRTC VAD锛屽叧闂?Whisper 鍐呯疆 VAD
+   6. _match_wake_word(text):
+      - lowercase + 鍘绘爣鐐?      - 閬嶅巻 variants 瀛愪覆鍖归厤
+   7. 鍛戒腑 鈫?stats["wake_detected"]++
+            鈫?emit "wakeword_detected"
+            鈫?on_wake(matched_variant)
+            鈫?pause("wake_detected_waiting_command")
+   8. 鏈懡涓絾鍚?variants[0] 鈫?false_wakes++
+```
+
+### 16.6 鏅鸿兘鏆傚仠涓庡洖澹版姂鍒?
+```python
+def set_tts_playing(self, playing: bool):
+    """TTS 鎾斁鐘舵€佸彉鏇撮€氱煡"""
+    if playing:
+        self.pause("tts_playing")  # 绔嬪嵆鏆傚仠妫€娴?    else:
+        self._tts_end_time = time.time()  # 璁板綍 TTS 缁撴潫鏃堕棿
+
+def _process_loop(self):
+    while self._running:
+        frame = self._audio_queue.get(timeout=1.0)
+        # 鍥炲０鎶戝埗锛歍TS 缁撴潫鍚?echo_suppress_ms 鍐呬粛璺宠繃
+        if self._is_playing_tts:
+            continue
+        if time.time() - self._tts_end_time < echo_suppress_ms / 1000:
+            continue
+        self._process_frame(frame)
+```
+
+**鏆傚仠鍦烘櫙**锛?
+| 鍦烘櫙 | 鏆傚仠鍘熷洜 | 鎭㈠鏉′欢 |
+|------|---------|---------|
+| TTS 鎾斁涓?| 閬垮厤鎵０鍣ㄥ０闊宠Е鍙戝敜閱?| TTS 缁撴潫 + 鍥炲０鎶戝埗绐楀彛 |
+| LLM 鎬濊€冧腑 | 閬垮厤璇Е鍙?| 鎬濊€冨畬鎴?|
+| 鍞ら啋鍚庣瓑寰呭懡浠?| 閬垮厤閲嶅鍞ら啋 | 鍛戒护褰曢煶瀹屾垚 |
+| 瀵硅瘽杩涜涓?| 閬垮厤鐢ㄦ埛璇煶琚璇嗗埆涓哄敜閱?| 瀵硅瘽缁撴潫 |
+
+### 16.7 CommandRecorder
+
+**鏂囦欢**锛歚legacy/backend/wake_word/command_recorder.py`锛?12 琛岋級
+
+鍞ら啋鍚庣殑鍛戒护褰曢煶鍣紝浣跨敤 **VAD 鑷姩鎺у埗褰曢煶璧锋**锛堥潪鍥哄畾鏃堕暱锛夛細
+
+```python
+class CommandRecorder:
+    """鍞ら啋鍚庡懡浠ゅ綍闊冲櫒锛圴AD 鑷姩鎺у埗璧锋锛?""
+
+    def __init__(self, on_complete: Callable[[np.ndarray, float], None] = None):
+        self._on_complete = on_complete
+        # 閰嶇疆鏉ヨ嚜 config.wake_word
+        # command_max_ms: 鏈€澶у綍闊虫椂闀匡紙榛樿 10000ms锛?        # command_silence_ms: 闈欓煶鍋滄鏃堕暱锛堥粯璁?1500ms锛?
+    def start(self, max_duration=None, silence_duration=None) -> bool:
+        """寮€濮嬪綍闊?        - max_duration 榛樿浠?config 璇诲彇
+        - silence_duration 榛樿浠?config 璇诲彇
+        - VAD 鑷姩妫€娴嬭闊冲紑濮嬪拰缁撴潫
+        """
+        # 鍒濆鍖?webrtcvad.Vad(aggressiveness)
+        # 鍚姩 sd.InputStream(int16, blocksize=frame_size)
+        # 鍚姩 _process_loop 瀹堟姢绾跨▼
+```
+
+**褰曢煶娴佺▼**锛?
+```
+鍞ら啋瑙﹀彂 鈫?CommandRecorder.start()
+     鈹?     鈻?鎸佺画褰曢煶锛堢疮绉墍鏈夊抚锛屾棤璁烘槸鍚﹁闊筹級
+     鈹?     鈹溾攢鈹€ VAD 妫€娴嬪埌璇煶 鈫?鏍囪 speech 寮€濮?     鈹?     鈹溾攢鈹€ VAD 妫€娴嬪埌闈欓煶 鈫?绱Н silence
+     鈹?     鈹溾攢鈹€ silence > command_silence_ms 鈫?鍋滄褰曢煶
+     鈹?     鈹斺攢鈹€ 鎬绘椂闀?> command_max_ms 鈫?寮哄埗鍋滄
+          鈹?          鈻?     鎷兼帴 buffer 鈫?int16 鈫?float32 (/ 32768.0)
+          鈹?          鈻?     on_complete(audio_float32, duration_sec)
+          鈹?          鈻?     涓婁紶鍒版湇鍔″櫒 STT 鈫?鏂囨湰 鈫?LLM 鈫?鍥炲
+```
+
+### 16.8 鍗曚緥妯″紡
+
+```python
+# wake_detector.py
+_wake_detector = None
+_wake_lock = threading.Lock()
+
+def get_wake_detector() -> WakeWordDetector:
+    global _wake_detector
+    if _wake_detector is None:
+        with _wake_lock:
+            if _wake_detector is None:
+                _wake_detector = WakeWordDetector()
+    return _wake_detector
+
+# command_recorder.py
+_command_recorder = None
+_recorder_lock = threading.Lock()
+
+def get_command_recorder() -> CommandRecorder:
+    global _command_recorder
+    if _command_recorder is None:
+        with _recorder_lock:
+            if _command_recorder is None:
+                _command_recorder = CommandRecorder()
+    return _command_recorder
+```
+
+鍙岄噸妫€鏌ラ攣纭繚绾跨▼瀹夊叏鐨勫崟渚嬪垱寤恒€?
+---
+
+## 17. STT 璇煶璇嗗埆
+
+### 17.1 妯″潡姒傝
+
+**鐩綍**锛歚legacy/backend/stt/`
+
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `__init__.py` | 1 | 鍖呮枃妗ｅ瓧绗︿覆 |
+| `whisper_engine.py` | 119 | faster-whisper 寮曟搸灏佽 |
+
+### 17.2 WhisperSTT
+
+**鏂囦欢**锛歚legacy/backend/stt/whisper_engine.py`锛?19 琛岋級
+
+```python
+class WhisperSTT:
+    """faster-whisper 璇煶璇嗗埆寮曟搸"""
+
+    def __init__(self):
+        # HF 闀滃儚棰勮缃紙瀵煎叆鍓嶈缃紝鍥藉唴鍙嬪ソ锛?        os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
+        os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+
+        cfg = config.whisper
+        self.model_size = cfg.model_size    # e.g. "base"
+        self.device = cfg.device            # "cpu"
+        self.compute_type = cfg.compute_type # "int8"
+        self.language = cfg.language        # "zh"
+        self._model = None
+
+    def _load_model(self):
+        """鍔犺浇妯″瀷锛堜紭鍏堟湰鍦帮紝鍥為€€鍦ㄧ嚎锛?""
+        backend_dir = Path(__file__).resolve().parent.parent
+        local_path = backend_dir / "data" / config.whisper.local_model_dir
+
+        # 浼樺厛绾?1锛氭湰鍦拌矾寰?        if local_path.exists():
+            # 妫€鏌ユ槸鍚﹀寘鍚?model.bin 鎴?model.safetensors
+            model_files = list(local_path.glob("model.*"))
+            if model_files:
+                self._model = WhisperModel(
+                    str(local_path), device=self.device,
+                    compute_type=self.compute_type
+                )
+                return
+
+        # 浼樺厛绾?2锛氬湪绾夸笅杞斤紙浣跨敤 hf-mirror 闀滃儚锛?        self._model = WhisperModel(
+            self.model_size, device=self.device,
+            compute_type=self.compute_type
+        )
+```
+
+### 17.3 鍏抽敭閰嶇疆
+
+鏉ヨ嚜 `config.whisper`锛?
+| 鍙傛暟 | 榛樿鍊?| 璇存槑 |
+|------|--------|------|
+| `model_size` | "base" | 妯″瀷灏哄锛坱iny/base/small/medium/large锛?|
+| `device` | "cpu" | 鎺ㄧ悊璁惧锛圕PU锛岄伩鍏嶄笌 LM Studio 浜夌敤 GPU锛?|
+| `compute_type` | "int8" | 璁＄畻绮惧害锛坕nt8 閲忓寲锛孋PU 鍙嬪ソ锛?|
+| `language` | "zh" | 璇嗗埆璇█ |
+| `local_model_dir` | "whisper_model" | 鏈湴妯″瀷鐩綍锛堢浉瀵?`backend/data/`锛?|
+
+### 17.4 杞綍鏂规硶
+
+```python
+def transcribe(self, audio_data: np.ndarray, sample_rate: int = 16000) -> str:
+    """璇嗗埆闊抽鏁版嵁"""
+    # dtype 杞崲
+    if audio_data.dtype != np.float32:
+        audio_data = audio_data.astype(np.float32)
+    # 褰掍竴鍖?    if np.max(np.abs(audio_data)) > 1.0:
+        audio_data = audio_data / np.max(np.abs(audio_data))
+    # 澶氬０閬?鈫?鍗曞０閬?    if len(audio_data.shape) > 1:
+        audio_data = np.mean(audio_data, axis=1)
+
+    # 杞綍锛坆eam_size=5, vad_filter=True锛?    segments, _ = self._model.transcribe(
+        audio_data, language=self.language,
+        beam_size=5, vad_filter=True
+    )
+    return "".join(seg.text for seg in segments)
+
+def transcribe_file(self, audio_path: str) -> str:
+    """璇嗗埆闊抽鏂囦欢"""
+    segments, _ = self._model.transcribe(
+        audio_path, language=self.language,
+        beam_size=5, vad_filter=True
+    )
+    return "".join(seg.text for seg in segments)
+```
+
+**VAD 杩囨护宸紓**锛?
+- `WhisperSTT.transcribe()`锛歚vad_filter=True`锛堣嚜鍔ㄨ烦杩囬潤闊虫锛?- `WakeWordDetector._finalize_speech_segment()`锛歚vad_filter=False`锛堝凡鐢?WebRTC VAD 鍒囧垎锛屾棤闇€ Whisper 鍐呯疆 VAD锛?
+### 17.5 鍗曚緥宸ュ巶
+
+```python
+_stt_instance = None
+
+def get_stt() -> WhisperSTT:
+    global _stt_instance
+    if _stt_instance is None:
+        _stt_instance = WhisperSTT()
+    return _stt_instance
+```
+
+鍞ら啋璇嶆娴嬪櫒澶嶇敤姝ゅ叏灞€瀹炰緥锛坄_load_whisper_async` 涓皟鐢?`get_stt()`锛夛紝閬垮厤鍔犺浇涓や唤妯″瀷銆?
+---
+
+## 18. TTS 璇煶鍚堟垚
+
+### 18.1 妯″潡姒傝
+
+**鐩綍**锛歚legacy/backend/tts/`
+
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `__init__.py` | 1 | 鍖呮枃妗ｅ瓧绗︿覆 |
+| `chattts_engine.py` | 96 | ChatTTS 寮曟搸灏佽 |
+
+### 18.2 ChatTTSEngine
+
+**鏂囦欢**锛歚legacy/backend/tts/chattts_engine.py`锛?6 琛岋級
+
+```python
+class ChatTTSEngine:
+    """ChatTTS 璇煶鍚堟垚寮曟搸锛堝浐瀹氶煶鑹?seed=42锛?""
+
+    SAMPLE_RATE = 24000  # ChatTTS 鍥哄畾杈撳嚭 24kHz
+
+    def __init__(self):
+        cfg = config.chattts
+        self.device = cfg.device           # "cpu"
+        self.speaker_seed = cfg.speaker_seed # 42
+        self.speed = cfg.speed             # 1.0
+        self.temperature = cfg.temperature  # 0.3
+
+        self.chat = ChatTTS.Chat()
+        self.chat.load(compile=False)  # 鍏抽棴 compile锛岄伩鍏?torch 缂栬瘧寮€閿€
+
+        # 鍥哄畾闊宠壊
+        torch.manual_seed(self.speaker_seed)
+        self.speaker_embedding = self.chat.sample_random_speaker()
+```
+
+### 18.3 鍏抽敭閰嶇疆
+
+鏉ヨ嚜 `config.chattts`锛?
+| 鍙傛暟 | 榛樿鍊?| 璇存槑 |
+|------|--------|------|
+| `device` | "cpu" | 鎺ㄧ悊璁惧锛圕PU锛岄伩鍏嶄笌 LM Studio 浜夌敤 GPU锛?|
+| `speaker_seed` | 42 | 闊宠壊绉嶅瓙锛堝悓涓€ seed 澶嶇幇鍚屼竴闊宠壊锛?|
+| `speed` | 1.0 | 璇€熷€嶇巼 |
+| `temperature` | 0.3 | 閲囨牱娓╁害 |
+
+### 18.4 鍚堟垚鍙傛暟
+
+```python
+def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+    """鍚堟垚璇煶"""
+    if not text.strip():
+        raise ValueError("鏂囨湰涓嶈兘涓虹┖")
+
+    wavs = self.chat.infer(
+        [text],
+        use_decoder=True,
+        do_text_normalization=True,
+        params_infer_code=ChatTTS.Chat.InferCodeParams(
+            spk_emb=self.speaker_embedding,  # 闊宠壊
+            temperature=self.temperature,     # 0.3
+            top_P=0.7,
+            top_K=20,
+        ),
+        params_refine_text=ChatTTS.Chat.InferRefineParams(
+            temperature=0.7,
+            top_P=0.7,
+            top_K=20,
+            oral=2,    # 鍙ｈ鍖栫▼搴︼紙0-9锛?            laugh=1,   # 绗戝０鍊惧悜锛?-9锛?            breath=1,  # 鍛煎惛澹板€惧悜锛?-9锛?        ),
+        stream=False,  # 闈炴祦寮忓悎鎴?    )
+
+    audio = wavs[0].numpy().astype(np.float32)
+    # 宄板€煎綊涓€鍖?    audio = audio / max(abs(audio))
+    return audio, self.SAMPLE_RATE  # (audio, 24000)
+```
+
+### 18.5 鍚堟垚娴佺▼
+
+```
+鏂囨湰杈撳叆
+  鈹?  鈻?ChatTTS.infer([text], ...)
+  鈹?  鈹溾攢鈹€ InferCodeParams: spk_emb(鍥哄畾闊宠壊), temperature=0.3, top_P=0.7, top_K=20
+  鈹?  鈹溾攢鈹€ InferRefineParams: oral=2, laugh=1, breath=1锛堝彛璇寲璋冮煶锛?  鈹?  鈻?Tensor 鈫?numpy 鈫?float32
+  鈹?  鈻?宄板€煎綊涓€鍖? audio / max(abs(audio))
+  鈹?  鈻?杩斿洖 (audio, 24000) 鈫?AudioPlayer.play()
+```
+
+### 18.6 鏂囦欢淇濆瓨
+
+```python
+def save(self, text: str, output_path: str) -> str:
+    """鍚堟垚骞朵繚瀛樹负 wav 鏂囦欢"""
+    audio, sr = self.synthesize(text)
+    tensor = torch.from_numpy(audio).unsqueeze(0)
+    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+    torchaudio.save(output_path, tensor, sr)
+    return output_path
+```
+
+### 18.7 鍗曚緥宸ュ巶
+
+```python
+_tts_instance = None
+
+def get_tts() -> ChatTTSEngine:
+    global _tts_instance
+    if _tts_instance is None:
+        _tts_instance = ChatTTSEngine()
+    return _tts_instance
+```
+
+---
+
+## 19. 瀹夊叏涓庡閿欐鏋?
+### 19.1 妯″潡姒傝
+
+**鐩綍**锛歚legacy/backend/safety/`
+
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `__init__.py` | 31 | 缁熶竴瀵煎嚭 |
+| `exceptions.py` | 46 | 鑷畾涔夊紓甯稿眰绾?|
+| `logger.py` | 138 | 涓夌骇鏃ュ織杞浆 |
+| `atomic.py` | 150 | 鍘熷瓙 IO 鎿嶄綔 |
+| `circuit_breaker.py` | 163 | 鏂矾鍣ㄦā寮?|
+| `degradation.py` | 155 | 4 绾ч檷绾х鐞?|
+| `retry.py` | 143 | 鎸囨暟閫€閬块噸璇?|
+
+### 19.2 寮傚父灞傜骇
+
+**鏂囦欢**锛歚legacy/backend/safety/exceptions.py`锛?6 琛岋級
+
+```
+SafetyError (鍩虹被)
+鈹溾攢鈹€ message: str
+鈹溾攢鈹€ component: str
+鈹溾攢鈹€ recoverable: bool
+鈹?鈹溾攢鈹€ DegradedError          (recoverable=False)
+鈹?  鈹斺攢鈹€ degraded_to: str
+鈹?鈹溾攢鈹€ CircuitOpenError       (recoverable=True)
+鈹?  鈹斺攢鈹€ reset_after: float = 60.0
+鈹?鈹溾攢鈹€ AtomicWriteError       (recoverable=False)
+鈹?  鈹斺攢鈹€ path: str
+鈹?  鈹斺攢鈹€ cause: Exception
+鈹?鈹斺攢鈹€ RetryExhaustedError    (recoverable=True)
+    鈹斺攢鈹€ attempts: int
+    鈹斺攢鈹€ last_error: Exception
+```
+
+### 19.3 鏃ュ織绯荤粺
+
+**鏂囦欢**锛歚legacy/backend/safety/logger.py`锛?38 琛岋級
+
+**涓夌骇鏂囦欢杞浆**锛?
+| 鏂囦欢 | 鏈€澶уぇ灏?| 澶囦唤鏁?| 绾у埆 | Handler |
+|------|---------|--------|------|---------|
+| `pet_ai.log` | 5 MB | 5 浠?| ALL | `RotatingFileHandler` |
+| `pet_ai_error.log` | 5 MB | 5 浠?| ERROR+ | `RotatingFileHandler` |
+| `pet_ai_crash.log` | 2 MB | 3 浠?| CRITICAL | `RotatingFileHandler` |
+
+**鏃ュ織鐩綍**锛歚backend/data/logs/`
+
+**鏍煎紡**锛歚%(asctime)s [%(levelname)-7s] [%(name)-20s] %(message)s`
+**鏃ユ湡鏍煎紡**锛歚%Y-%m-%d %H:%M:%S`
+
+**鎺у埗鍙拌緭鍑?*锛歚StreamHandler(sys.stderr)`锛堢敤 stderr 閬垮厤姹℃煋 stdout JSON 杈撳嚭锛?
+**绗笁鏂瑰簱闄嶅櫔**锛?
+| 搴?| 绾у埆 |
+|----|------|
+| `urllib3` | WARNING |
+| `httpx` | WARNING |
+| `httpcore` | WARNING |
+| `openai` | WARNING |
+| `chromadb` | WARNING |
+
+**鍒濆鍖栦繚鎶?*锛氬弻閲嶆鏌ラ攣锛屽叏灞€浠呭垵濮嬪寲涓€娆°€?
+```python
+def setup_logging(level="INFO"):
+    global _initialized
+    if _initialized:
+        return
+    with _init_lock:
+        if _initialized:
+            return
+        # ... 鍒濆鍖?handlers ...
+        _initialized = True
+```
+
+**鏌ヨ鎺ュ彛**锛?
+- `get_recent_logs(lines=100, level="all")` 鈥?璇诲彇鏈€杩?N 琛屾棩蹇?- `get_error_logs(lines=50)` 鈥?璇诲彇閿欒鏃ュ織
+
+### 19.4 鍘熷瓙 IO
+
+**鏂囦欢**锛歚legacy/backend/safety/atomic.py`锛?50 琛岋級
+
+**鏍稿績娴佺▼**锛堜互 `atomic_write` 涓轰緥锛夛細
+
+```
+1. 鑾峰彇璺緞閿?_get_lock(path)
+   鈹斺攢鈹€ 鎸夎矾寰勫姞閿侊紝閬垮厤骞跺彂鍐欏啿绐?       _path_locks: Dict[str, Lock] + _path_locks_guard
+
+2. os.makedirs(dir, exist_ok=True) 纭繚鐩綍
+
+3. tempfile.mkstemp(dir=鍚岀洰褰? suffix=".tmp.__atomic__", prefix=basename+"..")
+   鈹斺攢鈹€ 鍚岀洰褰曚繚璇佸悓涓€鏂囦欢绯荤粺锛屽彲鍘熷瓙鏇挎崲
+
+4. os.fdopen(tmp_fd, "w", newline="") 鍐欏叆
+   鈹斺攢鈹€ f.write(content)
+   鈹斺攢鈹€ f.flush()
+   鈹斺攢鈹€ os.fsync(f.fileno())  鈫?寮哄埗钀界洏
+
+5. os.replace(tmp_path, path)
+   鈹斺攢鈹€ Windows/Unix 鍧囧師瀛愮殑鏇挎崲
+
+6. 澶辫触鏃舵竻鐞嗭細鍏抽棴 fd銆佸垹闄や复鏃舵枃浠躲€佹姏 AtomicWriteError
+```
+
+**JSON 瀹夊叏璇?*锛?
+```python
+def atomic_read_json(path, default=None):
+    """瀹夊叏璇?JSON锛屾枃浠舵崯鍧忚繑鍥?default"""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (JSONDecodeError, UnicodeDecodeError, OSError) as e:
+        logger.warning(f"JSON 璇诲彇澶辫触锛岃繑鍥為粯璁ゅ€? {path}: {e}")
+        return default
+```
+
+**鍏抽敭甯搁噺**锛?
+- `_TMP_SUFFIX = ".tmp.__atomic__"`
+- `_path_locks: Dict[str, threading.Lock]`锛堟寜璺緞閿侊級
+
+### 19.5 鏂矾鍣?
+**鏂囦欢**锛歚legacy/backend/safety/circuit_breaker.py`锛?63 琛岋級
+
+**涓夋€佺姸鎬佹満**锛?
+```
+        杩炵画澶辫触 >= failure_threshold (5)
+   鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?   鈹?                             鈻?鈹屸攢鈹€鈹粹攢鈹€鈹?                     鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹?鈹侰LOSED鈹傗梽鈹€鈹€鈹€鈹€ 鎴愬姛 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?OPEN 鈹?鈹斺攢鈹€鈹攢鈹€鈹?                     鈹斺攢鈹€鈹攢鈹€鈹€鈹?   鈹?                             鈹?   鈹?                 reset_timeout (60s) 鍚?   鈹?                 涓嬫璁块棶鑷姩杞?   鈹?                             鈹?   鈹?                             鈻?   鈹?                        鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?   鈹?           鎴愬姛          鈹侶ALF_OPEN 鈹?   鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?(璇曟帰)   鈹?                             鈹斺攢鈹€鈹€鈹€鈹攢鈹€鈹€鈹€鈹€鈹?                                  鈹?澶辫触
+                                  鈻?                              鍥炲埌 OPEN
+```
+
+**鏋勯€犲弬鏁?*锛?
+| 鍙傛暟 | 榛樿鍊?| 璇存槑 |
+|------|--------|------|
+| `name` | 鈥?| 鏂矾鍣ㄥ悕绉?|
+| `failure_threshold` | 5 | 杩炵画澶辫触闃堝€?|
+| `reset_timeout` | 60.0 | 鐔旀柇鍚庢仮澶嶇鏁?|
+| `half_open_max_calls` | 1 | 鍗婂紑鐘舵€佹渶澶ц瘯鎺㈣皟鐢ㄦ暟 |
+
+**鍏ㄥ眬娉ㄥ唽琛?*锛?
+```python
+_breakers = {}           # name 鈫?CircuitBreaker
+_breakers_lock = threading.Lock()
+
+def get_breaker(name, **kwargs) -> CircuitBreaker:
+    """鑾峰彇鎴栧垱寤烘柇璺櫒锛堝叏灞€娉ㄥ唽琛級"""
+
+def circuit_call(name, func, *args, failure_threshold=5,
+                 reset_timeout=60.0, **kwargs):
+    """渚挎嵎璋冪敤锛氬寘瑁规柇璺櫒鎵ц鍑芥暟"""
+
+def get_all_breaker_stats() -> list:
+    """鑾峰彇鎵€鏈夋柇璺櫒鐘舵€佸揩鐓?""
+```
+
+### 19.6 闄嶇骇绠＄悊
+
+**鏂囦欢**锛歚legacy/backend/safety/degradation.py`锛?55 琛岋級
+
+**4 绾ч檷绾?*锛?
+| 绾у埆 | 甯搁噺 | 璇存槑 | 绀轰緥 |
+|------|------|------|------|
+| 姝ｅ父 | `NORMAL = "normal"` | 鍏ㄥ姛鑳借繍琛?| 杩滅▼鏈嶅姟鍣ㄥ彲鐢?|
+| 闄嶇骇 | `DEGRADED = "degraded"` | 閮ㄥ垎鍔熻兘闄嶇骇 | 杩滅▼涓嶅彲鐢紝鍥為€€鏈湴 LLM |
+| 涓ラ噸 | `CRITICAL = "critical"` | 鏍稿績鍔熻兘鍙楅檺 | 鏈湴 LLM 涔熶笉鍙敤 |
+| 绂荤嚎 | `OFFLINE = "offline"` | 涓嶅彲鐢?| 鎵€鏈夊悗绔笉鍙敤 |
+
+**DegradationEvent 瀛楁**锛?
+```python
+@dataclass
+class DegradationEvent:
+    component: str          # 缁勪欢鍚?    level: DegradationLevel # 闄嶇骇绾у埆
+    message: str            # 鎻忚堪
+    fallback: str           # 闄嶇骇鏂规
+    timestamp: float = time.time()
+    user_notified: bool = False
+    recovered: bool = False
+```
+
+**DegradationManager**锛?
+```python
+class DegradationManager:
+    _max_history = 100
+    _events: Dict[str, DegradationEvent]  # component 鈫?鏈€鏂颁簨浠?    _history: List[DegradationEvent]      # 鍘嗗彶璁板綍
+    _notify_callbacks: List[Callable]     # 閫氱煡鍥炶皟
+
+    def report_degradation(self, component, level, message, fallback,
+                           notify_user=True):
+        """鎶ュ憡闄嶇骇锛岃Е鍙戝洖璋?""
+
+    def report_recovery(self, component):
+        """鎶ュ憡鎭㈠锛岃Е鍙戝洖璋冿紙甯?recovered=True锛?""
+
+    def register_notify_callback(self, callback):
+        """娉ㄥ唽鍥炶皟锛堝墠绔彲娉ㄥ唽 SSE 鎺ㄩ€侊級"""
+```
+
+### 19.7 閲嶈瘯鏈哄埗
+
+**鏂囦欢**锛歚legacy/backend/safety/retry.py`锛?43 琛岋級
+
+**瑁呴グ鍣ㄧ敤娉?*锛?
+```python
+@retry(max_attempts=3, delay=1.0, backoff=2.0,
+       max_delay=30.0, exceptions=(ConnectionError, TimeoutError))
+def call_remote_api():
+    ...
+```
+
+**鍙傛暟璇存槑**锛?
+| 鍙傛暟 | 榛樿鍊?| 璇存槑 |
+|------|--------|------|
+| `max_attempts` | 3 | 鏈€澶у皾璇曟鏁帮紙鍚娆★級 |
+| `delay` | 1.0 | 鍒濆寤惰繜锛堢锛?|
+| `backoff` | 2.0 | 閫€閬垮€嶆暟锛堟寚鏁伴€€閬匡級 |
+| `max_delay` | 30.0 | 寤惰繜涓婇檺锛堢锛?|
+| `exceptions` | (Exception,) | 瑙﹀彂閲嶈瘯鐨勫紓甯哥被鍨?|
+| `on_retry` | None | 鍥炶皟 `(exception, attempt, max_attempts)` |
+
+**閫€閬垮簭鍒楃ず渚?*锛坉elay=1.0, backoff=2.0锛夛細
+
+```
+灏濊瘯 1: 绔嬪嵆鎵ц
+澶辫触 鈫?绛夊緟 1.0s
+灏濊瘯 2: 鎵ц
+澶辫触 鈫?绛夊緟 2.0s
+灏濊瘯 3: 鎵ц
+澶辫触 鈫?鎶涘嚭 RetryExhaustedError
+```
+
+### 19.8 瀹夊叏 API 绔偣
+
+瀹㈡埛绔悗绔彁渚涘畨鍏ㄧ浉鍏?API锛?
+| 绔偣 | 鏂规硶 | 鍔熻兘 |
+|------|------|------|
+| `/safety/status` | GET | 闄嶇骇鐘舵€?+ 鏂矾鍣ㄧ姸鎬?+ 閿欒鏃ュ織 |
+| `/safety/logs` | GET | 鏈€杩戞棩蹇?|
+| `/safety/reset` | POST | 閲嶇疆闄嶇骇鍜屾柇璺櫒 |
+
+---
+
+## 20. 瀛樺偍绯荤粺
+
+### 20.1 妯″潡姒傝
+
+**鐩綍**锛歚legacy/backend/storage/`
+
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `__init__.py` | 0 | 绌烘枃浠?|
+| `history_storage.py` | 90 | 瀵硅瘽鍘嗗彶鎸佷箙鍖?|
+
+### 20.2 HistoryStorage
+
+**鏂囦欢**锛歚legacy/backend/storage/history_storage.py`锛?0 琛岋級
+
+**瀛樺偍鏂囦欢**锛? 涓?JSON 鏂囦欢锛屽叏閮ㄤ娇鐢ㄥ師瀛愬啓鍏ワ級锛?
+| 鏂囦欢 | 璺緞 | 鍐呭 |
+|------|------|------|
+| `chat_history.json` | `backend/data/chat_history.json` | 瀹屾暣瀵硅瘽鍘嗗彶 |
+| `chat_history_display.json` | 鍚岀洰褰?| 鍓嶇灞曠ず鍘嗗彶锛堝惈瀵屾枃鏈級 |
+| `chat_history_token_usage.json` | 鍚岀洰褰?| 鐪熷疄 token 鐢ㄩ噺缁熻 |
+
+**鍏抽敭鏂规硶**锛?
+```python
+class HistoryStorage:
+    def __init__(self):
+        self.storage_path = Path(__file__).parent.parent / "data" / "chat_history.json"
+        self.display_path = self.storage_path.with_stem(
+            self.storage_path.stem + "_display"
+        )
+        self.token_usage_path = self.storage_path.with_stem(
+            self.storage_path.stem + "_token_usage"
+        )
+        # 鑷姩鍒涘缓鐩綍
+        self.storage_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def save_history(self, history: List[Dict[str, str]]):
+        """淇濆瓨瀹屾暣鍘嗗彶锛堝師瀛愬啓鍏ワ級"""
+        atomic_write_json(self.storage_path, {"history": history})
+
+    def load_history(self) -> List[Dict[str, str]]:
+        """鍔犺浇鍘嗗彶锛堟枃浠舵崯鍧忚繑鍥炵┖鍒楄〃锛?""
+        data = atomic_read_json(self.storage_path, default={"history": []})
+        return data.get("history", [])
+
+    def save_token_usage(self, prompt_tokens, completion_tokens, total_tokens):
+        """淇濆瓨 token 鐢ㄩ噺锛堣法閲嶅惎鎸佷箙鍖栵級"""
+        atomic_write_json(self.token_usage_path, {
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": total_tokens,
+            "updated_at": _now_ts()
+        })
+
+    def clear_history(self):
+        """娓呯┖鍘嗗彶锛堝垹闄?3 涓枃浠讹級"""
+        for path in [self.storage_path, self.display_path, self.token_usage_path]:
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                pass
+            except Exception as e:
+                logger.warning(f"鍒犻櫎澶辫触 {path}: {e}")
+
+# 鍏ㄥ眬鍗曚緥
+history_storage = HistoryStorage()
+```
+
+### 20.3 鍘嗗彶璁板綍鏍煎紡
+
+```json
+{
+  "history": [
+    {
+      "role": "user",
+      "content": "浣犲ソ",
+      "timestamp": "2026-07-30 10:47:42",
+      "images": []
+    },
+    {
+      "role": "assistant",
+      "content": "[2026-07-30 10:48:15] 涓讳汉濂藉憖~",
+      "timestamp": "2026-07-30 10:49:34"
+    }
+  ]
+}
+```
+
+**瀛楁璇存槑**锛?
+- `role`锛歚user` 鎴?`assistant`
+- `content`锛氭秷鎭枃鏈紙assistant 娑堟伅鍓嶅彲鑳藉甫鏃堕棿鎴冲墠缂€锛?- `timestamp`锛氬鎴风鏈湴鏃堕棿 `YYYY-MM-DD HH:MM:SS`
+- `images`锛氬浘鐗囧垪琛紙浠?user 娑堟伅锛屾瘡椤瑰惈 `mime` 鍜?`base64`锛?
+### 20.4 鍘熷瓙鍐欏叆淇濊瘉
+
+鎵€鏈夊啓鍏ユ搷浣滈€氳繃 `safety.atomic_write_json` 瀹屾垚锛?
+1. 涓存椂鏂囦欢鍐欏叆锛堝悓鐩綍锛宍.tmp.__atomic__` 鍚庣紑锛?2. `fsync` 寮哄埗钀界洏
+3. `os.replace` 鍘熷瓙鏇挎崲
+4. 璺緞閿侀伩鍏嶅苟鍙戝啿绐?5. 澶辫触鎶?`AtomicWriteError`
+
+**璇诲彇淇濊瘉**锛?
+- JSON 瑙ｆ瀽澶辫触杩斿洖 `default` 鍊?- 鏂囦欢涓嶅瓨鍦ㄨ繑鍥?`default` 鍊?- Unicode 瑙ｇ爜澶辫触杩斿洖 `default` 鍊?- 涓嶆姏寮傚父锛屼繚璇佽皟鐢ㄦ柟瀹夊叏
+
+### 20.5 token 鐢ㄩ噺鎸佷箙鍖?
+```json
+{
+  "prompt_tokens": 15234,
+  "completion_tokens": 8921,
+  "total_tokens": 24155,
+  "updated_at": "2026-07-30 10:49:34"
+}
+```
+
+**娓呯┖鍘嗗彶琛屼负**锛堥噸瑕佺害鏉燂級锛?
+娓呯┖鐭湡璁板繂鎴栧叏閮ㄨ蹇嗘椂锛屽繀椤诲悓鏃讹細
+1. 娓呯┖鍐呭瓨涓殑 `conversation_history`
+2. 鍒犻櫎 `chat_history.json`
+3. 鍒犻櫎 `chat_history_display.json`
+4. 鍒犻櫎 `chat_history_token_usage.json`
+5. 娓呴櫎瀹氭椂浠诲姟鎻愰啋锛坄.task-reminder` 鍏冪礌锛?
+---
+
+## 21. 鐩戞帶涓庣粺璁＄郴缁?
+### 21.1 妯″潡姒傝
+
+**鐩綍**锛歚legacy/backend/monitoring/`
+
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `__init__.py` | 1 | 鍖呮枃妗ｅ瓧绗︿覆 |
+| `system_monitor.py` | 562 | 绯荤粺璧勬簮鐩戞帶 |
+| `task_tracker.py` | 145 | 浠诲姟杩借釜鍣?|
+
+### 21.2 SystemMonitor
+
+**鏂囦欢**锛歚legacy/backend/monitoring/system_monitor.py`锛?62 琛岋級
+
+**鏍稿績璁捐**锛氬悗鍙?1Hz 缁熶竴閲囨牱绾跨▼ + 璇锋眰鏃跺彧璇荤紦瀛?
+```
+鍚庡彴閲囨牱绾跨▼锛堟瘡 1 绉掞級           HTTP 璇锋眰
+鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€           鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+  鈹?                               鈹?  鈹溾攢鈹€ 绯荤粺 CPU%                    鈹?  鈹溾攢鈹€ 鍚庣杩涚▼ CPU%                鈹?  鈹溾攢鈹€ 鍓嶇杩涚▼ CPU%                鈹?  鈹溾攢鈹€ 纾佺洏 IO 閫熷害                 鈹?  鈹溾攢鈹€ 缃戠粶閫熷害                     鈹?  鈹?                               鈹?  鈻?缂撳瓨鍒版ā鍧楃骇鍙橀噺               鈹?                          鈼勨攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?                          璇诲彇缂撳瓨锛堜笉闃诲锛?                          + 鍗虫椂閲囬泦 GPU/鍐呭瓨
+```
+
+**渚濊禆妫€鏌ワ紙浼橀泤闄嶇骇锛?*锛?
+```python
+PSUTIL_AVAILABLE = False
+PYNVML_AVAILABLE = False
+
+try:
+    import psutil
+    psutil.cpu_percent(interval=0.0)  # 鍒濆鍖栧熀绾?    PSUTIL_AVAILABLE = True
+except ImportError:
+    pass
+
+try:
+    import pynvml
+    PYNVML_AVAILABLE = True
+except ImportError:
+    pass
+```
+
+**鍏抽敭甯搁噺**锛?
+| 甯搁噺 | 鍊?| 璇存槑 |
+|------|-----|------|
+| `_HISTORY_MAX` | 60 | 鍘嗗彶缂撳啿闀垮害锛?0 鐐硅秼鍔匡級 |
+| `_history_buffer` | `deque(maxlen=60)` | 鐜舰缂撳啿 |
+| 閲囨牱闂撮殧 | 1 绉?| 鍚庡彴绾跨▼棰戠巼 |
+
+**鍓嶇杩涚▼璇嗗埆**锛堟寜 name 鍒嗙被锛夛細
+
+| 杩涚▼鍚?| 鍒嗙被 |
+|--------|------|
+| `desktoppetlauncher` | `launcher` |
+| `desktoppet` | `ue5` |
+| `electron` | `electron` |
+| `node` / `node.exe` | `node` |
+
+**GPU 閲囬泦**锛堝璁惧閬嶅巻锛夛細
+
+姣忓紶 GPU 杩斿洖锛?
+```python
+{
+    "index": 0,
+    "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "gpu_percent": 45.2,        # GPU 鍒╃敤鐜?    "memory_total_mb": 8192.0,
+    "memory_used_mb": 3456.7,
+    "memory_percent": 42.2,
+    "temperature": 72,           # 娓╁害锛堚剝锛?    "fan_speed": 65,             # 椋庢墖杞€燂紙%锛?    "power_usage_w": 45.3,       # 鍔熻€楋紙W锛?    "power_limit_w": 170.0       # 鍔熻€椾笂闄愶紙W锛?}
+```
+
+**pet_total CPU 璁＄畻**锛?
+```python
+# 鍗曟牳 100% 鍩哄噯锛屽杩涚▼鐩稿姞鍐嶉櫎浠ユ牳鏁?pet_total_cpu = sum(cpu_percent for all pet processes) / cpu_count
+```
+
+### 21.3 TaskTracker
+
+**鏂囦欢**锛歚legacy/backend/monitoring/task_tracker.py`锛?45 琛岋級
+
+**绾跨▼瀹夊叏浠诲姟杩借釜鍣?*锛屾敮鎸佷笂涓嬫枃绠＄悊鍣細
 
 ```python
 class TaskTracker:
-    """任务状态追踪器"""
     def __init__(self):
-        self._tasks = {}  # task_id -> {status, start_time, end_time, ...}
-        self._lock = threading.Lock()
+        self._max_active = 200
+        self._max_history = 100    # deque(maxlen=100)
+        self._max_errors = 50      # deque(maxlen=50)
+        self._active: Dict[str, dict] = {}
+        self._history = deque(maxlen=100)
+        self._errors = deque(maxlen=50)
+        self._lock = threading.RLock()
+        self._counter = 0
 
-    def create_task(self, task_type: str, description: str = "") -> str:
-        """创建任务，返回 task_id"""
-        task_id = str(uuid.uuid4())
+    def start(self, task_type, description, meta=None) -> str:
+        """寮€濮嬩换鍔★紝杩斿洖 task_id"""
+        tid = f"task_{int(time.time())}_{self._counter}"
+        self._counter += 1
         with self._lock:
-            self._tasks[task_id] = {
-                "type": task_type,
+            self._active[tid] = {
+                "task_type": task_type,
                 "description": description,
-                "status": "pending",
+                "meta": meta or {},
                 "start_time": time.time(),
-                "end_time": None,
-                "error": None,
+                "status": "running"
             }
-        return task_id
+        return tid
 
-    def update_status(self, task_id: str, status: str, error: str = None):
-        """更新任务状态"""
-        with self._lock:
-            if task_id in self._tasks:
-                self._tasks[task_id]["status"] = status
-                if status in ("completed", "failed"):
-                    self._tasks[task_id]["end_time"] = time.time()
-                if error:
-                    self._tasks[task_id]["error"] = error
-
-    def get_active_tasks(self) -> list:
-        """获取所有未完成任务"""
-        with self._lock:
-            return [t for t in self._tasks.values()
-                    if t["status"] in ("pending", "running")]
+    def finish(self, tid, success=True, result="", error=""):
+        """瀹屾垚浠诲姟"""
+        # result 鎴?500 瀛楃锛宔rror 鎴?1000 瀛楃
+        ...
 ```
 
-### 15.2 监控 API 端点（`legacy/backend/main.py`）
-
+**涓婁笅鏂囩鐞嗗櫒鐢ㄦ硶**锛?
 ```python
-@app.get("/stats/tokens")
-async def stats_tokens():
-    """获取 token 速度统计"""
-    return {
-        "tokens_per_second": token_tracker.tokens_per_second,
-        "total_tokens": token_tracker.total_tokens,
-    }
-
-@app.get("/stats/system")
-async def stats_system():
-    """获取系统资源监控"""
-    return system_monitor.sample()
-
-@app.get("/stats/system/history")
-async def stats_system_history(limit: int = 100):
-    """获取系统监控历史"""
-    return system_monitor.get_history(limit)
-
-@app.get("/stats/tasks")
-async def stats_tasks():
-    """获取所有任务状态"""
-    return task_tracker.get_all_tasks()
-
-@app.get("/stats/tasks/active")
-async def stats_tasks_active():
-    """获取未完成任务"""
-    return task_tracker.get_active_tasks()
+with task_tracker.track("llm_call", "LLM 鎺ㄧ悊", meta={"model": "qwen3.6"}) as tid:
+    result = call_llm(...)
+    # 寮傚父鑷姩璁板綍鍒?errors
+    # 姝ｅ父閫€鍑鸿嚜鍔?finish(success=True)
 ```
 
-### 15.3 前端监控面板（`legacy/monitor.js`，364 行）
+**浠诲姟 ID 鏍煎紡**锛歚task_{timestamp}_{counter}`锛屽 `task_1785380466_42`
 
-- **实时刷新**：每 5 秒拉取一次 `/stats/system`
-- **图表渲染**：使用 Canvas 绘制 CPU/内存曲线图
-- **任务列表**：实时显示活跃任务和最近完成任务
-- **告警阈值**：CPU > 80% 或内存 > 90% 时高亮显示
+### 21.4 token 閫熷害杩借釜
 
----
+**鏂囦欢**锛歚legacy/backend/metrics/token_speed_tracker.py`锛?98 琛岋級
 
-## 16. 云盘与任务管理系统
+杩借釜 LLM 璋冪敤鐨?token 閫熷害鎸囨爣锛?
+- 妯″瀷鍚嶇О
+- 鎬昏皟鐢ㄦ鏁?- 骞冲潎鑰楁椂
+- 鏈€杩戣€楁椂
+- 閿欒娆℃暟
+- 鏈€杩戣皟鐢ㄦ椂闂?- tokens/s
+- 瀛楃/s锛堢敤浜庨潪 token 璁℃暟鐨勬ā鍨嬪 OpenClaw锛?
+### 21.5 鐩戞帶 API 绔偣
 
-### 16.1 TaskManager（`legacy/main.js` 内部类）
-
-云盘任务管理器负责管理上传/下载/同步任务的状态：
-
-```javascript
-class TaskManager {
-    constructor() {
-        this.tasks = new Map();  // taskId -> task object
-        this.taskIdCounter = 0;
-    }
-
-    createTask(type, data) {
-        const taskId = `task_${++this.taskIdCounter}`;
-        this.tasks.set(taskId, {
-            id: taskId,
-            type,              // 'upload' | 'download' | 'sync' | 'delete'
-            data,
-            status: 'pending', // pending → running → completed/failed
-            progress: 0,       // 0-100
-            startTime: Date.now(),
-            endTime: null,
-            error: null,
-        });
-        this._notifyTaskUpdate(taskId);
-        return taskId;
-    }
-
-    updateProgress(taskId, progress) {
-        const task = this.tasks.get(taskId);
-        if (task) {
-            task.progress = progress;
-            if (task.status === 'pending') task.status = 'running';
-            this._notifyTaskUpdate(taskId);
-        }
-    }
-
-    completeTask(taskId, result) {
-        const task = this.tasks.get(taskId);
-        if (task) {
-            task.status = 'completed';
-            task.progress = 100;
-            task.endTime = Date.now();
-            task.result = result;
-            this._notifyTaskUpdate(taskId);
-        }
-    }
-
-    failTask(taskId, error) {
-        const task = this.tasks.get(taskId);
-        if (task) {
-            task.status = 'failed';
-            task.endTime = Date.now();
-            task.error = error;
-            this._notifyTaskUpdate(taskId);
-        }
-    }
-
-    _notifyTaskUpdate(taskId) {
-        // 通过 IPC 通知渲染进程
-        if (global.mainWindow && !global.mainWindow.isDestroyed()) {
-            global.mainWindow.webContents.send('task-update', this.tasks.get(taskId));
-        }
-    }
-}
-```
-
-### 16.2 云盘 IPC 通道（14 个）
-
-经 `legacy/main.js` 源码验证，云盘相关 IPC 通道：
-
-| 序号 | IPC 通道 | 用途 |
-|------|----------|------|
-| 1 | `cloud-drive:upload` | 上传文件到云盘 |
-| 2 | `cloud-drive:download` | 从云盘下载文件 |
-| 3 | `cloud-drive:list` | 列出云盘文件 |
-| 4 | `cloud-drive:delete` | 删除云盘文件 |
-| 5 | `cloud-drive:rename` | 重命名云盘文件 |
-| 6 | `cloud-drive:create-folder` | 创建文件夹 |
-| 7 | `cloud-drive:move` | 移动文件 |
-| 8 | `cloud-drive:copy` | 复制文件 |
-| 9 | `cloud-drive:share` | 生成分享链接 |
-| 10 | `cloud-drive:sync` | 同步本地与云盘 |
-| 11 | `cloud-drive:get-quota` | 获取云盘配额信息 |
-| 12 | `cloud-drive:get-history` | 获取操作历史 |
-| 13 | `cloud-drive:cancel-task` | 取消进行中的任务 |
-| 14 | `cloud-drive:retry-task` | 重试失败的任务 |
-
-### 16.3 按钮点击音效（`legacy/frontend/click-sound.js`）
-
-**实现方案**：Web Audio API + 预解码缓存 + 零延迟播放
-
-```javascript
-// 关键代码片段
-class ClickSound {
-    constructor() {
-        this.audioContext = null;
-        this.buffer = null;          // 预解码的 AudioBuffer
-        this.fallbackAudio = null;   // <audio> 元素作为降级方案
-    }
-
-    async init() {
-        // 1. 创建 AudioContext（用户首次交互后才能启动）
-        this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
-
-        // 2. 预解码 click_button.ogg 到 AudioBuffer
-        const response = await fetch('assets/click_button.ogg');
-        const arrayBuffer = await response.arrayBuffer();
-        this.buffer = await this.audioContext.decodeAudioData(arrayBuffer);
-
-        // 3. 降级方案：<audio> 元素克隆
-        this.fallbackAudio = document.createElement('audio');
-        this.fallbackAudio.src = 'assets/click_button.ogg';
-        this.fallbackAudio.preload = 'auto';
-    }
-
-    play() {
-        if (this.buffer && this.audioContext) {
-            // 主方案：AudioBufferSourceNode 零延迟播放
-            const source = this.audioContext.createBufferSource();
-            source.buffer = this.buffer;
-            source.connect(this.audioContext.destination);
-            source.start(0);  // 立即播放
-        } else if (this.fallbackAudio) {
-            // 降级方案：克隆 <audio> 元素
-            const clone = this.fallbackAudio.cloneNode();
-            clone.play();
-        }
-    }
-}
-
-// 全局事件委托（capture 阶段，确保最早触发）
-document.addEventListener('pointerdown', (event) => {
-    const target = event.target.closest(`
-        button, .clickable, .titlebar-close, [data-close],
-        .menu-item, .context-menu-item, .mcp-card
-    `);
-    if (target) {
-        clickSound.play();
-    }
-}, true);  // capture: true
-```
-
-**白名单选择器**（用于触发音效）：
-- `button` — 所有原生按钮
-- `.clickable` — 自定义可点击 div
-- `.titlebar-close` — 窗口关闭按钮
-- `[data-close]` — 任何带 `data-close` 属性的元素
-- `.menu-item` — 菜单项
-- `.context-menu-item` — 右键菜单项
-- `.mcp-card` — MCP 详情卡片
-
-**关键设计决策**：
-1. **使用 `pointerdown` 而非 `click`**：`pointerdown` 在按下瞬间触发，比 `click`（按下+抬起）早 50-100ms，听感更跟手
-2. **使用 capture 阶段**：在事件冒泡前先触发，避免被 stopPropagation 阻断
-3. **预解码 AudioBuffer**：避免每次播放时解码（解码耗时 10-50ms），实现真正零延迟
-4. **降级方案**：若 Web Audio API 不可用，回退到 `<audio>` 元素克隆播放
-
----
-
-## 17. 关键技术决策
-
-### 17.1 客户端-服务器分离架构
-
-**决策**：将本地客户端精简为「代理 + 本地 MCP 工具 + 本地音频/唤醒词 + 渲染」，所有 LLM/记忆/STT/TTS/搜索等计算密集型任务转移到远程服务器。
-
-**原因**：
-1. 客户端机器通常 GPU 性能有限，难以承载大模型推理
-2. 服务器端可以集中部署 GPU 资源，多客户端共享
-3. 本地 MCP 工具（桌面操作、文件管理）必须本地执行，无法远程化
-4. 音频采集（麦克风、唤醒词检测）必须本地处理，避免网络延迟
-
-**权衡**：
-- 优点：客户端轻量、启动快、跨平台易；服务器端可独立升级 GPU/模型
-- 缺点：依赖网络，网络中断时降级到本地 LM Studio（性能大幅下降）
-
-### 17.2 SSE 流式输出透传
-
-**决策**：ServerProxy 不解析 SSE 数据流，直接透传字节流给客户端。
-
-**原因**：
-1. 解析再重组会引入延迟（典型 100-300ms）
-2. 透传保持原始 chunk 边界，前端可精确渲染
-3. 减少服务器端 CPU 开销
-4. 保留 vLLM 的 `<think>` 思考过程流式输出特性
-
-**实现**：
-```python
-async with httpx.AsyncClient() as client:
-    async with client.stream("POST", url, json=payload) as response:
-        async for chunk in response.aiter_bytes():
-            yield chunk  # 直接透传
-```
-
-### 17.3 HMAC-SHA256 签名 + 时间戳防重放
-
-**决策**：MCP WebSocket 通信使用 HMAC-SHA256 签名 + ±60s 时间戳容差 + call_id 去重。
-
-**原因**：
-1. MCP 工具调用涉及敏感操作（桌面截图、文件读写），必须验证消息来源
-2. 时间戳防止重放攻击（攻击者捕获消息后重新发送）
-3. call_id 去重防止网络抖动导致的重复执行
-
-**签名算法**：
-```python
-def sign(secret: str, timestamp: int, body: str) -> str:
-    message = f"{timestamp}.{body}"
-    return hmac.new(
-        secret.encode(), message.encode(), hashlib.sha256
-    ).hexdigest()
-
-def verify(secret: str, timestamp: int, body: str, signature: str) -> bool:
-    # 1. 时间戳容差检查
-    if abs(time.time() - timestamp) > 60:
-        return False
-    # 2. 签名校验
-    expected = sign(secret, timestamp, body)
-    return hmac.compare_digest(expected, signature)
-```
-
-### 17.4 断路器模式（Circuit Breaker）
-
-**决策**：ServerProxy 内置断路器，5 次失败/60 秒触发断开，半开状态试探。
-
-**原因**：
-1. 远程服务器故障时，避免客户端陷入持续重试 → 失败 → 重试的死循环
-2. 断开状态下直接降级到本地 LM Studio，用户体验更好
-3. 半开状态周期性试探，服务器恢复后自动恢复远程调用
-
-**状态机**：
-```
-CLOSED（正常） --5 次失败--> OPEN（断开，60s）
-                                |
-                              60s 后
-                                v
-                            HALF_OPEN（试探 1 次）
-                                |
-                            成功 → CLOSED
-                            失败 → OPEN
-```
-
-### 17.5 4 级降级机制
-
-**决策**：每个关键服务都有 4 级降级链：
-
-| 级别 | 名称 | 行为 |
+| 绔偣 | 鏂规硶 | 鍔熻兘 |
 |------|------|------|
-| L0 | 正常 | 主链路工作 |
-| L1 | 主链路失败 | 自动切换到备用链路（如远程 → 本地 LM Studio） |
-| L2 | 备用链路失败 | 功能受限模式（如禁用工具调用，仅纯对话） |
-| L3 | 全部失败 | 优雅退出 + 用户提示 + 错误日志 |
+| `/monitor/system` | GET | 绯荤粺璧勬簮鐘舵€?|
+| `/monitor/tasks` | GET | 浠诲姟杩借釜鐘舵€?|
+| `/monitor/metrics` | GET | token 閫熷害鎸囨爣 |
 
-**示例**（LLM 调用降级链）：
+---
+
+## 22. OpenClaw 妗ユ帴
+
+### 22.1 妯″潡姒傝
+
+**鏂囦欢**锛歚legacy/backend/openclaw_bridge.py`锛?02 琛岋級
+
+OpenClaw 鏄熀浜?WebSocket 鐨勫娓犻亾缃戝叧锛孒TTP `/v1/chat/completions` 涓嶅伐浣滐紝**姝ｇ‘鏂瑰紡鏄€氳繃 CLI 瀛愯繘绋嬭皟鐢?*锛歚node openclaw.mjs agent --agent main --message "..." --json`
+
+### 22.2 璺緞瑙ｆ瀽锛堣縼绉诲弸濂斤級
+
+```python
+_BACKEND_DIR = Path(__file__).resolve().parent          # legacy/backend/
+_PROJECT_ROOT = _BACKEND_DIR.parent                      # legacy/
+_OPENCLAW_REPO_DIR = _PROJECT_ROOT / "openclaw-main"     # legacy/openclaw-main/
+_OPENCLAW_CLI = _OPENCLAW_REPO_DIR / "openclaw.mjs"      # CLI 鍏ュ彛
+_OPENCLAW_STATE_DIR = _PROJECT_ROOT / ".openclaw" / "state"
+_OPENCLAW_CONFIG_PATH = _OPENCLAW_STATE_DIR / "openclaw.json"
 ```
-L0: 远程 vLLM（XXX.XX.XX.XX:9000）
-    ↓ 失败
-L1: 本地 LM Studio（XXX.XX.XX.XX:12345）
-    ↓ 失败
-L2: Ollama（XXX.XX.XX.XX:11434）
-    ↓ 失败
-L3: 返回错误提示 + 建议检查服务
+
+鎵€鏈夎矾寰勫熀浜?`__file__` 瑙ｆ瀽锛屾暣涓?`legacy/` 鐩綍鍙暣浣撹縼绉汇€?
+### 22.3 OpenClawConfig
+
+```python
+@dataclass
+class OpenClawConfig:
+    base_url: str = "http://127.0.0.1:18789"  # Gateway HTTP锛堜粎 /health锛?    token: str = ""                            # Gateway 璁よ瘉 token
+    model: str = "lmstudio/qwen3.6@iq4_xs"    # 浠呮樉绀虹敤
+    timeout: int = 180                         # CLI 瓒呮椂绉掓暟
+    enabled: bool = True
+    agent_id: str = "main"
+    cli_path: str = ""           # 鐢辫矾寰勫父閲忓～鍏?    state_dir: str = ""          # 鐢辫矾寰勫父閲忓～鍏?    config_path: str = ""        # 鐢辫矾寰勫父閲忓～鍏?    project_root: str = ""       # 鐢辫矾寰勫父閲忓～鍏?```
+
+### 22.4 CLI 璋冪敤
+
+```python
+def _run_cli(self, args, timeout=None):
+    """鎵ц openclaw CLI 鍛戒护"""
+    cmd = ["node", self.config.cli_path] + args
+
+    # 鐜鍙橀噺娉ㄥ叆
+    env = self._build_env()
+    # OPENCLAW_STATE_DIR, OPENCLAW_HOME, OPENCLAW_CONFIG_PATH
+    # OPENCLAW_GATEWAY_TOKEN锛堣 CLI 鑷姩璁よ瘉锛?
+    # Windows 闅愯棌鎺у埗鍙?    startupinfo = subprocess.STARTUPINFO()
+    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startupinfo.wShowWindow = subprocess.SW_HIDE
+    creationflags = subprocess.CREATE_NO_WINDOW
+
+    result = subprocess.run(
+        cmd, capture_output=True, text=True,
+        encoding="utf-8", errors="replace",
+        cwd=_OPENCLAW_REPO_DIR,
+        env=env, timeout=timeout,
+        startupinfo=startupinfo,
+        creationflags=creationflags
+    )
+
+    # 瑙ｆ瀽 JSON 杈撳嚭
+    parsed = self._parse_json(result.stdout)
+    return {
+        "ok": result.returncode == 0,
+        "stdout": result.stdout,
+        "stderr": result.stderr,
+        "returncode": result.returncode,
+        "elapsed_ms": elapsed,
+        "parsed": parsed
+    }
 ```
 
-### 17.6 双渲染后端（Three.js + UE5）
+### 22.5 鑱婂ぉ鏂规硶
 
-**决策**：保留 Electron+Three.js 作为默认渲染后端，UE5 作为可选高性能后端。
+```python
+def chat(self, message, session_id=None, system_prompt=None, attachments=None):
+    """鍚?OpenClaw agent 鍙戦€佹秷鎭?""
+    args = ["agent", "--agent", self.config.agent_id,
+            "--message", message, "--json",
+            "--timeout", str(self.config.timeout)]
+    if session_id:
+        args.extend(["--session-id", session_id])
 
-**原因**：
-1. Three.js 启动快、跨平台、资源占用低，满足大部分场景
-2. UE5 画质极致，但启动慢（10-30s）、资源占用高（2-4GB 显存）
-3. 用户可在前端通过 `use_ue5` 配置切换
-4. UEBridge 统一抽象两种后端的接口
+    # 棰濆 30s 缂撳啿
+    result = self._run_cli(args, timeout=self.config.timeout + 30)
 
-### 17.7 上下文分级压缩
+    if result["parsed"]:
+        meta = result["parsed"].get("meta", {})
+        # 鏂囨湰鎻愬彇浼樺厛绾?        content = (meta.get("finalAssistantVisibleText")
+                   or meta.get("finalAssistantRawText")
+                   or result["parsed"].get("payloads", [{}])[0].get("text", "")
+                   or result["parsed"].get("summary", ""))
+        session_id = meta.get("agentMeta", {}).get("sessionId")
 
-**决策**：根据上下文占用率触发 3 级压缩策略：
+    # token 閫熷害璁板綍
+    try:
+        metrics.get_token_speed_tracker().record_call_by_chars(
+            model=f"openclaw/{self.config.model}",
+            text_length=len(content),
+            elapsed_sec=elapsed,
+            chars_per_token=1.8
+        )
+    except Exception:
+        pass  # 寮傚父鍚炴帀锛屼笉褰卞搷涓绘祦绋?
+    return ChatResult(ok=True, content=content, ...)
+```
 
-| 占用率 | 级别 | 压缩策略 |
-|--------|------|----------|
-| ≤ 10% | 不压缩 | 保持原样 |
-| > 10% | L1 | 压缩工具调用结果（保留摘要） |
-| > 60% | L2 | 删除 thinking 内容（`<think>` 标签） |
-| > 80% | L3 | 截断工具历史（仅保留最近 N 次） |
+### 22.6 浠诲姟缁撴灉娉ㄥ叆
 
-**原因**：
-1. qwen3.6 上下文窗口 32768，长对话容易超限
-2. 分级压缩在保留关键信息（用户消息、最近工具调用）的同时，逐步丢弃低价值内容
-3. 避免一刀切截断导致对话上下文丢失
+```python
+def inject_result(self, task_id, result, success=True,
+                  session_id=None, reply_to=None):
+    """娉ㄥ叆浠诲姟缁撴灉閫氱煡"""
+    message = f"[妗岄潰瀹犵墿浠诲姟缁撴灉閫氱煡] task_id={task_id} 鐘舵€?{'鎴愬姛' if success else '澶辫触'}\n{result}\n璇峰熀浜庝互涓婄粨鏋滐紝閫氳繃鍘熷娑堟伅娓犻亾鍛婄煡鐢ㄦ埛浠诲姟瀹屾垚鎯呭喌銆?
+    if reply_to:
+        message += f"\n鍥炲鐩爣锛歿reply_to}"
+    return self.chat(message, session_id)
+```
 
-### 17.8 三文件轮转日志
+### 22.7 璇婃柇鎺ュ彛
 
-**决策**：日志系统使用三文件轮转（`app.log` → `app.log.1` → `app.log.2`），单文件最大 10MB。
+```python
+def test_connection(self):
+    """璇婃柇杩炴帴鐘舵€?""
+    return {
+        "enabled": self.config.enabled,
+        "base_url": self.config.base_url,
+        "model": self.config.model,
+        "agent_id": self.config.agent_id,
+        "cli_path": self.config.cli_path,
+        "cli_exists": Path(self.config.cli_path).exists(),
+        "state_dir": self.config.state_dir,
+        "config_path": self.config.config_path,
+        "config_exists": Path(self.config.config_path).exists(),
+        "has_token": bool(self.config.token),
+        "status": status  # disabled/unreachable/cli_missing/config_missing/ok
+    }
+```
 
-**原因**：
-1. 单文件无限增长会导致磁盘占满
-2. 三文件轮转保留最近 30MB 日志，足够排查问题
-3. 实时日志查看（`tail -f app.log`）不会被旧日志干扰
+### 22.8 OpenClaw 閰嶇疆瑕佹眰
 
-### 17.9 GPU 互斥锁（SENTINEL）
+- `api`: `"openai-completions"`
+- `timeoutSeconds`: 1200
+- `agentRuntime.id`: `"openclaw"`
+- `gateway.remote.token`: 蹇呭～
+- `codex` 鎻掍欢锛氱鐢?- `agents.defaults.thinkingDefault`: `"off"`锛坬wen3.6 thinking=medium 浼氬鑷?10+ 鍒嗛挓鎺ㄧ悊瓒呮椂锛?- `diagnostics.stuckSessionAbortMs`: 900000锛?5 鍒嗛挓锛岄伩鍏?OPENCLAW_DIRECT_ABORT锛?- `weixin` 鍜?`pet-bridge` 鎻掍欢锛氬繀椤诲惎鐢?- Gateway 绔彛锛?8789
+- OpenClaw 鍜屾闈㈠疇鐗╁叡浜?qwen3.6@iq4_xs 妯″瀷锛?*浠呮敮鎸佷竴涓苟鍙戣姹?*
 
-**决策**：SENTINEL 多 LLM 实例共享 GPU 时使用 Redis 分布式锁。
+### 22.9 鍗曚緥宸ュ巶
 
-**原因**：
-1. 服务器 GPU 资源有限（如单卡 24GB），多 LLM 实例同时推理会 OOM
-2. Redis 分布式锁确保同一时刻只有一个 LLM 实例占用 GPU
-3. 其他实例排队等待，避免 OOM 崩溃
+```python
+_bridge = None
+_bridge_lock = threading.Lock()
 
-**实现**：
+def get_bridge(config=None) -> OpenClawBridge:
+    global _bridge
+    if _bridge is None:
+        with _bridge_lock:
+            if _bridge is None:
+                _bridge = OpenClawBridge(config)
+    return _bridge
+```
+
+---
+
+## 23. 鏈嶅姟鍣ㄤ富鍏ュ彛
+
+### 23.1 妯″潡姒傝
+
+**鏂囦欢**锛歚server/backend/main.py`锛?55 琛岋級
+
+鏈嶅姟鍣ㄤ富鍏ュ彛鍩轰簬 FastAPI 鏋勫缓锛屾寕杞?17 涓矾鐢辨ā鍧楋紝鎻愪緵 LLM 鎺ㄧ悊銆佽蹇嗙鐞嗐€佹悳绱€佷换鍔＄紪鎺掋€丱SINT 鎯呮姤銆佹枃妗ｈВ鏋愩€佸彲瑙嗗寲绛夊畬鏁村悗绔兘鍔涖€?
+### 23.2 搴旂敤鍒濆鍖?
+```python
+app = FastAPI(
+    title="Crowl Server",
+    version="2.0.0",
+    description="Crowl 妗岄潰瀹犵墿 AI 鏈嶅姟鍣ㄥ悗绔?
+)
+
+# 閮ㄧ讲鏈嶅姟鍣?DEPLOY_SERVER = "xx.xx.xx.xx"
+```
+
+### 23.3 涓棿浠舵寕杞介『搴?
+```python
+# 1. CORS锛堝厑璁告墍鏈夋潵婧愶級
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# 2. API Key 鏍￠獙锛堝叏灞€锛?app.add_middleware(APIKeyMiddleware)
+
+# 3. SENTINEL 鍚堣鎶ゆ爮锛堟潯浠舵寕杞斤級
+if cfg.SENTINEL_ENABLED:
+    app.add_middleware(EthicalGuardrailMiddleware, ...)
+```
+
+**涓棿浠舵墽琛岄『搴?*锛堣姹傛祦鍏ユ柟鍚戯級锛?
+```
+璇锋眰 鈫?CORS 鈫?APIKeyMiddleware 鈫?EthicalGuardrailMiddleware 鈫?璺敱澶勭悊鍣?```
+
+### 23.4 璺敱鎸傝浇鎬昏
+
+17 涓矾鐢辨ā鍧楀叏閮ㄤ娇鐢?`try/except` 瀹归敊鎸傝浇锛堝け璐ヤ粎璀﹀憡涓嶉樆濉炲惎鍔級锛?
+| 璺敱妯″潡 | 鍓嶇紑 | 鏍囩 | 鏍稿績鍔熻兘 |
+|---------|------|------|---------|
+| `chat` | `/chat` | chat | 瀵硅瘽璺敱锛? 绔偣锛孲SE 娴佸紡锛?|
+| `auth` | `/api` | auth | API Key 楠岃瘉 |
+| `memory` | `/memory` | memory | 璁板繂 CRUD锛? 绔偣锛?|
+| `search` | `/search` | search | 娣卞害鎼滅储 + SearXNG |
+| `stt` | `/stt` | stt | 璇煶璇嗗埆 |
+| `tts` | `/tts` | tts | 璇煶鍚堟垚 + 璇煶瀵硅瘽 |
+| `openclaw` | `/openclaw` | openclaw | OpenClaw 妗ユ帴 |
+| `mcp_proxy` | (鏃犲墠缂€) | mcp | MCP 宸ュ叿浠ｇ悊锛?3 schema锛?|
+| `hybrid` | (鏃犲墠缂€) | hybrid | UI-TARS + 鏂囨。瑙ｆ瀽 |
+| `monitor` | `/monitor` | monitor | 绯荤粺鐩戞帶 |
+| `tasks` | `/tasks` | tasks | 瀹氭椂浠诲姟缂栨帓 |
+| `prompts` | `/prompts` | prompts | 绯荤粺鎻愮ず璇嶇鐞?|
+| `metrics` | `/metrics` | metrics | 鎬ц兘鎸囨爣 |
+| `cloud_drive` | `/cloud_drive` | cloud_drive | 浜戠洏瀛樺偍 |
+| `sentinel` | (鍐呴儴 `/sentinel`) | sentinel | OSINT 鎯呮姤绯荤粺 |
+| `langgraph` | `/langgraph` | langgraph | ReAct Agent |
+| `visualization` | (鍐呴儴 `/visualization`) | visualization | 鑺傜偣鍥捐氨浜嬩欢鎬荤嚎 |
+
+### 23.5 SENTINEL 鐗规畩鍚姩
+
+```python
+# MCP Tool Server 鍦?daemon 绾跨▼涓惎鍔紙绔彛 8003锛?if cfg.SENTINEL_ENABLED:
+    import threading
+    from sentinel.services.mcp_server import run_mcp_server
+    t = threading.Thread(target=run_mcp_server, daemon=True)
+    t.start()
+```
+
+### 23.6 鍚姩浜嬩欢
+
+```python
+@app.on_event("startup")
+async def startup_event():
+    # 鍒濆鍖栨棩蹇楃郴缁?    setup_logging(cfg.LOG_LEVEL)
+    logger.info("=" * 60)
+    logger.info("Crowl Server 鍚姩涓?..")
+
+    # 棰勭儹妯″瀷绠＄悊鍣?    await model_manager.warmup()
+
+    # 鍒濆鍖?PostgreSQL 杩炴帴姹?    await postgres_pool.init()
+
+    logger.info("Crowl Server 鍚姩瀹屾垚")
+```
+
+### 23.7 鏈嶅姟鍣ㄧ鍙?
+- **涓绘湇鍔?*锛歚0.0.0.0:9000`锛團astAPI + uvicorn锛?- **LM Studio**锛歚127.0.0.1:1234`锛堟ā鍨嬫帹鐞嗭級
+- **SearXNG**锛歚8888`锛堝厓鎼滅储锛?- **PostgreSQL**锛歚5432`锛堟暟鎹簱锛?- **ChromaDB**锛氾紙宓屽叆寮忥紝鏃犵嫭绔嬬鍙ｏ級
+- **SENTINEL MCP**锛歚8003`锛圤SINT 宸ュ叿鏈嶅姟锛?- **SENTINEL LLM**锛歚8005-8008`锛? 涓?llama.cpp 瀹炰緥锛?- **OpenClaw Gateway**锛歚18789`
+- **瀹㈡埛绔悗绔?*锛歚127.0.0.1:8001`锛圵indows 绔級
+
+---
+
+## 24. 鏈嶅姟鍣ㄩ厤缃郴缁?
+### 24.1 妯″潡姒傝
+
+**鏂囦欢**锛歚server/backend/config.py`锛?60 琛岋級
+
+鏈嶅姟鍣ㄩ厤缃泦涓鐞嗭紝鏀寔鐜鍙橀噺瑕嗙洊銆?
+### 24.2 鏍稿績閰嶇疆椤?
+```python
+# ============ LM Studio ============
+LMSTUDIO_BASE_URL = "http://127.0.0.1:1234/v1"
+LMSTUDIO_API_KEY = "lm-studio"
+LMSTUDIO_MODEL = "qwen3.6@iq4_xs"        # 涓绘ā鍨?LMSTUDIO_PORT = 1234
+LMSTUDIO_TTL = 6048800                    # 7 澶╋紙闃叉鑷姩鍗歌浇锛?LMSTUDIO_CONTEXT_LENGTH = 262144          # 256K tokens
+LMSTUDIO_PARALLEL = 1                     # 鍗?slot锛堝唴瀛樼害鏉燂級
+LLAMA_SERVER_MAX_COUNT = 1                # 鏈€澶у苟鍙戣姹?
+# ============ PostgreSQL ============
+PG_DSN = "postgresql://crowl:password@localhost:5432/crowl"
+PG_POOL_MIN = 2
+PG_POOL_MAX = 10
+PG_COMMAND_TIMEOUT = 30
+
+# ============ SearXNG ============
+SEARXNG_URL = "http://127.0.0.1:8888"
+SEARXNG_TIMEOUT = 30
+
+# ============ 鎼滅储杈呭姪妯″瀷 ============
+SEARCH_ASSISTANT_MODEL = None  # 澶嶇敤涓绘ā鍨嬶紝涓婁笅鏂囬殧绂?
+# ============ ChromaDB ============
+CHROMA_PERSIST_DIR = "./data/chromadb"
+EMBEDDING_MODEL = "BAAI/bge-m3"
+EMBEDDING_DIM = 1024
+
+# ============ Whisper ============
+WHISPER_MODEL = "base"
+WHISPER_DEVICE = "cpu"
+WHISPER_COMPUTE_TYPE = "int8"
+WHISPER_LANGUAGE = "zh"
+
+# ============ ChatTTS ============
+CHATTTS_DEVICE = "cpu"
+CHATTTS_SPEAKER_SEED = 42
+CHATTTS_SPEED = 1.0
+CHATTTS_TEMPERATURE = 0.3
+CHATTTS_MODEL_DIR = "./data/chattts_model"
+
+# ============ OpenClaw ============
+OPENCLAW_ENABLED = True
+OPENCLAW_CLI_PATH = "node"
+OPENCLAW_SCRIPT = "/root/openclaw/openclaw.mjs"
+OPENCLAW_TIMEOUT = 180
+OPENCLAW_AGENT_ID = "main"
+OPENCLAW_GATEWAY_TOKEN = ""
+OPENCLAW_HOME = "/root/openclaw"
+OPENCLAW_GATEWAY_PORT = 18789
+
+# ============ SENTINEL-OSINT ============
+SENTINEL_ENABLED = False
+SENTINEL_PG_DSN = "postgresql://postgres:password@localhost:5432/osint"
+SENTINEL_REDIS_URL = "redis://localhost:6379/3"
+SENTINEL_RATE_LIMIT = 60  # 姣?case 姣忓垎閽?
+# ============ API Key ============
+API_KEY = "password"  # 榛樿 API Key
+
+# ============ 鏃ュ織 ============
+LOG_LEVEL = "INFO"
+
+# ============ 浜戠洏 ============
+CLOUD_DRIVE_ROOT = "/root/cloud_drive"
+CLOUD_DRIVE_MAX_SIZE = 10 * 1024 * 1024 * 1024  # 10GB
+
+# ============ 閮ㄧ讲 ============
+DEPLOY_SERVER = "xx.xx.xx.xx"
+DEPLOY_SSH_PORT = 22
+DEPLOY_SSH_USER = "root"
+DEPLOY_CONCURRENT = 16  # SSH 骞跺彂涓婁紶鏁?```
+
+### 24.3 TTL 涓庝笂涓嬫枃闀垮害鏉冭　
+
+```python
+# LM Studio TTL = 6048800 绉掞紙7 澶?+ 800 绉掔紦鍐诧級
+# 鏄惧瓨/涓婁笅鏂囨潈琛★細
+# - ctx=262144 (256K) 鍗犵敤绾?4-6GB 鏄惧瓨锛堝彇鍐充簬妯″瀷锛?# - KV cache 榛樿 f16锛屽彲鎵嬪姩璁句负 Q8_0 鑺傜渷 50% 鏄惧瓨
+# - parallel=1 纭繚鍗?slot锛岄伩鍏嶆樉瀛樻孩鍑?# - TTL=7澶?闃叉 LM Studio 绌洪棽鑷姩鍗歌浇妯″瀷
+LMSTUDIO_TTL = 6048800
+LMSTUDIO_CONTEXT_LENGTH = 262144
+```
+
+---
+
+## 25. LM Studio 妯″瀷绠＄悊
+
+### 25.1 妯″潡姒傝
+
+**鏂囦欢**锛歚server/backend/model_manager.py`锛?74 琛岋級
+
+绠＄悊 LM Studio 妯″瀷鐢熷懡鍛ㄦ湡锛屽寘鎷姞杞姐€佸嵏杞姐€佸垏鎹€佸仴搴锋鏌ャ€佽繘绋嬫竻鐞嗐€?
+### 25.2 鏍稿績绫?
+```python
+class ModelManager:
+    """LM Studio 妯″瀷鐢熷懡鍛ㄦ湡绠＄悊"""
+
+    def __init__(self):
+        self._current_model = None       # 褰撳墠鍔犺浇鐨勬ā鍨?        self._default_model = cfg.LMSTUDIO_MODEL  # "qwen3.6@iq4_xs"
+        self._lock = threading.RLock()
+        self._lmstudio_process = None    # LM Studio 杩涚▼
+        self._activity = {}              # chat_activity 鐘舵€?```
+
+### 25.3 妯″瀷鍔犺浇
+
+```python
+async def load_model(self, model_name: str, context_length: int = None,
+                     ttl: int = None, parallel: int = 1) -> bool:
+    """鍔犺浇鎸囧畾妯″瀷鍒?LM Studio"""
+    # 鏋勯€犲姞杞借姹?    payload = {
+        "model": model_name,
+        "context_length": context_length or cfg.LMSTUDIO_CONTEXT_LENGTH,
+        "ttl": ttl or cfg.LMSTUDIO_TTL,
+        "parallel": parallel,
+    }
+    # POST http://127.0.0.1:1234/v1/models/load
+    ...
+
+async def unload_model(self, model_name: str) -> bool:
+    """鍗歌浇妯″瀷"""
+    # POST http://127.0.0.1:1234/v1/models/unload
+    ...
+```
+
+### 25.4 妯″瀷鍒囨崲锛圲I-TARS 鏀寔锛?
+```python
+async def switch_to_model(self, model_name: str) -> bool:
+    """鍒囨崲鍒版寚瀹氭ā鍨嬶紙鍗歌浇褰撳墠 + 鍔犺浇鏂版ā鍨嬶級"""
+    if self._current_model == model_name:
+        return True
+    if self._current_model:
+        await self.unload_model(self._current_model)
+    return await self.load_model(model_name)
+
+async def restore_default_model(self) -> bool:
+    """鎭㈠榛樿妯″瀷"""
+    return await self.switch_to_model(self._default_model)
+```
+
+**UI-TARS 鍒囨崲娴佺▼**锛?
+```
+1. switch_to_model("ui-tars-7b")     鈫?鍗歌浇 qwen3.6锛屽姞杞?ui-tars
+2. 璋冪敤 LM Studio 瑙嗚鎺ㄧ悊            鈫?鎴浘 + 鎸囦护 鈫?Action
+3. restore_default_model()           鈫?鍗歌浇 ui-tars锛屾仮澶?qwen3.6
+```
+
+### 25.5 鍋ュ悍妫€鏌?
+```python
+async def health_check(self) -> dict:
+    """妫€鏌?LM Studio 鍋ュ悍鐘舵€?""
+    # GET http://127.0.0.1:1234/v1/models
+    return {
+        "available": ...,
+        "loaded_models": [...],
+        "current_model": self._current_model,
+    }
+```
+
+### 25.6 杩涚▼娓呯悊
+
+```python
+def cleanup_lmstudio_processes(self):
+    """娓呯悊娈嬬暀鐨?LM Studio 杩涚▼"""
+    # 鎵弿 llama.cpp / lmstudio 杩涚▼
+    # 浼橀泤缁堟锛圫IGTERM锛?    # 绛夊緟 5 绉?    # 寮哄埗缁堟锛圫IGKILL锛?```
+
+### 25.7 chat_activity 鍗忚皟
+
+鐢变簬 LM Studio `parallel=1`锛堝崟 slot锛夛紝闇€瑕佸崗璋冧富瀵硅瘽涓庡畾鏃朵换鍔＄殑璧勬簮绔炰簤锛?
+```python
+async def acquire_chat_slot(self, task_id: str, timeout: int = 300) -> bool:
+    """鑾峰彇鑱婂ぉ slot锛堢瓑寰呭綋鍓嶈姹傚畬鎴愶級"""
+
+async def release_chat_slot(self, task_id: str):
+    """閲婃斁鑱婂ぉ slot"""
+```
+
+### 25.8 棰勭儹
+
+```python
+async def warmup(self):
+    """鍚姩鏃堕鐑ā鍨?""
+    # 1. 娓呯悊娈嬬暀杩涚▼
+    self.cleanup_lmstudio_processes()
+    # 2. 鍔犺浇榛樿妯″瀷
+    await self.load_model(self._default_model)
+    # 3. 鍙戦€佹祴璇曡姹傜‘璁ゅ彲鐢?    ...
+```
+
+---
+
+## 26. 鏈嶅姟鍣ㄥ璇濊矾鐢?
+### 26.1 妯″潡姒傝
+
+**鏂囦欢**锛歚server/backend/chat/router.py`锛?363 琛岋級
+
+鎻愪緵 6 涓璇濈鐐癸紝鏀寔 SSE 娴佸紡鍝嶅簲銆佸伐鍏疯皟鐢ㄥ惊鐜€佷笂涓嬫枃鍘嬬缉銆?
+### 26.2 绔偣鍒楄〃
+
+| 绔偣 | 鏂规硶 | 鍔熻兘 |
+|------|------|------|
+| `/chat/action` | POST | 涓诲璇濈鐐癸紙SSE 娴佸紡 + 宸ュ叿璋冪敤锛?|
+| `/chat/stream` | POST | 绾祦寮忓璇濓紙鏃犲伐鍏凤級 |
+| `/chat` | POST | 闈炴祦寮忓璇濓紙宸插純鐢紝杩斿洖 422锛?|
+| `/chat/history` | GET | 鑾峰彇瀵硅瘽鍘嗗彶 |
+| `/chat/context` | GET | 鑾峰彇涓婁笅鏂囧帇缂╅瑙?|
+| `/chat/clear` | POST | 娓呯┖瀵硅瘽鍘嗗彶 |
+
+### 26.3 /chat/action 绔偣
+
+```python
+@router.post("/chat/action")
+async def chat_action(request: Request):
+    """涓诲璇濈鐐癸紙SSE 娴佸紡 + 宸ュ叿璋冪敤寰幆锛?""
+    body = await request.json()
+    message = body.get("message", "")
+    images = body.get("images", [])
+    enable_tools = body.get("enable_tools", True)
+    timestamp = body.get("timestamp")  # 瀹㈡埛绔湰鍦版椂闂?
+    async def event_generator():
+        # 1. 鑾峰彇鑱婂ぉ slot
+        yield _sse({"status": "thinking"})
+
+        # 2. 鏋勫缓娑堟伅
+        messages = await build_messages(message, images, timestamp)
+
+        # 3. 宸ュ叿璋冪敤寰幆
+        while True:
+            # 璋冪敤 LLM
+            async for event in llm_client.chat_stream(messages, tools=tool_schemas):
+                if event["type"] == "thinking_chunk":
+                    yield _sse({"thinking_chunk": event["content"]})
+                elif event["type"] == "reply_chunk":
+                    yield _sse({"reply_chunk": event["content"]})
+                elif event["type"] == "tool_call":
+                    yield _sse({"tool_call": event})
+
+            # 4. 濡傛灉鏈夊伐鍏疯皟鐢紝鎵ц宸ュ叿
+            if tool_calls:
+                for tc in tool_calls:
+                    yield _sse({"tool_start": tc})
+                    result = await execute_tool(tc)
+                    yield _sse({"tool_result": result})
+                    messages.append({"role": "tool", "content": result})
+                # 缁х画寰幆锛岃 LLM 鍩轰簬宸ュ叿缁撴灉鍥炲
+            else:
+                break
+
+        # 5. 淇濆瓨鍘嗗彶
+        await save_history(message, reply, timestamp)
+        yield _sse({"done": True})
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+```
+
+### 26.4 瀹㈡埛绔椂闂存埑
+
+```python
+# /chat/action, /chat, /chat/stream 蹇呴』鎺ュ彈 timestamp 鍙傛暟
+# 鍓嶇鐢熸垚 YYYY-MM-DD HH:MM:SS 鏍煎紡鐨勬湰鍦版椂闂?timestamp = body.get("timestamp")
+if not timestamp:
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+```
+
+### 26.5 涓婁笅鏂囧帇缂?
+```python
+async def build_messages(message, images, timestamp):
+    """鏋勫缓娑堟伅鏁扮粍锛堝惈涓婁笅鏂囧帇缂╋級"""
+    # 1. 鍔犺浇鍘嗗彶
+    history = await postgres_pool.load_chat_history()
+
+    # 2. 浼扮畻 token
+    total_tokens = estimate_tokens(history)
+
+    # 3. 鍒嗙骇鍘嬬缉
+    if total_tokens > CONTEXT_WINDOW * 0.6:
+        # Level 2: 鍒犻櫎 <think> + 鍘嬬缉 tool 缁撴灉
+        history = compress_level2(history)
+    elif total_tokens > CONTEXT_WINDOW * 0.1:
+        # Level 1: 鍘嬬缉 tool 缁撴灉
+        history = compress_level1(history)
+
+    # 4. 鏋勫缓鏈€缁?messages
+    messages = [{"role": "system", "content": system_prompt}]
+    messages += history
+    messages.append({"role": "user", "content": message})
+    return messages
+```
+
+### 26.6 SSE 浜嬩欢绫诲瀷
+
+| 浜嬩欢瀛楁 | 绫诲瀷 | 璇存槑 |
+|---------|------|------|
+| `status` | string | 鐘舵€佹洿鏂帮紙thinking/local_fallback 绛夛級 |
+| `thinking_chunk` | string | 鎬濊€冭繃绋嬬墖娈?|
+| `reply_chunk` | string | 鍥炲鏂囨湰鐗囨 |
+| `tool_call` | object | 宸ュ叿璋冪敤璇锋眰 |
+| `tool_start` | object | 宸ュ叿寮€濮嬫墽琛?|
+| `tool_result` | object | 宸ュ叿鎵ц缁撴灉 |
+| `done` | bool | 瀵硅瘽瀹屾垚 |
+| `error` | string | 閿欒淇℃伅 |
+
+### 26.7 deep_search 涓婁笅鏂囬殧绂?
+```python
+# deep_search 澶嶇敤涓绘ā鍨?qwen3.6锛屼絾浣跨敤鐙珛鐨?messages 鏁扮粍
+# 閬垮厤姹℃煋涓诲璇濅笂涓嬫枃
+SEARCH_ASSISTANT_MODEL = None  # 涓嶄娇鐢ㄧ嫭绔嬫ā鍨?
+async def deep_search_with_isolation(query):
+    """娣卞害鎼滅储锛堜笂涓嬫枃闅旂锛?""
+    search_messages = []  # 鐙珛 messages
+    # 澶氳疆鎼滅储 + LLM 鏀瑰啓
+    ...
+```
+
+---
+
+## 27. 鏈嶅姟鍣?LLM 瀹㈡埛绔?
+### 27.1 妯″潡姒傝
+
+**鏂囦欢**锛歚server/backend/llm/client.py`锛?137 琛岋級
+**杈呭姪鏂囦欢**锛歚server/backend/llm/stream_parser.py`锛?55 琛岋級
+
+鏃犵姸鎬?LLM 瀹㈡埛绔紝鏀寔娴佸紡鍝嶅簲銆佸伐鍏疯皟鐢ㄨ凯浠ｃ€佹€濊€冭繃绋嬭В鏋愩€?
+### 27.2 LLMClient
+
+```python
+class LLMClient:
+    """鏃犵姸鎬?LLM 瀹㈡埛绔紙姣忔璋冪敤浼犲叆瀹屾暣 messages锛?""
+
+    def __init__(self):
+        self.base_url = cfg.LMSTUDIO_BASE_URL
+        self.api_key = cfg.LMSTUDIO_API_KEY
+        self.model = cfg.LMSTUDIO_MODEL
+        self.timeout = cfg.LMSTUDIO_TIMEOUT
+        self.client = openai.OpenAI(base_url=self.base_url, api_key=self.api_key)
+```
+
+### 27.3 娴佸紡瀵硅瘽
+
+```python
+def chat_stream(self, messages: List[Dict], tools: List[Dict] = None,
+                temperature: float = 0.7, max_tokens: int = 32768):
+    """娴佸紡瀵硅瘽锛堢敓鎴愬櫒锛?""
+    parser = StreamThinkParser()
+
+    response = self.client.chat.completions.create(
+        model=self.model,
+        messages=messages,
+        tools=tools,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        stream=True,
+        extra_body={"chat_template_kwargs": {"enable_thinking": True}}
+    )
+
+    for chunk in response:
+        delta = chunk.choices[0].delta
+
+        # 鎬濊€冭繃绋?        reasoning = getattr(delta, "reasoning_content", None)
+        if reasoning:
+            yield {"type": "thinking_chunk", "content": reasoning}
+
+        # 鍥炲鍐呭
+        content = delta.content or ""
+        if content:
+            thinking_part, reply_part = parser.feed(content)
+            if thinking_part:
+                yield {"type": "thinking_chunk", "content": thinking_part}
+            if reply_part:
+                yield {"type": "reply_chunk", "content": reply_part}
+
+        # 宸ュ叿璋冪敤
+        if delta.tool_calls:
+            for tc in delta.tool_calls:
+                yield {"type": "tool_call", "content": tc}
+```
+
+### 27.4 StreamThinkParser
+
+**鏂囦欢**锛歚server/backend/llm/stream_parser.py`锛?55 琛岋級
+
+SSE 鎬濊€冩祦瑙ｆ瀽鐘舵€佹満锛屽鐞嗕袱绉嶆€濊€冩潵婧愶細
+
+```python
+class StreamThinkParser:
+    """娴佸紡瑙ｆ瀽 <think>...</think> 鏍囩鍜?reasoning_content"""
+
+    def __init__(self):
+        self.state = "initial"   # initial / thinking / replying
+        self.pending = ""        # 璺?chunk 缂撳啿
+
+    def feed(self, text: str, reasoning: str = None) -> Tuple[str, str]:
+        """杩斿洖 (thinking_part, reply_part)"""
+        # 浼樺厛澶勭悊 reasoning_content锛堢嫭绔嬪瓧娈碉級
+        # 鐒跺悗澶勭悊 content 涓殑 <think> 鏍囩
+        ...
+```
+
+### 27.5 宸ュ叿璋冪敤寰幆
+
+```python
+async def chat_with_tools(self, messages, tools, max_rounds=10):
+    """宸ュ叿璋冪敤寰幆锛堟渶澶?max_rounds 杞級"""
+    for round in range(max_rounds):
+        tool_calls = []
+        reply_text = ""
+
+        for event in self.chat_stream(messages, tools):
+            if event["type"] == "reply_chunk":
+                reply_text += event["content"]
+            elif event["type"] == "tool_call":
+                tool_calls.append(event["content"])
+
+        if not tool_calls:
+            return reply_text  # 鏃犲伐鍏疯皟鐢紝杩斿洖鏈€缁堝洖澶?
+        # 娣诲姞 assistant 娑堟伅锛堝惈 tool_calls锛?        messages.append({"role": "assistant", "content": reply_text,
+                         "tool_calls": tool_calls})
+
+        # 鎵ц鎵€鏈夊伐鍏疯皟鐢?        for tc in tool_calls:
+            result = await execute_tool(tc.function.name, tc.function.arguments)
+            messages.append({"role": "tool", "tool_call_id": tc.id,
+                             "content": result})
+
+    return reply_text  # 杈惧埌鏈€澶ц疆鏁帮紝杩斿洖
+```
+
+### 27.6 max_tokens 璁剧疆
+
+```python
+# max_tokens 蹇呴』璁剧疆涓?32768锛岄槻姝㈠伐鍏疯皟鐢ㄦ椂鎴柇
+LLM_MAX_TOKENS = 32768
+```
+
+### 27.7 qwen3.6 thinking 妯″紡鎺у埗
+
+```python
+# qwen3.6 闇€瑕佹樉寮?extra_body 鍙傛暟鎺у埗鎬濊€冩ā寮?extra_body = {
+    "chat_template_kwargs": {
+        "enable_thinking": True  # 鎴?False
+    }
+}
+```
+
+---
+
+## 28. 鏈嶅姟鍣?MCP 浠ｇ悊
+
+### 28.1 妯″潡姒傝
+
+**鏂囦欢**锛歚server/backend/mcp_proxy/router.py`锛?126 琛岋級
+
+MCP 宸ュ叿浠ｇ悊璺敱锛屾彁渚?23 涓伐鍏?schema锛岄€氳繃 HMAC 绛惧悕鐨?WebSocket 涓庡鎴风 MCP Server 閫氫俊銆?
+### 28.2 宸ュ叿 Schema
+
+23 涓伐鍏?schema 瑕嗙洊锛?
+| 绫诲埆 | 宸ュ叿 | 鏁伴噺 |
+|------|------|------|
+| 妗岄潰鎿嶄綔 | screenshot, execute_action, execute_command | 3 |
+| 鏂囦欢绠＄悊 | read_file, write_file, list_directory, create_file | 4 |
+| Claude Code | claude_create_session, claude_send_message, claude_code | 3 |
+| 娴忚鍣?| browser_use_run_task, browser_use_quick_* | 2 |
+| 鎼滅储 | web_search, deep_search | 2 |
+| 闊充箰 | search_music, play_music, stop_music, ... | 6 |
+| 鏂囨。 | parse_document, office_cli | 2 |
+| OpenClaw | openclaw_chat | 1 |
+
+### 28.3 宸ュ叿璋冪敤娴佺▼
+
+```
+LLM tool_call
+    鈹?    鈻?mcp_proxy/router.py
+    鈹?    鈹溾攢鈹€ 1. 楠岃瘉宸ュ叿 schema
+    鈹?    鈹溾攢鈹€ 2. HMAC 绛惧悕 WebSocket 娑堟伅
+    鈹?  鈹斺攢鈹€ 鍙戦€佸埌瀹㈡埛绔?MCP Server
+    鈹?    鈹溾攢鈹€ 3. 绛夊緟鍝嶅簲锛堣秴鏃?300s锛?    鈹?    鈹斺攢鈹€ 4. 杩斿洖宸ュ叿缁撴灉缁?LLM
+```
+
+### 28.4 Claude Code 宸ュ叿缈昏瘧
+
+```python
+# claude_code 宸ュ叿璋冪敤闇€瑕佺炕璇戯細
+# - claude_code 涓嶅甫 session_id 鈫?claude_create_session锛坢essage 鈫?first_message锛?# - claude_code 甯?session_id 鈫?claude_send_message锛堜繚鐣?message锛?
+async def _sync_call_claude_code(self, args):
+    if "session_id" not in args:
+        # 鍒涘缓鏂颁細璇?        return await claude_create_session(
+            first_message=args.get("message", "")
+        )
+    else:
+        # 鍙戦€佹秷鎭埌宸叉湁浼氳瘽
+        return await claude_send_message(
+            session_id=args["session_id"],
+            message=args.get("message", "")
+        )
+```
+
+### 28.5 瓒呮椂閰嶇疆
+
+```python
+# 宸ュ叿鎵ц瓒呮椂
+TOOL_EXECUTOR_TIMEOUT = 600  # claude_code 600s
+MCP_TOOL_TIMEOUT = 300       # 鏅€?MCP 宸ュ叿 300s
+```
+
+---
+
+## 29. 鏈嶅姟鍣ㄨ蹇嗙郴缁?
+### 29.1 妯″潡姒傝
+
+**鐩綍**锛歚server/backend/memory/`
+
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `memory_manager.py` | 鈥?| 璁板繂绠＄悊鍣?|
+| `router.py` | 鈥?| 璁板繂 API 璺敱锛? 绔偣锛?|
+| `vector_store.py` | 鈥?| ChromaDB 鍚戦噺瀛樺偍 |
+| `embedding_helper.py` | 鈥?| BAAI/bge-m3 宓屽叆 |
+| `extractor.py` | 鈥?| 璁板繂鎻愬彇鍣?|
+
+### 29.2 璁板繂 API 绔偣
+
+| 绔偣 | 鏂规硶 | 鍔熻兘 |
+|------|------|------|
+| `/memory/search` | POST | 妫€绱㈢浉鍏宠蹇?|
+| `/memory/add` | POST | 娣诲姞璁板繂 |
+| `/memory/list` | GET | 鍒楀嚭鎵€鏈夎蹇?|
+| `/memory/delete/{id}` | DELETE | 鍒犻櫎鎸囧畾璁板繂 |
+| `/memory/clear` | POST | 娓呯┖鎵€鏈夎蹇?|
+| `/memory/stats` | GET | 璁板繂缁熻 |
+| `/memory/sync` | POST | 鍚屾瀹㈡埛绔蹇?|
+
+### 29.3 璁板繂鎻愬彇
+
+```python
+class MemoryExtractor:
+    """浠庡璇濅腑鎻愬彇璁板繂"""
+
+    async def extract(self, user_message, assistant_reply):
+        """鎻愬彇璁板繂锛堣皟鐢?LLM锛?""
+        prompt = f"""
+        浠庝互涓嬪璇濅腑鎻愬彇鍊煎緱闀挎湡璁板繂鐨勪俊鎭細
+        鐢ㄦ埛: {user_message}
+        鍔╂墜: {assistant_reply}
+
+        鎻愬彇鏍煎紡: JSON 鏁扮粍锛屾瘡椤瑰惈 type/ content/ importance
+        type: semantic(浜嬪疄) / episodic(浜嬩欢) / summary(鎽樿)
+        """
+        result = await llm_client.chat([
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": "鎻愬彇璁板繂"}
+        ])
+        return parse_json(result)
+```
+
+### 29.4 鍚屾鏈哄埗
+
+瀹㈡埛绔拰鏈嶅姟鍣ㄥ叡浜?ChromaDB 涓诲瓨鍌紝閫氳繃 `/memory/sync` 绔偣鍚屾锛?
+```
+瀹㈡埛绔蹇嗗彉鏇?鈫?POST /memory/sync 鈫?鏈嶅姟鍣?ChromaDB 鏇存柊
+                                          鈹?                                          鈻?                                    涓嬫妫€绱㈡椂鐢熸晥
+```
+
+---
+
+## 30. 鎼滅储绯荤粺
+
+### 30.1 妯″潡姒傝
+
+**鐩綍**锛歚server/backend/search/`
+
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `deep_search.py` | 1282 | 娣卞害鎼滅储缂栨帓 |
+| `searxng_client.py` | 567 | SearXNG 瀹㈡埛绔?|
+
+### 30.2 SearXNG 閰嶇疆
+
+**绔彛**锛歚http://127.0.0.1:8888`
+
+**绂佺敤鐨勫紩鎿?*锛堥槻姝㈤獙璇佺爜鍜屽姞杞藉け璐ワ級锛?
+- `sogou`锛堥獙璇佺爜闂锛?- `360search`锛堥獙璇佺爜闂锛?- `ahmia`锛堟殫缃戯紝鍔犺浇鎱級
+- `torch`锛堟殫缃戯紝鍔犺浇鎱級
+
+**Bing 鐗规畩澶勭悊**锛?
+- `allow_redirects=True`锛圔ing 閲嶅畾鍚戯級
+- 瑙ｆ瀽 `bing.com/ck/a` 璺宠浆閾炬帴
+
+### 30.3 SearXNGClient
+
+```python
+class SearXNGClient:
+    """SearXNG 鍏冩悳绱㈠鎴风"""
+
+    def __init__(self):
+        self.base_url = cfg.SEARXNG_URL  # http://127.0.0.1:8888
+        self.timeout = cfg.SEARXNG_TIMEOUT  # 30s
+        self.client = httpx.AsyncClient(timeout=self.timeout)
+
+    async def search(self, query, categories="general", max_results=10):
+        """鎵ц鎼滅储"""
+        params = {
+            "q": query,
+            "format": "json",
+            "categories": categories,
+            "engines": "bing,google,baidu,brave",  # 鍚敤鐨勫紩鎿?        }
+        response = await self.client.get(f"{self.base_url}/search", params=params)
+        return self._parse_results(response.json(), max_results)
+```
+
+### 30.4 DeepSearch 缂栨帓
+
+```python
+class DeepSearch:
+    """澶氳疆娣卞害鎼滅储缂栨帓"""
+
+    async def search(self, query, max_rounds=3):
+        """澶氳疆鎼滅储 + LLM 鏀瑰啓 + 缁撴灉鍚堟垚"""
+        all_results = []
+        current_query = query
+        messages = []  # 鐙珛 messages锛堜笂涓嬫枃闅旂锛?
+        for round in range(max_rounds):
+            # 1. SearXNG 鎼滅储
+            results = await searxng_client.search(current_query)
+            all_results.extend(results)
+
+            # 2. LLM 鍒嗘瀽缁撴灉 + 鐢熸垚涓嬩竴杞煡璇?            analysis = await self._analyze_and_refine(
+                current_query, results, messages
+            )
+
+            if analysis["done"]:
+                break  # 鎼滅储瀹屾垚
+
+            current_query = analysis["next_query"]
+
+        # 3. LLM 鍚堟垚鏈€缁堢瓟妗?        synthesis = await self._synthesize(query, all_results, messages)
+        return synthesis
+```
+
+### 30.5 瀛愪簨浠舵帹閫?
+```python
+async def search_with_events(self, query):
+    """鎼滅储 + 瀛愪簨浠跺疄鏃舵帹閫?""
+    yield {"type": "search_start", "query": query}
+
+    for round in range(max_rounds):
+        results = await searxng_client.search(current_query)
+        yield {"type": "search_round", "round": round, "results": results}
+
+        analysis = await self._analyze_and_refine(...)
+        yield {"type": "query_refined", "next_query": analysis["next_query"]}
+
+    synthesis = await self._synthesize(...)
+    yield {"type": "search_complete", "synthesis": synthesis}
+```
+
+---
+
+## 31. 浠诲姟缂栨帓绯荤粺
+
+### 31.1 妯″潡姒傝
+
+**鐩綍**锛歚server/backend/tasks/`
+
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `orchestrator.py` | 641 | 浠诲姟缂栨帓鍣?|
+| `scheduler.py` | 鈥?| 瀹氭椂浠诲姟璋冨害鍣?|
+| `router.py` | 鈥?| 浠诲姟 API 璺敱 |
+
+### 31.2 TaskOrchestrator
+
+```python
+class TaskOrchestrator:
+    """浠诲姟缂栨帓鍣紙宸ュ叿璋冪敤寰幆锛?""
+
+    async def execute_task(self, task_id: str, message: str,
+                           tools: List[Dict] = None):
+        """鎵ц浠诲姟锛堟敮鎸佸伐鍏疯皟鐢ㄥ惊鐜級"""
+        messages = [{"role": "user", "content": message}]
+
+        # 鑾峰彇鑱婂ぉ slot锛堝崟 slot 鍗忚皟锛?        await model_manager.acquire_chat_slot(task_id)
+
+        try:
+            # 宸ュ叿璋冪敤寰幆
+            for round in range(MAX_ROUNDS):
+                result = await llm_client.chat_with_tools(messages, tools)
+                if result["done"]:
+                    break
+                # 鎵ц宸ュ叿
+                for tc in result["tool_calls"]:
+                    tool_result = await self._execute_tool(tc)
+                    messages.append({"role": "tool", "content": tool_result})
+
+            # 淇濆瓨缁撴灉鍒?PostgreSQL
+            await postgres_pool.save_task_result(task_id, result)
+            return result
+        finally:
+            await model_manager.release_chat_slot(task_id)
+```
+
+### 31.3 Claude Code 闆嗘垚
+
+```python
+class TaskOrchestrator:
+    async def _exec_claude_code(self, args):
+        """鎵ц claude_code 宸ュ叿璋冪敤"""
+        if "session_id" not in args:
+            return await claude_create_session(
+                first_message=args.get("message", "")
+            )
+        else:
+            return await claude_send_message(
+                session_id=args["session_id"],
+                message=args.get("message", "")
+            )
+```
+
+### 31.4 瀹氭椂浠诲姟璋冨害
+
+```python
+class TaskScheduler:
+    """瀹氭椂浠诲姟璋冨害鍣紙PostgreSQL 鎸佷箙鍖栵級"""
+
+    async def schedule_task(self, task_id, execute_at, message, tools=None):
+        """璋冨害瀹氭椂浠诲姟"""
+        await postgres_pool.save_scheduled_task(
+            task_id, execute_at, message, tools
+        )
+
+    async def check_and_execute(self):
+        """妫€鏌ュ埌鏈熶换鍔″苟鎵ц"""
+        tasks = await postgres_pool.get_due_tasks()
+        for task in tasks:
+            await self.execute_task(task["id"], task["message"])
+```
+
+### 31.5 浠诲姟 API 绔偣
+
+| 绔偣 | 鏂规硶 | 鍔熻兘 |
+|------|------|------|
+| `/tasks/create` | POST | 鍒涘缓浠诲姟 |
+| `/tasks/list` | GET | 鍒楀嚭浠诲姟 |
+| `/tasks/{id}` | GET | 鑾峰彇浠诲姟璇︽儏 |
+| `/tasks/{id}/cancel` | POST | 鍙栨秷浠诲姟 |
+| `/tasks/schedule` | POST | 璋冨害瀹氭椂浠诲姟 |
+
+### 31.6 瀹氭椂浠诲姟瀹屾垚鎻愰啋
+
+```python
+# 瀹氭椂浠诲姟瀹屾垚鍚庯紝缁撴灉淇濆瓨鍒?chat_history 琛?# 鍓嶇浠ョ伆鑹插皬瀛楃郴缁熸彁绀烘柟寮忓睍绀猴細
+# "鉁?瀹氭椂浠诲姟銆屾爣棰樸€嶅凡鎵ц 路 鏃堕棿鎴?
+
+# 妯″瀷鎵ц杈撳嚭锛堝鎻愰啋娑堟伅锛変互鏅€氳亰澶╁洖澶嶆柟寮忓睍绀?# 閫氳繃 addBotMessage() 瀹炵幇
+```
+
+---
+
+## 32. PostgreSQL 瀛樺偍灞?
+### 32.1 妯″潡姒傝
+
+**鏂囦欢**锛歚server/backend/storage/postgres.py`锛?00+ 琛岋級
+**琛ㄥ畾涔?*锛歚server/backend/storage/schema.sql`锛?03 琛岋級
+
+PostgreSQL 杩炴帴姹?+ 鏂矾鍣紝鏀寔 7 寮犺〃銆?
+### 32.2 琛ㄧ粨鏋?
+**schema.sql 瀹氫箟 7 寮犺〃**锛?
+| 琛ㄥ悕 | 鐢ㄩ€?| 鍏抽敭瀛楁 |
+|------|------|---------|
+| `chat_history` | 瀵硅瘽鍘嗗彶 | id, role, content, timestamp, images, session_id |
+| `chat_sessions` | 瀵硅瘽浼氳瘽 | session_id, title, created_at, updated_at |
+| `memories` | 闀挎湡璁板繂 | id, type, content, embedding_id, importance, created_at |
+| `scheduled_tasks` | 瀹氭椂浠诲姟 | task_id, message, execute_at, status, tools, result |
+| `task_results` | 浠诲姟缁撴灉 | task_id, result, success, error, executed_at |
+| `mcp_tool_stats` | MCP 宸ュ叿缁熻 | tool_name, total_calls, avg_duration, error_count |
+| `audit_logs` | SENTINEL 瀹¤鏃ュ織 | id, case_id, api_key, endpoint, duration_ms, timestamp |
+
+### 32.3 杩炴帴姹?
+```python
+class PostgresPool:
+    """PostgreSQL 寮傛杩炴帴姹狅紙甯︽柇璺櫒锛?""
+
+    def __init__(self):
+        self._pool = None
+        self._breaker = get_breaker("postgres", failure_threshold=5,
+                                     reset_timeout=60.0)
+        self._min_size = cfg.PG_POOL_MIN  # 2
+        self._max_size = cfg.PG_POOL_MAX  # 10
+        self._command_timeout = cfg.PG_COMMAND_TIMEOUT  # 30s
+
+    async def init(self):
+        """鍒濆鍖栬繛鎺ユ睜"""
+        self._pool = await asyncpg.create_pool(
+            dsn=cfg.PG_DSN,
+            min_size=self._min_size,
+            max_size=self._max_size,
+            command_timeout=self._command_timeout,
+        )
+
+    async def execute(self, query, *args):
+        """鎵ц鏌ヨ锛堟柇璺櫒淇濇姢锛?""
+        return await self._breaker.call(
+            self._execute_inner, query, *args
+        )
+
+    async def _execute_inner(self, query, *args):
+        async with self._pool.acquire() as conn:
+            return await conn.fetch(query, *args)
+```
+
+### 32.4 鏂矾鍣ㄤ繚鎶?
+鎵€鏈?PostgreSQL 鎿嶄綔鍖呰９鍦ㄦ柇璺櫒涓細
+
+- 杩炵画澶辫触 5 娆?鈫?鏂矾鍣ㄦ墦寮€锛?0 绉掞級
+- 鏂矾鍣ㄦ墦寮€鏃舵姏 `CircuitOpenError`
+- 60 绉掑悗杩涘叆鍗婂紑鐘舵€侊紝鍏佽 1 娆¤瘯鎺?- 璇曟帰鎴愬姛 鈫?鎭㈠ CLOSED
+- 璇曟帰澶辫触 鈫?鍥炲埌 OPEN
+
+### 32.5 鍐呭瓨闄嶇骇
+
+PostgreSQL 涓嶅彲鐢ㄦ椂锛岄檷绾у埌鍐呭瓨瀛樺偍锛?
+```python
+async def save_chat_history_fallback(message, reply, timestamp):
+    """PostgreSQL 涓嶅彲鐢ㄦ椂鐨勯檷绾ф柟妗?""
+    # 鍐欏叆鍐呭瓨鍒楄〃
+    _memory_history.append({"role": "user", "content": message, ...})
+    _memory_history.append({"role": "assistant", "content": reply, ...})
+    # 瑙﹀彂闄嶇骇閫氱煡
+    degradation_manager.report_degradation(
+        component="postgres",
+        level=DegradationLevel.DEGRADED,
+        message="PostgreSQL 涓嶅彲鐢紝闄嶇骇鍒板唴瀛樺瓨鍌?,
+        fallback="鍐呭瓨瀛樺偍锛堥噸鍚悗涓㈠け锛?
+    )
+```
+
+### 32.6 MCP 宸ュ叿缁熻
+
+```sql
+CREATE TABLE mcp_tool_stats (
+    tool_name VARCHAR(100) PRIMARY KEY,
+    total_calls INTEGER DEFAULT 0,
+    success_count INTEGER DEFAULT 0,
+    error_count INTEGER DEFAULT 0,
+    avg_duration_ms FLOAT DEFAULT 0,
+    recent_duration_ms FLOAT DEFAULT 0,
+    recent_call_time TIMESTAMP,
+    recent_result_summary TEXT
+);
+```
+
+姣忔宸ュ叿璋冪敤鍚庢洿鏂扮粺璁★細
+
+- 鎬昏皟鐢ㄦ鏁?- 鎴愬姛/閿欒娆℃暟
+- 骞冲潎/鏈€杩戣€楁椂
+- 鏈€杩戣皟鐢ㄦ椂闂?- 鏈€杩戠粨鏋滄憳瑕?
+---
+
+## 33. SENTINEL-OSINT 鎯呮姤绯荤粺
+
+### 33.1 妯″潡姒傝
+
+**鐩綍**锛歚server/backend/sentinel/`
+
+SENTINEL-OSINT 鏄湇鍔″櫒绔嫭绔嬭繍琛岀殑澶?Agent 鎯呮姤璋冩煡瀛愮郴缁燂紝鍖呭惈 5 闃舵璋冩煡娴佺▼銆? 涓?LLM 瀹炰緥鍗忓悓銆丟PU 浜掓枼閿併€佽法婧愬疄浣撴秷姝х瓑鑳藉姏銆?
+### 33.2 鏋舵瀯姒傝
+
+```
+鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?鈹?                 SENTINEL-OSINT                      鈹?鈹?                                                     鈹?鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?        鈹?鈹? 鈹?Writer   鈹? 鈹?Supervisor鈹? 鈹?Worker   鈹?        鈹?鈹? 鈹?32B GPU  鈹? 鈹?14B CPU  鈹? 鈹?8B CPU   鈹?        鈹?鈹? 鈹?:8005    鈹? 鈹?:8006    鈹? 鈹?:8007    鈹?        鈹?鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?        鈹?鈹?                                                     鈹?鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?        鈹?鈹? 鈹?VL Agent 鈹? 鈹?VRAG     鈹? 鈹?MCP Tool 鈹?        鈹?鈹? 鈹?8B GPU   鈹? 鈹?Agent    鈹? 鈹?Server   鈹?        鈹?鈹? 鈹?:8008    鈹? 鈹?         鈹? 鈹?:8003    鈹?        鈹?鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?        鈹?鈹?                                                     鈹?鈹? 鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?     鈹?鈹? 鈹?澶栭儴鏈嶅姟                                    鈹?     鈹?鈹? 鈹?Neo4j(7687) Milvus(19530) CompreFace(3300)鈹?     鈹?鈹? 鈹?CLIP(8101) Whisper(8100) SearXNG(8888)    鈹?     鈹?鈹? 鈹?dump-hub(8001) Leaky(8002) ES(9200)       鈹?     鈹?鈹? 鈹?MongoDB(27017) Redis(6379) PostgreSQL(5432)鈹?    鈹?鈹? 鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?     鈹?鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?```
+
+### 33.3 5 闃舵璋冩煡娴佺▼
+
+| 闃舵 | 鍚嶇О | 璇存槑 |
+|------|------|------|
+| 1 | Scope | 纭畾璋冩煡鑼冨洿鍜岀洰鏍?|
+| 2 | Research | 澶氱嚎骞惰璋冩煡锛堢敤鎴峰悕鎼滅储銆侀偖绠辨鏌ャ€佸煙鍚嶄俊鎭€佺綉椤垫悳绱€佸巻鍙插揩鐓с€佹硠闇插簱銆佷汉鑴稿尮閰嶏級 |
+| 3 | Reflect | 鍙嶆€濊皟鏌ョ粨鏋滐紝璇嗗埆淇℃伅缂哄彛 |
+| 4 | Resolve | 璺ㄦ簮瀹炰綋娑堟锛圥ersonResolver 5 姝ヨ仛绫伙級 |
+| 5 | Write | 鎶ュ憡鍚堟垚锛圵riter 32B 鐢熸垚缁撴瀯鍖?Markdown锛?|
+
+### 33.4 4 涓?LLM 瀹炰緥
+
+| 瑙掕壊 | 绔彛 | 妯″瀷 | GPU | 鐢ㄩ€?|
+|------|------|------|-----|------|
+| writer | 8005 | qwen3-32b | 鏄?| 鎶ュ憡鍚堟垚 |
+| supervisor | 8006 | qwen3-14b | 鍚?| 鎵ц鎽樿銆佸弽鎬?|
+| worker | 8007 | qwen3-8b | 鍚?| 骞惰璋冩煡 |
+| vl | 8008 | qwen3-vl-8b | 鏄?| 瑙嗚鎺ㄧ悊 |
+
+### 33.5 GPU 浜掓枼閿?
 ```python
 class GPUMutex:
-    """基于 Redis 的 GPU 分布式锁"""
-    def __init__(self, redis_url: str, ttl: int = 300):
-        self.redis = redis.from_url(redis_url)
-        self.ttl = ttl
+    """Redis 鍒嗗竷寮?GPU 浜掓枼閿侊紙RTX 4080S 16GB 鍗曞崱锛?""
 
-    @contextmanager
-    def gpu_locked(self, gpu_id: str = "gpu:0"):
-        """获取 GPU 锁（带 TTL 防止死锁）"""
-        lock_key = f"gpu_lock:{gpu_id}"
-        # 自旋等待获取锁
-        while True:
-            if self.redis.set(lock_key, "1", nx=True, ex=self.ttl):
-                break
-            time.sleep(0.5)
+    def __init__(self, redis_url="redis://localhost:6379/2",
+                 lock_key="gpu_lock", default_timeout=300,
+                 spin_interval=0.5):
+        ...
+
+    def acquire(self, holder="unknown", timeout=None):
+        """闃诲鑾峰彇閿侊紙SETNX + EXPIRE锛?""
+
+    def release(self, holder="unknown"):
+        """閲婃斁閿侊紙浠呮寔鏈夎€呭彲閲婃斁锛?""
+
+# 瑁呴グ鍣ㄧ敤娉?@gpu_locked(holder="vl_analyze_avatar", timeout=300)
+def analyze_avatar(avatar_url, context=""):
+    ...
+```
+
+Redis 涓嶅彲鐢ㄦ椂闄嶇骇涓烘棤閿佹ā寮忥紙璁板綍璀﹀憡锛屼笉闃诲涓氬姟锛夈€?
+### 33.6 VLAgent锛堣瑙夋帹鐞嗭級
+
+**鏂囦欢**锛歚sentinel/agents/vl_agent.py`锛?06 琛岋級
+
+```python
+class VLAgent:
+    """澶氭ā鎬佽瑙夋帹鐞?Agent"""
+
+    _VL_PORT = 8008
+    _VL_MODEL = "qwen3-vl-8b"
+
+    @gpu_locked(holder="vl_analyze_avatar", timeout=300)
+    async def analyze_avatar(self, avatar_url, context=""):
+        """澶村儚鍒嗘瀽 鈫?{description, estimated_location, confidence}"""
+
+    @gpu_locked(holder="vl_analyze_screenshot", timeout=300)
+    async def analyze_webpage_screenshot(self, screenshot_path, url, question=""):
+        """鎴浘 OCR + 绾跨储鎻愬彇"""
+
+    @gpu_locked(holder="vl_verify_face", timeout=300)
+    async def verify_face_attribution(self, avatar_url, page_url):
+        """澶村儚褰掑睘楠岃瘉"""
+
+    @gpu_locked(holder="vl_multi_hop", timeout=300)
+    async def multi_hop_search(self, avatar_url, initial_findings):
+        """VRAG 澶氳烦閾捐矾"""
+```
+
+### 33.7 VRAGAgent锛堝姩鎬佽瑙?RAG锛?
+**鏂囦欢**锛歚sentinel/agents/vrag_agent.py`锛?62 琛岋級
+
+涓夋娉曟浛浠ｆ湸绱?CLIP+caption锛?
+```
+1. coarse_view(image)     鈫?CLIP 绮楃湅锛堟爣绛?+ 宓屽叆锛?2. roi_amplify(image)     鈫?ROI 鏀惧ぇ锛堜汉鑴?鏂囧瓧/Logo 鍖哄煙锛?3. ocr_fusion(image)      鈫?OCR 铻嶅悎锛圴L 妯″瀷绮剧粏璇嗗埆锛?```
+
+鏈€澶?3 璺抽€掑綊鎼滅储锛屾瘡璺虫墽琛岋細coarse_view 鈫?roi_amplify 鈫?ocr_fusion 鈫?SearXNG 瀹炰綋鎼滅储 鈫?鍙栦笅涓€璺冲浘鐗囥€?
+### 33.8 PersonResolver锛堣法婧愬疄浣撴秷姝э級
+
+**鏂囦欢**锛歚sentinel/services/person_resolver.py`锛?09 琛岋級
+
+5 姝ヨ仛绫绘祦绋嬶細
+
+1. **绮剧‘鍒嗙粍**锛氭寜 email/username 鍒嗙粍
+2. **妯＄硦鍚堝苟**锛歳apidfuzz 妯＄硦鍖归厤锛堥槇鍊?88锛?3. **浜鸿劯浜ゅ弶楠岃瘉**锛欳ompreFace embed 鈫?Milvus cosine锛堥槇鍊?0.15锛?4. **缃俊搴﹁绠?*锛歚0.3*婧愭暟/5 + 0.4*鏈夋硠闇?+ 0.3*鏈夊ご鍍廯锛堜笂闄?1.0锛?5. **鍐欏叆 Neo4j**锛歅erson + USES_EMAIL/REGISTERED_ON/APPEARS_IN/LEAKED_IN 鍏崇郴
+
+### 33.9 WriterService锛堟姤鍛婂悎鎴愶級
+
+**鏂囦欢**锛歚sentinel/agents/writer.py`锛?62 琛岋級
+
+```python
+class WriterService:
+    """Qwen3-32B 鎶ュ憡鍚堟垚鏈嶅姟"""
+
+    async def generate_report(self, brief, sub_results, person_clusters=None):
+        """鐢熸垚 8 绔犺妭缁撴瀯鍖?Markdown 鐢诲儚鎶ュ憡
+        - 韬唤/鍏宠仈璐﹀彿/缁勭粐/娉勯湶/浜鸿劯/鏃堕棿绾?缃俊搴?寮曠敤鏉ユ簮
+        - 鍙ュ瓙绾?citation + 缃俊搴?        - temperature=0.5, max_tokens=4000
+        """
+
+    async def generate_executive_summary(self, full_report):
+        """200 瀛椾互鍐呮墽琛屾憳瑕侊紙14B 妯″瀷锛?        - temperature=0.3, max_tokens=300
+        """
+```
+
+### 33.10 鍚堣鎶ゆ爮涓棿浠?
+**鏂囦欢**锛歚sentinel/middleware/ethical_guardrails.py`锛?46 琛岋級
+
+5 姝ユ祦绋嬶細
+
+1. 楠岃瘉 API Key锛圶-API-Key 鎴?Bearer锛?2. 妫€鏌?case 鏈夋晥鏈燂紙PostgreSQL锛屼笉鍙敤鏃堕檷绾ф斁琛岋級
+3. 閫熺巼闄愬埗锛圧edis INCR + EXPIRE锛屾瘡 case 姣忓垎閽?60 娆★級
+4. 寮傛鍐欏璁℃棩蹇楀埌 PostgreSQL audit_logs 琛?5. 瀹氭湡娓呯悊杩囨湡 case锛堟瘡灏忔椂锛屽垹闄?90 澶╁墠鏁版嵁锛?
+### 33.11 MCP Tool Server
+
+**鏂囦欢**锛歚sentinel/services/mcp_server.py`锛?35 琛岋級
+
+8 涓?OSINT 宸ュ叿锛?
+| 宸ュ叿 | 鍔熻兘 |
+|------|------|
+| search_person | 缁煎悎浜哄憳鎼滅储 |
+| search_username | 鐢ㄦ埛鍚嶆悳绱紙maigret + sherlock锛?|
+| check_email | 閭娉ㄥ唽妫€鏌ワ紙holehe锛?|
+| search_domain | 鍩熷悕淇℃伅锛坱heharvester锛?|
+| search_web | 缃戦〉鎼滅储锛圫earXNG锛?|
+| search_wayback | 鍘嗗彶蹇収锛坵ayback锛?|
+| leak_lookup | 娉勯湶搴撴煡璇?|
+| face_match | 浜鸿劯鍖归厤锛圕ompreFace锛?|
+
+绔彛 8003锛屾彁渚?`/tools/list` 鍜?`/tools/call` 绔偣銆?
+### 33.12 鍘熺敓 Python 鏇夸唬 Docker
+
+4 涓湇鍔′娇鐢ㄥ師鐢?Python 鏇夸唬 Docker 瀹瑰櫒锛?
+| 鏂囦欢 | 绔彛 | 鏇夸唬 | 渚濊禆搴?|
+|------|------|------|--------|
+| `compreface_mock.py` | 3300 | CompreFace | face_recognition |
+| `dump_hub_mock.py` | 8001 | dump-hub | Elasticsearch |
+| `leaky_mock.py` | 8002 | Leaky | motor/pymongo |
+| `clip_service.py` | 8101 | CLIP Docker | transformers |
+
+---
+
+## 34. LangGraph 闆嗘垚
+
+### 34.1 妯″潡姒傝
+
+**鐩綍**锛歚server/backend/langgraph/`
+
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `tool_dispatcher.py` | 777 | 宸ュ叿璋冨害鍣?|
+| `react_agent.py` | 243 | ReAct Agent |
+| `checkpoint.py` | 283 | SqliteSaver 妫€鏌ョ偣 |
+
+### 34.2 ReAct Agent
+
+```python
+from langgraph.prebuilt import create_react_agent
+from langgraph.checkpoint.sqlite import SqliteSaver
+
+class CrowlReActAgent:
+    """LangGraph ReAct Agent锛堜汉鍦ㄥ洖璺級"""
+
+    def __init__(self):
+        # SqliteSaver 鎸佷箙鍖栨鏌ョ偣
+        self.checkpointer = SqliteSaver.from_conn_string(
+            "./data/langgraph_checkpoints.db"
+        )
+        # 宸ュ叿璋冨害鍣?        self.tool_dispatcher = ToolDispatcher()
+        # 鍒涘缓 Agent
+        self.agent = create_react_agent(
+            model=self._model_callable,
+            tools=self.tool_dispatcher.get_langgraph_tools(),
+            checkpointer=self.checkpointer,
+        )
+```
+
+### 34.3 宸ュ叿璋冨害鍣?
+```python
+class ToolDispatcher:
+    """灏?MCP 宸ュ叿閫傞厤涓?LangGraph 宸ュ叿鏍煎紡"""
+
+    def get_langgraph_tools(self):
+        """杩斿洖 LangGraph 鍏煎鐨勫伐鍏峰垪琛?""
+        tools = []
+        for schema in self._tool_schemas:
+            tool = self._adapt_to_langgraph(schema)
+            tools.append(tool)
+        return tools
+
+    async def execute(self, tool_name, arguments):
+        """鎵ц宸ュ叿锛堝鎵樼粰 MCP 浠ｇ悊锛?""
+        return await mcp_proxy.execute_tool(tool_name, arguments)
+```
+
+### 34.4 浜哄湪鍥炶矾
+
+```python
+# LangGraph 鏀寔涓柇鐐癸紙interrupt锛夛紝瀹炵幇浜哄湪鍥炶矾
+# Agent 鍦ㄥ叧閿喅绛栫偣鏆傚仠锛岀瓑寰呯敤鎴风‘璁ゅ悗缁х画
+
+agent.invoke(
+    {"messages": [{"role": "user", "content": query}]},
+    config={"configurable": {"thread_id": session_id},
+            "interrupt_before": ["tools"]},
+)
+```
+
+---
+
+## 35. 娣峰悎鏋舵瀯璺敱
+
+### 35.1 妯″潡姒傝
+
+**鏂囦欢**锛歚server/backend/hybrid/router.py`锛?86 琛岋級
+
+娣峰悎鏋舵瀯锛氬鎴风璐熻矗 IO锛堟埅鍥俱€佹枃浠朵笂浼犮€侀敭榧犳墽琛岋級锛屾湇鍔″櫒璐熻矗 GPU 鎺ㄧ悊锛圲I-TARS銆佹枃妗ｈВ鏋愶級銆?
+### 35.2 UI-TARS 鎺ㄧ悊
+
+```python
+COMPUTER_USE_PROMPT = """
+You are a GUI agent. You are given a screenshot and a task.
+Action Space:
+- click(x, y)
+- left_double(x, y)
+- right_single(x, y)
+- drag(start_x, start_y, end_x, end_y)
+- hotkey(key)
+- type(text)
+- scroll(x, y, direction)
+- wait()
+- finished()
+"""
+
+@router.post("/hybrid/ui_tars_infer")
+async def ui_tars_infer(req: UITarsInferRequest):
+    """UI-TARS 瑙嗚鎺ㄧ悊绔偣"""
+    # 1. 鍒囨崲鍒?ui-tars 妯″瀷
+    await model_manager.switch_to_model("ui-tars-7b")
+
+    try:
+        # 2. 璋冪敤 LM Studio 瑙嗚鎺ㄧ悊
+        response = await lm_studio_chat(
+            model="ui-tars-7b",
+            messages=[{
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": COMPUTER_USE_PROMPT + req.instruction},
+                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{req.screenshot}"}}
+                ]
+            }],
+            temperature=req.temperature,  # 0.7
+            max_tokens=req.max_tokens,     # 512
+            timeout=300,                   # 5 鍒嗛挓瓒呮椂
+        )
+        return UITarsInferResponse(raw_output=response)
+    finally:
+        # 3. 鎭㈠涓绘ā鍨?        await model_manager.restore_default_model()
+```
+
+### 35.3 鏂囨。瑙ｆ瀽
+
+```python
+@router.post("/hybrid/parse_document")
+async def parse_document(file: UploadFile, max_pages: int = 50,
+                         backend: str = "auto"):
+    """鏂囨。瑙ｆ瀽绔偣锛? 绾?fallback锛?""
+    # 淇濆瓨涓存椂鏂囦欢
+    tmp_path = save_temp_file(file)
+
+    try:
+        return await _parse_document_sync(tmp_path, backend, max_pages)
+    finally:
+        cleanup_temp_file(tmp_path)
+
+async def _parse_document_sync(file_path, backend="auto", max_pages=50):
+    """5 绾?fallback 鏂囨。瑙ｆ瀽"""
+    backends = ["external_venv", "mineru", "docling",
+                "python_docx", "pypdfium2", "pdfplumber"]
+
+    for b in backends:
+        if backend != "auto" and b != backend:
+            continue
         try:
-            yield
-        finally:
-            self.redis.delete(lock_key)
+            result = await try_parse(file_path, b, max_pages)
+            if result:
+                return result
+        except Exception as e:
+            logger.warning(f"瑙ｆ瀽鍚庣 {b} 澶辫触: {e}")
+            continue
+
+    raise HTTPException(500, "鎵€鏈夋枃妗ｈВ鏋愬悗绔潎澶辫触")
 ```
 
-### 17.10 PersonResolver 5 步聚类
+**鏀寔 40+ 绉嶆枃浠舵墿灞曞悕**锛?pdf, .docx, .doc, .pptx, .ppt, .xlsx, .xls, .html, .htm, .txt, .md, .py, .js, .json 绛夈€?
+---
 
-**决策**：跨源实体消歧使用 5 步聚类（精确分组 → 模糊合并 → 人脸验证 → 置信度计算 → Neo4j 图谱）。
+## 36. 鍙鍖栦簨浠舵€荤嚎
 
-**原因**：
-1. OSINT 数据来源多样（邮箱、用户名、人脸、泄露库），同一人可能在不同源中信息不一致
-2. 单一策略（仅精确匹配或仅模糊匹配）召回率或准确率不足
-3. 5 步聚类逐层收紧，先用模糊匹配保证召回率，再用人脸验证提升准确率
+### 36.1 妯″潡姒傝
+
+**鏂囦欢**锛歚server/backend/visualization/event_bus.py`锛?80 琛岋級
+**璺敱**锛歚server/backend/visualization/router.py`锛?15 琛岋級
+
+鍏ㄥ眬鍗曚緥 `VisualizationBus` 缁存姢鑺傜偣鍥捐氨锛坣odes + edges锛夛紝閫氳繃 asyncio.Queue 鎺ㄩ€?SSE 浜嬩欢銆?
+### 36.2 鑺傜偣绫诲瀷
+
+| 绫诲瀷 | node_id 鏍煎紡 | 璇存槑 |
+|------|-------------|------|
+| main_agent | `"main-agent"` | 涓?Agent锛坉epth=0锛?|
+| sub_agent | `"sub-agent-{agent_id[:8]}"` | 瀛?Agent锛坉epth=1+锛?|
+| tool | `"tool-{uuid_hex[:8]}"` | 宸ュ叿璋冪敤 |
+
+### 36.3 鑺傜偣鐘舵€?
+| 鐘舵€?| 璇存槑 |
+|------|------|
+| running | 鎵ц涓?|
+| done | 瀹屾垚 |
+| error | 鍑洪敊 |
+
+### 36.4 浜嬩欢绫诲瀷
+
+| 浜嬩欢 | 璇存槑 |
+|------|------|
+| lifecycle | 鑺傜偣鐢熷懡鍛ㄦ湡锛堝紑濮?缁撴潫锛?|
+| thinking_chunk | 鎬濊€冭繃绋嬬墖娈?|
+| reply_chunk | 鍥炲鐗囨 |
+| tool_start | 宸ュ叿寮€濮嬫墽琛?|
+| tool_result | 宸ュ叿鎵ц缁撴灉 |
+| done | 瀵硅瘽瀹屾垚 |
+| sub_event | 瀛愪簨浠讹紙宓屽浜嬩欢娴侀€忎紶锛?|
+
+### 36.5 SSE 绔偣
+
+```python
+@router.get("/visualization/events")
+async def events_stream(request: Request):
+    """SSE 瀹炴椂浜嬩欢娴?""
+    queue = visualization_bus.subscribe()
+
+    async def stream():
+        # 鍏堝彂閫佸綋鍓嶅浘璋卞揩鐓?        yield _sse({"type": "snapshot", "graph": visualization_bus.get_graph()})
+
+        while True:
+            try:
+                event = await asyncio.wait_for(queue.get(), timeout=15)
+                yield _sse(event)
+            except asyncio.TimeoutError:
+                yield _sse({"type": "heartbeat"})  # 15 绉掑績璺?
+    return StreamingResponse(stream(), media_type="text/event-stream")
+```
+
+### 36.6 鑺傜偣灞炴€?
+```python
+{
+    "node_id": "tool-abc12345",
+    "type": "tool",
+    "name": "screenshot",
+    "status": "done",
+    "depth": 1,
+    "parent_id": "main-agent",
+    "thinking": "绱Н鐨勬€濊€冩枃鏈?,
+    "reply": "绱Н鐨勫洖澶嶆枃鏈紙鎴?2000 瀛楃锛?,
+    "tools_used": ["screenshot", "execute_action"],
+    "token_speed": {"tokens_per_sec": 45.2},
+    "context_usage": 0.35,
+    "start_time": 1785380466.0,
+    "end_time": 1785380470.5,
+    "error": null  # 鎴栭敊璇俊鎭紙鎴?500 瀛楃锛?}
+```
 
 ---
 
-## 18. 已知限制与优化项
+## 37. 浜戠洏绯荤粺
 
-### 18.1 已知限制
+### 37.1 妯″潡姒傝
 
-| 序号 | 限制 | 影响 | 缓解措施 |
-|------|------|------|----------|
-| 1 | 远程服务器不可用时降级到本地 LM Studio，性能大幅下降 | 用户感知到响应变慢（10-30s/次） | 断路器快速失败 + 用户提示 |
-| 2 | UE5 渲染后端启动慢（10-30s），且占用 2-4GB 显存 | 低配机器无法使用 | 默认 Three.js，UE5 可选 |
-| 3 | faster-whisper CPU 推理延迟较高（base 模型 2-5s） | 语音交互不够实时 | 可切换到 GPU + float16 |
-| 4 | ChromaDB 单机模式不支持分布式 | 多客户端记忆隔离靠 device_id 字段 | 服务器端可升级到 ChromaDB 分布式 |
-| 5 | MCP WebSocket 重连间隔最大 60s | 长时间断网后恢复较慢 | 可手动重启客户端 |
-| 6 | PostgreSQL 默认 5 个连接池 | 高并发场景可能排队 | 可调整 `pool_size` |
-| 7 | LM Studio 不支持并发推理 | 多客户端同时请求会串行排队 | 服务器端 vLLM 支持并发 |
-| 8 | UI-TARS 坐标系基于 smart_resize（1000 基准） | 不同分辨率需要转换 | `coordinate_factor` 配置 |
-| 9 | SearXNG 部分引擎（sogou/360search）被禁用 | 中文搜索结果减少 | 启用 Bing/百度引擎 |
-| 10 | OpenClaw Gateway 仅 `/health` 走 HTTP，其余走 WebSocket | 调试不便 | 通过 CLI 调用 |
+**鐩綍**锛歚server/backend/cloud_drive/`
 
-### 18.2 待优化项
-
-| 序号 | 优化项 | 优先级 | 预期收益 |
-|------|--------|--------|----------|
-| 1 | 客户端启动并行化（SearXNG + Python 后端 + Electron 同时启动） | 高 | 启动时间从 15s → 8s |
-| 2 | 本地记忆系统支持 GPU 加速（bge-m3 + CUDA） | 中 | 嵌入速度提升 5-10 倍 |
-| 3 | vLLM 批处理（连续 batch） | 高 | 多用户吞吐量提升 3-5 倍 |
-| 4 | ChromaDB HNSW 索引参数调优 | 中 | 检索延迟降低 50% |
-| 5 | 前端聊天虚拟滚动（长对话渲染优化） | 中 | 滚动流畅度提升 |
-| 6 | MCP 工具调用结果缓存（相同参数命中缓存） | 低 | 重复调用响应时间 < 100ms |
-| 7 | 日志结构化输出（JSON 格式） | 低 | 便于 ELK 等日志系统采集 |
-| 8 | TTS 流式输出（边生成边播放） | 中 | 首字延迟降低 50% |
-
-### 18.3 安全考虑
-
-| 序号 | 安全项 | 当前实现 | 待改进 |
-|------|--------|----------|--------|
-| 1 | API Key 传输 | HTTPS（生产）/ HTTP（开发） | 生产环境强制 HTTPS |
-| 2 | MCP 签名 | HMAC-SHA256 + 时间戳 | 增加 nonce 防重放 |
-| 3 | 文件操作 | 路径白名单 + 沙箱限制 | 增加文件大小限制 |
-| 4 | SENTINEL 合规 | API Key + Case ID + Redis 限流 | 增加审计日志可视化 |
-| 5 | WebSocket | WSS（生产）/ WS（开发） | 增加 Origin 校验 |
-| 6 | 日志脱敏 | 部分敏感字段已脱敏 | 全面审计敏感字段 |
-
----
-
-## 19. 快速参考
-
-### 19.1 启动顺序速查
-
-**客户端启动顺序**（`legacy/launcher/launcher.cpp`）：
-
-| 步骤 | 进度 | 动作 | 端口 |
-|------|------|------|------|
-| 1 | 5% | 清理残留进程 | - |
-| 2 | 10% | 查找 Python 环境（Anaconda/Miniconda/miniforge） | - |
-| 3 | 20% | 启动 SearXNG | 8888 |
-| 4 | 30% | 启动 LM Studio（可选） | 12345 |
-| 5 | 40% | 启动 Python 后端 | 8001 |
-| 6 | 50% | 等待服务就绪 | - |
-| 7 | 80% | 启动 Electron 渲染窗口 | - |
-| 8 | 100% | 启动完成 | - |
-
-**服务器端启动顺序**（`legacy/server/deploy.py`）：
-
-| 步骤 | 动作 | 端口 |
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
 |------|------|------|
-| 1 | 安装系统依赖 | - |
-| 2 | 安装 Python 依赖（核心 + SENTINEL） | - |
-| 3 | 上传后端代码 + SENTINEL 部署文件 | - |
-| 4 | 启动 PostgreSQL + ChromaDB | 5432 + 8001 |
-| 5 | 启动主后端（systemd 服务） | 9000 |
-| 6 | 启动 SENTINEL Docker 全栈（可选） | 8003 + 8005-8008 |
-| 7 | 启动 SearXNG | 8888 |
+| `router.py` | 173 | FastAPI 璺敱 |
+| `storage.py` | 455 | zstd-22 鍘嬬缉瀛樺偍 |
 
-### 19.2 端口速查表
+### 37.2 瀛樺偍
 
-| 端口 | 服务 | 部署位置 | 用途 |
-|------|------|----------|------|
-| 8001 | 客户端 Python 后端 | 客户端 | 25 本地路由 + 静态文件 |
-| 8002 | OpenClaw CLI（暂定） | 客户端 | OpenClaw 桥接 |
-| 18789 | OpenClaw Gateway | 客户端 | WebSocket + `/health` |
-| 12345 | LM Studio | 客户端 | 本地 LLM（备用） |
-| 11434 | Ollama | 客户端 | Ollama LLM（备用） |
-| 8888 | SearXNG | 客户端 + 服务器 | 元搜索引擎 |
-| 9000 | 主后端 FastAPI | 服务器 | 17 代理路由 + SENTINEL |
-| 8003 | SENTINEL MCP Tool Server | 服务器 | 8 OSINT 工具 |
-| 8005 | Qwen3-32B Writer | 服务器 | SENTINEL Writer LLM（GPU） |
-| 8006 | Qwen3-14B Supervisor | 服务器 | SENTINEL Supervisor LLM（CPU） |
-| 8007 | Qwen3-8B Worker | 服务器 | SENTINEL Worker LLM（CPU） |
-| 8008 | Qwen3-VL-8B | 服务器 | SENTINEL VL Agent LLM（GPU） |
-| 5432 | PostgreSQL | 服务器 | 聊天历史 + SENTINEL |
-| 8001 | ChromaDB | 服务器 | 长期记忆向量检索 |
-| 6379 | Redis | 服务器 | GPU 互斥锁 + 限流 |
-| 7687 | Neo4j | 服务器 | Person 图谱 |
-| 19530 | Milvus | 服务器 | VRAG 视觉向量检索 |
-| 3300 | CompreFace | 服务器 | 人脸识别 |
-| 8100 | Whisper | 服务器 | 语音转文字 |
-| 8101 | CLIP | 服务器 | 图像特征提取 |
-| 8191 | FlareSolverr | 服务器 | Cloudflare 绕过 |
-| 5001 | SpiderFoot | 服务器 | OSINT 自动化扫描 |
+**瀛樺偍鏍圭洰褰?*锛歚/root/cloud_drive/`
 
-### 19.3 数据库表速查表
+| 璺緞 | 鐢ㄩ€?|
+|------|------|
+| `files/` | 瀹為檯鏂囦欢瀛樺偍锛坄.zst22` 鍚庣紑锛?|
+| `metadata.json` | 鍏冩暟鎹紙鍘熷瓙鍐欙級 |
+| `tmp/` | 涓存椂鐩綍 |
 
-**PostgreSQL（6 张表，`legacy/server/backend/storage/schema.sql`，81 行）**：
+### 37.3 鍘嬬缉閰嶇疆
 
-| 序号 | 表名 | 用途 | 关键字段 |
-|------|------|------|----------|
-| 1 | `conversations` | 聊天会话 | `id`、`device_id`、`title`、`created_at` |
-| 2 | `messages` | 聊天消息 | `id`、`conversation_id`、`role`、`content`、`images`、`created_at` |
-| 3 | `cases` | SENTINEL 合规 case | `id`、`owner`、`auth_type`、`jurisdiction`、`expires_at` |
-| 4 | `investigations` | SENTINEL 调查记录 | `id`、`case_id`、`query`、`target_type`、`status`、`report` |
-| 5 | `audit_logs` | 审计日志 | `id`、`case_id`、`action`、`actor`、`timestamp` |
-| 6 | `device_registrations` | 设备注册 | `device_id`、`device_name`、`created_at` |
+| 鍙傛暟 | 鍊?| 璇存槑 |
+|------|-----|------|
+| `CLIENT_ZSTD_LEVEL` | 15 | 瀹㈡埛绔帇缂╃瓑绾?|
+| `SERVER_ZSTD_LEVEL` | 22 | 鏈嶅姟绔瓨鍌ㄥ帇缂╃瓑绾э紙`--ultra`锛?|
+| `SERVER_THREADS` | 128 | 鏈嶅姟绔?zstd 绾跨▼鏁?|
 
-**ChromaDB（3 个集合）**：
+### 37.4 涓婁紶娴佺▼锛? 姝ワ級
 
-| 序号 | 集合名 | 用途 | 维度 |
-|------|--------|------|------|
-| 1 | `memory_semantic` | 语义记忆（事实、知识） | 1024（bge-m3） |
-| 2 | `memory_episodic` | 情景记忆（事件、对话） | 1024 |
-| 3 | `memory_summary` | 摘要记忆（对话总结） | 1024 |
+```
+1. 寮傛鎺ユ敹 zstd-15 娴佸埌涓存椂鏂囦欢
+   鈹斺攢鈹€ request.stream() 鈫?涓存椂鏂囦欢
 
-### 19.4 降级链速查表
+2. zstd -d -T128 瑙ｅ帇
+   鈹斺攢鈹€ 杩樺師鍘熷鏂囦欢
 
-| 服务 | L0（正常） | L1（备用） | L2（受限） | L3（失败） |
-|------|------------|------------|------------|------------|
-| LLM 推理 | 远程 vLLM | 本地 LM Studio | Ollama | 错误提示 |
-| STT | 服务器 Whisper | 本地 faster-whisper | - | 错误提示 |
-| TTS | 服务器 ChatTTS | 本地 ChatTTS | - | 错误提示 |
-| 记忆 | 服务器 ChromaDB | 本地 ChromaDB | 禁用记忆 | 错误提示 |
-| 搜索 | SearXNG（多引擎） | SearXNG（单引擎） | 禁用搜索 | 错误提示 |
-| 渲染 | Three.js | 简化 Three.js | 静态贴图 | 错误提示 |
-| MCP | WebSocket | HTTP 轮询 | 禁用工具 | 错误提示 |
-| SENTINEL | 全栈服务 | PostgreSQL + LLM | 仅 LLM | 错误提示 |
+3. 璁＄畻鍘熷鏂囦欢 SHA256
+   鈹斺攢鈹€ 4MB 鍧楀ぇ灏忔祦寮忚绠?
+4. zstd -22 --ultra -T128 閲嶆柊鍘嬬缉涓?.zst22 瀛樺偍
+   鈹斺攢鈹€ 鏈€缁堝瓨鍌ㄦ枃浠?```
 
-### 19.5 关键常量速查表
+### 37.5 涓嬭浇娴佺▼
 
-| 常量 | 值 | 来源文件 |
-|------|-----|----------|
-| 远程服务器 IP | `XXX.XX.XX.XX` | `config.py` |
-| 远程服务器端口 | `9000` | `config.py` |
-| 客户端后端端口 | `8001` | `config.py` |
-| LM Studio 端口 | `12345` | `config.py` |
-| API Key | `vllm-pet-ai` | `config.py` |
-| HMAC 时间戳容差 | `±60s` | `mcp_ws_client.py` |
-| 断路器失败阈值 | `5 次/60s` | `proxy.py` |
-| MCP 心跳间隔 | `30s` | `mcp_ws_client.py` |
-| WebSocket 重连间隔 | `[3, 6, 12, 30, 60]s` | `config.py` |
-| 上下文窗口 | `32768 tokens` | `config.py` |
-| 上下文压缩阈值 | `10% / 60% / 80%` | `ollama_client.py` |
-| 日志文件大小 | `10MB`（三文件轮转） | `safety.py` |
-| ChromaDB 维度 | `1024`（bge-m3） | `config.py` |
-| Redis 限流 | `60 次/分钟/case` | `sentinel/config.py` |
-| GPU 锁 TTL | `300s` | `gpu_mutex.py` |
+鐩存帴娴佸紡浼犺緭 `.zst22` 鏂囦欢锛堟敮鎸?Range 璇锋眰锛夛紝瀹㈡埛绔敤 `zstd -d -T24` 瑙ｅ帇銆?
+### 37.6 API 绔偣
 
-### 19.6 路由速查表
+| 绔偣 | 鏂规硶 | 鍔熻兘 |
+|------|------|------|
+| `/cloud_drive/health` | GET | 鍋ュ悍妫€鏌?|
+| `/cloud_drive/upload/{filename}` | POST | 涓婁紶鏂囦欢 |
+| `/cloud_drive/list` | GET | 鍒楀嚭鏂囦欢 |
+| `/cloud_drive/download/{file_id}` | GET | 涓嬭浇鏂囦欢 |
+| `/cloud_drive/{file_id}` | DELETE | 鍒犻櫎鏂囦欢 |
+| `/cloud_drive/{file_id}` | PATCH | 閲嶅懡鍚?|
+| `/cloud_drive/clear` | POST | 娓呯┖缃戠洏 |
+| `/cloud_drive/quota` | GET | 閰嶉鏌ヨ |
 
-**客户端 `legacy/backend/main.py` 52 路由**：
+### 37.7 鍏冩暟鎹?
+```json
+{
+    "id": "abc123",
+    "filename": "document.pdf",
+    "owner": "default",
+    "raw_size": 1048576,
+    "compressed_size": 234567,
+    "received_zst15_size": 345678,
+    "sha256": "abcdef...",
+    "upload_time": "2026-07-30 10:49:34",
+    "zstd_level": 22
+}
+```
 
-| 类别 | 路由数 | 示例 |
+---
+
+## 38. 璁よ瘉绯荤粺
+
+### 38.1 妯″潡姒傝
+
+**鏂囦欢**锛歚server/backend/auth/api_key.py`锛?8 琛岋級
+
+API Key 鏍￠獙涓棿浠讹紝鍏ㄥ眬鎸傝浇銆?
+### 38.2 APIKeyMiddleware
+
+```python
+class APIKeyMiddleware(BaseHTTPMiddleware):
+    """API Key 鏍￠獙涓棿浠?""
+
+    PUBLIC_PATHS = ("/docs", "/openapi.json", "/redoc", "/health",
+                    "/docs/oauth2-redirect")
+
+    async def dispatch(self, request, call_next):
+        path = request.url.path
+
+        # 鍏紑璺緞鏀捐
+        if any(path.startswith(p) for p in self.PUBLIC_PATHS):
+            return await call_next(request)
+
+        # WebSocket 璺緞璺宠繃锛堢敱鍚?WS 绔偣鑷澶勭悊锛?        if path.startswith("/ws/"):
+            return await call_next(request)
+
+        # 鏍￠獙 API Key
+        api_key = (request.headers.get("X-API-Key")
+                   or self._extract_bearer(request))
+        if api_key != cfg.API_KEY:
+            return JSONResponse(
+                status_code=403,
+                content={"error": "Invalid API Key"}
+            )
+
+        return await call_next(request)
+```
+
+### 38.3 API Key 鏉ユ簮
+
+| 鏉ユ簮 | Header | 鏍煎紡 |
 |------|--------|------|
-| 本地服务 | 25 | `/health`、`/stats/*`、`/wake_word/*`、`/audio/*` |
-| 代理转发 | 17 | `/chat/completions`、`/chat/history`、`/memory/*`、`/tts`、`/stt` |
-| OpenClaw | 3 | `/openclaw/health`、`/openclaw/agents`、`/openclaw/agent/{id}` |
-| WebSocket | 3 | `/ws/chat`、`/ws/mcp`、`/ws/audio` |
-| 部署 | 4 | `/deploy/status`、`/deploy/upload`、`/deploy/start`、`/deploy/stop` |
+| 鐩存帴浼犻€?| `X-API-Key` | `password` |
+| Bearer Token | `Authorization` | `Bearer password` |
 
-**SENTINEL `legacy/server/backend/sentinel/router.py` 13 端点**：
+### 38.4 WebSocket 璁よ瘉
 
-| 序号 | 方法 | 路由 | 认证 |
-|------|------|------|------|
-| 1 | POST | `/sentinel/investigate` | 是 |
-| 2 | GET | `/sentinel/investigations` | 是 |
-| 3 | GET | `/sentinel/investigation/{inv_id}` | 是 |
-| 4 | GET | `/sentinel/audit/{case_id}` | 是 |
-| 5 | GET | `/sentinel/health` | 否 |
-| 6 | GET | `/sentinel/tools` | 否 |
-| 7 | GET | `/sentinel/agents` | 否 |
-| 8 | GET | `/sentinel/info` | 否 |
-| 9 | GET | `/sentinel/graph/{case_id}` | 是 |
-| 10 | POST | `/sentinel/leak/search` | 是 |
-| 11 | POST | `/sentinel/face/search` | 是 |
-| 12 | POST | `/sentinel/vrag/search` | 是 |
-| 13 | POST | `/sentinel/case/create` | 是 |
+WebSocket 璺緞 `/ws/` 璺宠繃涓棿浠舵牎楠岋紝鐢卞悇 WS 绔偣鑷澶勭悊锛?
+```python
+# 瀹㈡埛绔?WebSocket 杩炴帴鏃舵惡甯?# X-Device-Id: default-device锛堝尮閰嶆敞鍐岀殑璁惧 ID锛?```
 
-**MCP 工具 schema 12 个**（`legacy/server/backend/mcp_proxy/router.py`）：
+---
 
-| 序号 | 工具名 | 类别 |
+## 39. 鏈嶅姟鍣?STT/TTS
+
+### 39.1 鏈嶅姟鍣?STT
+
+**鐩綍**锛歚server/backend/stt/`
+
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `router.py` | 105 | STT API 璺敱 |
+| `whisper_engine.py` | 181 | faster-whisper 寮曟搸 |
+
+**绔偣**锛歚POST /stt/transcribe`
+
+鏀寔涓ょ杈撳叆锛?1. multipart 鏂囦欢涓婁紶锛坄file` 瀛楁锛?2. JSON body base64锛坄audio_base64` 瀛楁锛?
+**閰嶇疆**锛堜笌瀹㈡埛绔竴鑷达級锛?
+| 鍙傛暟 | 鍊?|
+|------|-----|
+| 妯″瀷 | base |
+| 璁惧 | cpu |
+| 绮惧害 | int8 |
+| 璇█ | zh |
+| beam_size | 5 |
+| vad_filter | True |
+| HF 闀滃儚 | hf-mirror.com |
+
+### 39.2 鏈嶅姟鍣?TTS
+
+**鐩綍**锛歚server/backend/tts/`
+
+| 鏂囦欢 | 琛屾暟 | 鐢ㄩ€?|
+|------|------|------|
+| `router.py` | 166 | TTS API 璺敱 |
+| `chattts_engine.py` | 207 | ChatTTS 寮曟搸 |
+
+**绔偣**锛?
+| 绔偣 | 鏂规硶 | 鍔熻兘 |
+|------|------|------|
+| `/tts/synthesize` | POST | 鏂囨湰杞闊筹紙杩斿洖 base64 wav锛?|
+| `/voice/chat` | POST | 瀹屾暣璇煶瀵硅瘽娴佺▼ |
+
+**voice_chat 瀹屾暣娴佺▼**锛?
+```
+1. 鎺ユ敹闊抽鏂囦欢
+2. STT 璇嗗埆 鈫?user_text
+3. 璋冪敤 LLM 鐢熸垚鍥炲 鈫?reply_text + thinking
+4. TTS 鍚堟垚鍥炲璇煶 鈫?audio_base64
+5. 杩斿洖 {user_text, reply_text, thinking, audio_base64}
+6. 淇濆瓨瀵硅瘽鍘嗗彶鍒?PostgreSQL
+```
+
+**閰嶇疆**锛堜笌瀹㈡埛绔竴鑷达級锛?
+| 鍙傛暟 | 鍊?|
+|------|-----|
+| 璁惧 | cpu |
+| 闊宠壊绉嶅瓙 | 42 |
+| 璇€?| 1.0 |
+| 娓╁害 | 0.3 |
+| 閲囨牱鐜?| 24000 |
+
+---
+
+## 40. 閫氫俊鍗忚璇﹁В
+
+### 40.1 瀹㈡埛绔?鈫?鏈嶅姟鍣?HTTP
+
+**鍩虹 URL**锛歚http://xx.xx.xx.xx:9000`
+
+**璇锋眰澶?*锛?
+| Header | 鍊?| 璇存槑 |
+|--------|-----|------|
+| `Content-Type` | `application/json` | JSON 璇锋眰浣?|
+| `X-API-Key` | `password` | API Key 璁よ瘉 |
+| `X-Device-Id` | `default-device` | 璁惧鏍囪瘑 |
+| `Authorization` | `Bearer password` | Bearer Token锛堝彲閫夛級 |
+
+### 40.2 SSE 娴佸紡鍝嶅簲
+
+**Content-Type**锛歚text/event-stream`
+
+**鍝嶅簲澶?*锛?
+```
+Cache-Control: no-cache
+Connection: keep-alive
+X-Accel-Buffering: no
+```
+
+**浜嬩欢鏍煎紡**锛?
+```
+data: {"thinking_chunk": "鎬濊€冨唴瀹?}\n\n
+data: {"reply_chunk": "鍥炲鍐呭"}\n\n
+data: {"done": true}\n\n
+```
+
+### 40.3 MCP WebSocket 鍗忚
+
+**杩炴帴 URL**锛歚ws://127.0.0.1:8001/ws/mcp`
+
+**娑堟伅鏍煎紡**锛圝SON-RPC 2.0 over WebSocket锛夛細
+
+```json
+{
+    "jsonrpc": "2.0",
+    "method": "tools/call",
+    "params": {
+        "name": "screenshot",
+        "arguments": {}
+    },
+    "id": "req-001",
+    "auth": {
+        "signature": "HMAC-SHA256 绛惧悕",
+        "timestamp": 1785380466,
+        "nonce": "闅忔満瀛楃涓?
+    }
+}
+```
+
+**HMAC 绛惧悕楠岃瘉**锛?
+```python
+# 绛惧悕鍐呭: method + timestamp + nonce + body
+# 瀵嗛挜: 鍏变韩瀵嗛挜
+# 绠楁硶: HMAC-SHA256
+# 姣旇緝: hmac.compare_digest锛堝父閲忔椂闂达紝闃叉椂搴忔敾鍑伙級
+# 鏃堕棿鎴冲宸? 卤60 绉掞紙闃查噸鏀炬敾鍑伙級
+```
+
+### 40.4 UE5 WebSocket 鍗忚
+
+**杩炴帴 URL**锛歚ws://127.0.0.1:8765`锛圲E5 绔級
+
+**娑堟伅绫诲瀷**锛?
+| 绫诲瀷 | 鏂瑰悜 | 璇存槑 |
+|------|------|------|
+| `action` | 鍚庣鈫扷E5 | 瑙﹀彂瑙掕壊鍔ㄤ綔锛堝 `wave`, `bow`锛?|
+| `state` | UE5鈫掑悗绔?| 鐘舵€佹洿鏂帮紙濡?`idle`, `talking`锛?|
+| `expression` | 鍚庣鈫扷E5 | 琛ㄦ儏鎺у埗 |
+| `position` | 鍙屽悜 | 浣嶇疆鍚屾 |
+
+### 40.5 OpenClaw CLI 鍗忚
+
+```bash
+node openclaw.mjs agent --agent main --message "..." --json --timeout 180
+```
+
+**鐜鍙橀噺**锛?
+| 鍙橀噺 | 璇存槑 |
+|------|------|
+| `OPENCLAW_STATE_DIR` | 鐘舵€佺洰褰?|
+| `OPENCLAW_HOME` | 涓荤洰褰?|
+| `OPENCLAW_CONFIG_PATH` | 閰嶇疆璺緞 |
+| `OPENCLAW_GATEWAY_TOKEN` | Gateway 璁よ瘉 token |
+
+---
+
+## 41. 鏁版嵁娴佽瑙?
+### 41.1 鏂囨湰瀵硅瘽鏁版嵁娴?
+```
+鐢ㄦ埛杈撳叆鏂囨湰
+    鈹?    鈻?chat.js 鈫?POST /chat/action
+    鈹?   Headers: X-Device-Id, Content-Type
+    鈹?   Body: {message, images, enable_tools, timestamp}
+    鈹?    鈻?瀹㈡埛绔悗绔?proxy.py 鈫?ServerProxy
+    鈹?   鏂矾鍣ㄦ鏌?鈫?杩滅▼鍙敤?
+    鈹?    鈹溾攢鈹€ Yes 鈫?杞彂鍒版湇鍔″櫒 xx.xx.xx.xx:9000/chat/action
+    鈹?        鈹?    鈹?        鈻?    鈹?   鏈嶅姟鍣?chat/router.py
+    鈹?        鈹溾攢鈹€ 鏋勫缓娑堟伅锛堜笂涓嬫枃鍘嬬缉 + 璁板繂娉ㄥ叆锛?    鈹?        鈹溾攢鈹€ LLM 娴佸紡璋冪敤锛坈hat_stream锛?    鈹?        鈹溾攢鈹€ 鎬濊€冭繃绋嬭В鏋愶紙StreamThinkParser锛?    鈹?        鈹溾攢鈹€ 宸ュ叿璋冪敤寰幆锛坈hat_with_tools锛?    鈹?        鈹?   鈹斺攢鈹€ MCP 宸ュ叿 鈫?WebSocket 鈫?瀹㈡埛绔墽琛?    鈹?        鈹斺攢鈹€ SSE 娴佸紡杩斿洖
+    鈹?    鈹斺攢鈹€ No 鈫?鏈湴 fallback
+              鈹溾攢鈹€ _local_chat_action_fallback
+              鈹溾攢鈹€ LM Studio 127.0.0.1:12345
+              鈹溾攢鈹€ Qwen3 VL 4B, ctx=128000, Q8_0
+              鈹斺攢鈹€ SSE 娴佸紡杩斿洖锛堥甯х珛鍗冲彂閫?status锛?    鈹?    鈻?chat.js 鎺ユ敹 SSE 浜嬩欢
+    鈹溾攢鈹€ thinking_chunk 鈫?杩囩▼鍖猴紙鎶樺彔锛?    鈹溾攢鈹€ reply_chunk 鈫?鍥炲鍖?    鈹溾攢鈹€ tool_call 鈫?宸ュ叿璋冪敤灞曠ず
+    鈹溾攢鈹€ tool_result 鈫?宸ュ叿缁撴灉
+    鈹溾攢鈹€ status 鈫?鐏拌壊灏忓瓧鎻愮ず
+    鈹斺攢鈹€ done 鈫?瀹屾垚
+```
+
+### 41.2 璇煶瀵硅瘽鏁版嵁娴?
+```
+鐢ㄦ埛璇磋瘽
+    鈹?    鈻?WakeWordDetector (鏈湴 VAD + Whisper)
+    鈹?   妫€娴嬪埌 "Crowl"
+    鈹?    鈻?CommandRecorder (VAD 鑷姩鎺у埗褰曢煶)
+    鈹?   褰曢煶瀹屾垚
+    鈹?    鈻?涓婁紶闊抽 鈫?鏈嶅姟鍣?/voice/chat
+    鈹?    鈻?鏈嶅姟鍣?STT (faster-whisper) 鈫?鏂囨湰
+    鈹?    鈻?鏈嶅姟鍣?LLM 鈫?鍥炲鏂囨湰
+    鈹?    鈻?鏈嶅姟鍣?TTS (ChatTTS) 鈫?闊抽 base64
+    鈹?    鈻?杩斿洖 {user_text, reply_text, thinking, audio_base64}
+    鈹?    鈻?鍓嶇鎾斁闊抽 + 鏄剧ず鏂囨湰
+```
+
+### 41.3 宸ュ叿璋冪敤鏁版嵁娴?
+```
+LLM 鍐冲畾璋冪敤宸ュ叿
+    鈹?    鈻?鏈嶅姟鍣?mcp_proxy/router.py
+    鈹?   鏋勯€?JSON-RPC 娑堟伅
+    鈹?   HMAC 绛惧悕
+    鈹?    鈻?WebSocket 鈫?瀹㈡埛绔?mcp_ws_client.py
+    鈹?   楠岃瘉绛惧悕 + 鏃堕棿鎴?    鈹?    鈻?desktop_action_server.py (瀛愯繘绋?
+    鈹?   鎵ц宸ュ叿
+    鈹?    鈻?杩斿洖缁撴灉 鈫?WebSocket 鈫?鏈嶅姟鍣?    鈹?    鈻?鏈嶅姟鍣ㄥ皢缁撴灉鍔犲叆 messages 鈫?缁х画瀵硅瘽
+```
+
+### 41.4 UI-TARS 鏁版嵁娴?
+```
+鐢ㄦ埛鎸囦护锛堝"鎵撳紑娴忚鍣?锛?    鈹?    鈻?瀹㈡埛绔埅鍥?鈫?POST /hybrid/ui_tars_infer
+    鈹?   {screenshot: base64, instruction: "..."}
+    鈹?    鈻?鏈嶅姟鍣?model_manager.switch_to_model("ui-tars-7b")
+    鈹?    鈻?LM Studio 瑙嗚鎺ㄧ悊 鈫?raw_output
+    鈹?   {Thought: "...", Action: "click(500, 300)"}
+    鈹?    鈻?model_manager.restore_default_model()
+    鈹?    鈻?杩斿洖 raw_output 鈫?瀹㈡埛绔В鏋?Action 鈫?鎵ц閿紶鎿嶄綔
+    鈹?    鈻?寰幆锛堟埅鍥?鈫?鎺ㄧ悊 鈫?鎵ц锛夌洿鍒?finished()
+```
+
+---
+
+## 42. 閮ㄧ讲鏋舵瀯
+
+### 42.1 瀹㈡埛绔儴缃诧紙Windows锛?
+**鍚姩娴佺▼**锛?
+```
+DesktopPetLauncher.exe (C++ Win32)
+    鈹?    鈹溾攢鈹€ 1. 鏄剧ず杩涘害绐楀彛锛堝師鐢?Win32 杩涘害鏉★級
+    鈹?    鈹溾攢鈹€ 2. 鍚姩 Python 鍚庣锛坲vicorn 8001锛?    鈹?   鈹斺攢鈹€ CREATE_NO_WINDOW 闅愯棌鎺у埗鍙?    鈹?    鈹溾攢鈹€ 3. 鍚姩 Electron 涓昏繘绋?    鈹?   鈹斺攢鈹€ main.js
+    鈹?    鈹溾攢鈹€ 4. 鍚姩 UE5锛堝彲閫夛紝楂樹繚鐪熸ā寮忥級
+    鈹?   鈹斺攢鈹€ DesktopPet.exe
+    鈹?    鈹斺攢鈹€ 5. 鍒涘缓绯荤粺鎵樼洏
+         鈹斺攢鈹€ 鍙抽敭鑿滃崟锛氭樉绀?闅愯棌/璁剧疆/閫€鍑?```
+
+**杩涚▼娓呭崟**锛?
+| 杩涚▼ | 璇存槑 | 绔彛 |
+|------|------|------|
+| DesktopPetLauncher.exe | C++ 鍚姩鍣?| 鈥?|
+| python.exe | 鍚庣 FastAPI | 8001 |
+| electron.exe | Electron 涓昏繘绋?| 鈥?|
+| DesktopPet.exe | UE5 娓叉煋锛堝彲閫夛級 | 8765 (WS) |
+| LM Studio | 鏈湴 LLM fallback | 12345 |
+
+### 42.2 鏈嶅姟鍣ㄩ儴缃诧紙Linux锛?
+**鏈嶅姟鍣?*锛歚xx.xx.xx.xx:9000`
+
+**鏈嶅姟娓呭崟**锛?
+| 鏈嶅姟 | 绔彛 | 璇存槑 |
+|------|------|------|
+| FastAPI 涓绘湇鍔?| 9000 | 17 璺敱妯″潡 |
+| LM Studio | 1234 | qwen3.6@iq4_xs |
+| SearXNG | 8888 | 鍏冩悳绱?|
+| PostgreSQL | 5432 | 7 寮犺〃 |
+| ChromaDB | 鈥?| 宓屽叆寮?|
+| OpenClaw Gateway | 18789 | 澶氭笭閬撶綉鍏?|
+| SENTINEL MCP | 8003 | OSINT 宸ュ叿 |
+| Writer LLM | 8005 | qwen3-32b GPU |
+| Supervisor LLM | 8006 | qwen3-14b CPU |
+| Worker LLM | 8007 | qwen3-8b CPU |
+| VL LLM | 8008 | qwen3-vl-8b GPU |
+| CompreFace Mock | 3300 | 浜鸿劯璇嗗埆 |
+| CLIP Service | 8101 | 鍥炬枃宓屽叆 |
+| Whisper Service | 8100 | 闊抽杞綍 |
+| dump-hub Mock | 8001 | 娉勯湶搴撴煡璇?|
+| Leaky Mock | 8002 | stealer logs |
+| Redis | 6379 | GPU 閿?+ 閫熺巼闄愬埗 |
+| Neo4j | 7687 | 瀹炰綋鍥捐氨 |
+| Milvus | 19530 | 浜鸿劯鍚戦噺 |
+| Elasticsearch | 9200 | 娉勯湶鏁版嵁 |
+| MongoDB | 27017 | stealer logs |
+
+### 42.3 SSH 骞跺彂閮ㄧ讲
+
+```python
+# 16 骞跺彂 SSH 绠￠亾涓婁紶
+DEPLOY_CONCURRENT = 16
+
+async def deploy_to_server(local_path, remote_path):
+    """骞跺彂 SSH 涓婁紶"""
+    files = list(Path(local_path).rglob("*"))
+    sem = asyncio.Semaphore(DEPLOY_CONCURRENT)
+
+    async def upload(file):
+        async with sem:
+            # scp -P 22 file root@xx.xx.xx.xx:remote_path
+            ...
+
+    await asyncio.gather(*[upload(f) for f in files])
+```
+
+### 42.4 鏈嶅姟鍣ㄤ唬鐮佸浠?
+鏈嶅姟鍣ㄤ唬鐮佸湪鏈湴椤圭洰鏍圭洰褰曠殑 `server/` 鏂囦欢澶逛腑澶囦唤锛?
+```
+pet_ai/
+鈹溾攢鈹€ legacy/          # 瀹㈡埛绔唬鐮?鈹溾攢鈹€ server/          # 鏈嶅姟鍣ㄤ唬鐮佸浠?鈹?  鈹斺攢鈹€ backend/
+鈹?      鈹溾攢鈹€ main.py
+鈹?      鈹溾攢鈹€ config.py
+鈹?      鈹溾攢鈹€ model_manager.py
+鈹?      鈹溾攢鈹€ chat/
+鈹?      鈹溾攢鈹€ llm/
+鈹?      鈹溾攢鈹€ mcp_proxy/
+鈹?      鈹溾攢鈹€ memory/
+鈹?      鈹溾攢鈹€ search/
+鈹?      鈹溾攢鈹€ tasks/
+鈹?      鈹溾攢鈹€ storage/
+鈹?      鈹溾攢鈹€ sentinel/
+鈹?      鈹溾攢鈹€ langgraph/
+鈹?      鈹溾攢鈹€ hybrid/
+鈹?      鈹溾攢鈹€ visualization/
+鈹?      鈹溾攢鈹€ cloud_drive/
+鈹?      鈹溾攢鈹€ auth/
+鈹?      鈹溾攢鈹€ stt/
+鈹?      鈹溾攢鈹€ tts/
+鈹?      鈹斺攢鈹€ openclaw/
+鈹斺攢鈹€ 浠ｇ爜淇敼鏃ュ織/     # 姣忔淇敼鐨勮缁嗘棩蹇?```
+
+---
+
+## 43. 鍏抽敭鎶€鏈喅绛?
+### 43.1 涓轰粈涔堥€夋嫨 LM Studio 鑰岄潪 vLLM/Ollama锛?
+- **LM Studio** 鎻愪緵 OpenAI 鍏煎 API锛屾棤闇€棰濆寮€鍙戦€傞厤灞?- 鏀寔 `extra_body` 鍙傛暟浼犻€?`chat_template_kwargs`锛坬wen3.6 thinking 鎺у埗锛?- TTL 璁剧疆闃叉绌洪棽鍗歌浇锛? 澶╋級
+- KV cache 閲忓寲閫夐」锛圦8_0/Q4_0/f16/f32锛?- 妯″瀷鍒囨崲 API 鏀寔 UI-TARS 娣峰悎鏋舵瀯
+
+### 43.2 涓轰粈涔堜娇鐢?CLI 瀛愯繘绋嬭€岄潪 HTTP 璋冪敤 OpenClaw锛?
+- OpenClaw 鍩轰簬 WebSocket Gateway锛孒TTP `/v1/chat/completions` 涓嶅伐浣?- CLI 瀛愯繘绋嬫洿鍙潬锛屾敮鎸?`--json` 缁撴瀯鍖栬緭鍑?- 鐜鍙橀噺娉ㄥ叆 token锛屾棤闇€纭紪鐮?- Windows 涓?`CREATE_NO_WINDOW` 闅愯棌鎺у埗鍙?
+### 43.3 涓轰粈涔堝鎴风浣跨敤 ChromaDB 鑰岄潪 Pinecone/Weaviate锛?
+- ChromaDB 宓屽叆寮忚繍琛岋紝鏃犻渶棰濆鏈嶅姟
+- 鏀寔 PersistentClient 鎸佷箙鍖?- 涓?BAAI/bge-m3 瀹岀編闆嗘垚
+- 瀹㈡埛绔?鏈嶅姟鍣ㄥ叡浜悓涓€鍚戦噺瀛樺偍鏍煎紡
+
+### 43.4 涓轰粈涔堜娇鐢?HMAC 绛惧悕鑰岄潪 JWT锛?
+- MCP WebSocket 閫氫俊鏄湰鍦?灞€鍩熺綉锛屾棤闇€ OAuth 娴佺▼
+- HMAC-SHA256 鏇磋交閲?- 鏃堕棿鎴?+ nonce 闃查噸鏀炬敾鍑?- `hmac.compare_digest` 甯搁噺鏃堕棿姣旇緝闃叉椂搴忔敾鍑?
+### 43.5 涓轰粈涔堜娇鐢?SSE 鑰岄潪 WebSocket 杩涜娴佸紡瀵硅瘽锛?
+- SSE 鏄崟鍚戯紙鏈嶅姟鍣ㄢ啋瀹㈡埛绔級锛岃冻澶熷璇濆満鏅?- 鑷姩閲嶈繛鏈哄埗锛堟祻瑙堝櫒鍘熺敓鏀寔锛?- 鏇寸畝鍗曠殑閿欒澶勭悊
+- HTTP/2 鍏煎鎬ф洿濂?
+### 43.6 涓轰粈涔堜娇鐢?5 鍒嗛挓寮哄埗鏈湴妯″紡锛?
+- 杩滅▼鏈嶅姟鍣ㄤ笉鍙揪鏃讹紝閬垮厤姣忔璇锋眰閮藉皾璇曡繙绋嬭繛鎺ワ紙5s 瓒呮椂锛?- 5 鍒嗛挓骞宠　浜嗘仮澶嶉€熷害鍜岀敤鎴蜂綋楠?- 瓒呮椂鍚庤嚜鍔ㄥ皾璇曡繙绋嬶紝鎴愬姛鍒欐仮澶嶆甯?
+### 43.7 涓轰粈涔堥檺鍒跺巻鍙蹭负 10 杞紵
+
+- 鏈湴灏忔ā鍨嬶紙Qwen3 VL 4B锛変笂涓嬫枃绐楀彛鏈夐檺
+- 鍘嗗彶杩囬暱瀵艰嚧棣?token 寤惰繜婵€澧?- 10 杞紙20 鏉℃秷鎭級瑕嗙洊澶у鏁板璇濆満鏅?- 鏈嶅姟鍣ㄧ鏈夊畬鏁寸殑涓婁笅鏂囧帇缂╂満鍒讹紙鍒嗙骇鍘嬬缉锛?
+---
+
+## 44. 宸茬煡闄愬埗涓庡緟浼樺寲椤?
+### 44.1 宸茬煡闄愬埗
+
+| 闄愬埗 | 褰卞搷 | 缂撹В鎺柦 |
+|------|------|---------|
+| LM Studio `parallel=1` | 涓诲璇濅笌瀹氭椂浠诲姟涓嶅彲骞跺彂 | `chat_activity` slot 鍗忚皟 |
+| 鍗?GPU锛圧TX 4080S 16GB锛?| writer/vl 妯″瀷涓嶅彲鍚屾椂鍔犺浇 | Redis 鍒嗗竷寮?GPU 浜掓枼閿?|
+| 鏈湴 fallback 妯″瀷杈冨皬锛?B锛?| 杩滅▼涓嶅彲鐢ㄦ椂鍥炲璐ㄩ噺涓嬮檷 | 5 鍒嗛挓寮哄埗鏈湴妯″紡 |
+| ChromaDB 涓嶆敮鎸佸垎甯冨紡 | 瀹㈡埛绔?鏈嶅姟鍣ㄩ渶鍚屾 | `/memory/sync` 绔偣 |
+| OpenClaw 鍗曞苟鍙?| 涓庢闈㈠疇鐗╁叡浜ā鍨?| 鎺掗槦鏈哄埗 |
+| 鏃ュ織鏂囦欢 Windows 閿佸畾 | 杞浆鍙兘澶辫触 | try/except 瀹归敊 |
+| UE5 闇€瑕佺嫭绔嬬紪璇?| 閮ㄧ讲澶嶆潅搴﹂珮 | Three.js 浣滀负榛樿鍚庣 |
+
+### 44.2 寰呬紭鍖栭」
+
+1. **娴佸紡 TTS**锛氬綋鍓?ChatTTS 闈炴祦寮忓悎鎴愶紝鍙€冭檻娴佸紡浠ラ檷浣庨闊冲欢杩?2. **璁板繂鍘婚噸**锛氬綋鍓嶈蹇嗘彁鍙栧彲鑳戒骇鐢熼噸澶嶏紝闇€瑕佹洿濂界殑鍘婚噸绛栫暐
+3. **涓婁笅鏂囧帇缂╃簿搴?*锛歵oken 浼扮畻鍩轰簬瀛楃鏁?4锛屽彲寮曞叆绮剧‘ tokenizer
+4. **GPU 鍒╃敤鐜?*锛歋ENTINEL 鐨?GPU 浜掓枼閿佸彲浼樺寲涓洪槦鍒楄皟搴?5. **WebSocket 閲嶈繛**锛歁CP WebSocket 鏂嚎鍚庨噸杩炵瓥鐣ュ彲鏇存櫤鑳?6. **澶氳澶囧悓姝?*锛氬綋鍓嶅崟璁惧锛屽彲鎵╁睍澶氳澶囩姸鎬佸悓姝?7. **绂荤嚎妯″紡**锛氭湰鍦?fallback 妯″紡鍔熻兘鍙楅檺锛屽彲澧炲己绂荤嚎鑳藉姏
+
+---
+
+## 45. 蹇€熷弬鑰?
+### 45.1 绔彛鍒嗛厤鎬昏
+
+**瀹㈡埛绔紙Windows锛?*锛?
+| 绔彛 | 鏈嶅姟 |
+|------|------|
+| 8001 | 瀹㈡埛绔悗绔?FastAPI |
+| 12345 | 鏈湴 LM Studio锛坒allback锛?|
+| 8765 | UE5 WebSocket |
+| 18789 | OpenClaw Gateway |
+
+**鏈嶅姟鍣紙Linux锛?*锛?
+| 绔彛 | 鏈嶅姟 |
+|------|------|
+| 9000 | FastAPI 涓绘湇鍔?|
+| 1234 | LM Studio |
+| 8888 | SearXNG |
+| 5432 | PostgreSQL |
+| 6379 | Redis |
+| 8003 | SENTINEL MCP Tool Server |
+| 8005 | Writer LLM (32B GPU) |
+| 8006 | Supervisor LLM (14B CPU) |
+| 8007 | Worker LLM (8B CPU) |
+| 8008 | VL LLM (VL-8B GPU) |
+| 8100 | Whisper Service |
+| 8101 | CLIP Service |
+| 3300 | CompreFace Mock |
+| 8001 | dump-hub Mock |
+| 8002 | Leaky Mock |
+| 7687 | Neo4j |
+| 19530 | Milvus |
+| 9200 | Elasticsearch |
+| 27017 | MongoDB |
+
+### 45.2 鍏抽敭閰嶇疆蹇€熷弬鑰?
+```python
+# 瀹㈡埛绔?LMSTUDIO_BASE_URL = "http://127.0.0.1:12345/v1"     # 鏈湴 fallback
+LMSTUDIO_MODEL = "Qwen3 VL 4B"                       # 鏈湴妯″瀷
+LMSTUDIO_CONTEXT_WINDOW = 128000                      # 鏈湴涓婁笅鏂?LMSTUDIO_KV_CACHE_QUANTIZATION = "Q8_0"               # KV 閲忓寲
+MAX_HISTORY_TURNS = 10                                # 鍘嗗彶鎴柇
+FORCE_LOCAL_DURATION = 300                            # 5 鍒嗛挓寮哄埗鏈湴
+
+# 鏈嶅姟鍣?LMSTUDIO_MODEL = "qwen3.6@iq4_xs"                    # 涓绘ā鍨?LMSTUDIO_CONTEXT_LENGTH = 262144                      # 256K 涓婁笅鏂?LMSTUDIO_TTL = 6048800                               # 7 澶?TTL
+LMSTUDIO_PARALLEL = 1                                 # 鍗?slot
+LLM_MAX_TOKENS = 32768                               # 闃叉埅鏂?SEARCH_ASSISTANT_MODEL = None                         # 澶嶇敤涓绘ā鍨?LLAMA_SERVER_MAX_COUNT = 1                            # 鏈€澶у苟鍙?```
+
+### 45.3 鏂囦欢璺緞蹇€熷弬鑰?
+**瀹㈡埛绔叧閿矾寰?*锛堢浉瀵?`legacy/`锛夛細
+
+| 璺緞 | 璇存槑 |
+|------|------|
+| `backend/main.py` | 鍚庣涓诲叆鍙?|
+| `backend/config.py` | 閰嶇疆 |
+| `backend/proxy.py` | ServerProxy |
+| `backend/llm/ollama_client.py` | LLM 瀹㈡埛绔?|
+| `backend/mcp/desktop_action_server.py` | MCP 宸ュ叿鏈嶅姟鍣?|
+| `backend/data/chat_history.json` | 瀵硅瘽鍘嗗彶 |
+| `backend/data/logs/` | 鏃ュ織鐩綍 |
+| `backend/data/chromadb/` | ChromaDB 鍚戦噺瀛樺偍 |
+| `assets/click_button.ogg` | 鎸夐挳闊虫晥 |
+| `IDENTITY.md` | 绯荤粺鎻愮ず璇?|
+| `NOTES.md` | 鎶€鑳借皟鐢ㄨ鍒?|
+
+**鏈嶅姟鍣ㄥ叧閿矾寰?*锛堢浉瀵?`server/backend/`锛夛細
+
+| 璺緞 | 璇存槑 |
+|------|------|
+| `main.py` | 涓诲叆鍙?|
+| `config.py` | 閰嶇疆 |
+| `model_manager.py` | LM Studio 绠＄悊 |
+| `chat/router.py` | 瀵硅瘽璺敱 |
+| `llm/client.py` | LLM 瀹㈡埛绔?|
+| `mcp_proxy/router.py` | MCP 浠ｇ悊 |
+| `storage/schema.sql` | 鏁版嵁搴撹〃瀹氫箟 |
+| `storage/postgres.py` | PostgreSQL 杩炴帴姹?|
+| `data/prompts/IDENTITY.md` | 鏈嶅姟鍣ㄧ绯荤粺鎻愮ず璇?|
+
+### 45.4 甯哥敤 API 绔偣
+
+**瀹㈡埛绔?*锛坄127.0.0.1:8001`锛夛細
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/chat/action` | POST | 瀵硅瘽锛圫SE锛?|
+| `/chat/history` | GET | 鍘嗗彶 |
+| `/safety/status` | GET | 瀹夊叏鐘舵€?|
+| `/monitor/system` | GET | 绯荤粺鐩戞帶 |
+| `/ws/mcp` | WS | MCP WebSocket |
+
+**鏈嶅姟鍣?*锛坄xx.xx.xx.xx:9000`锛夛細
+
+| 绔偣 | 鏂规硶 | 璇存槑 |
+|------|------|------|
+| `/chat/action` | POST | 瀵硅瘽锛圫SE锛?|
+| `/memory/search` | POST | 璁板繂妫€绱?|
+| `/search/deep` | POST | 娣卞害鎼滅储 |
+| `/tasks/create` | POST | 鍒涘缓浠诲姟 |
+| `/hybrid/ui_tars_infer` | POST | UI-TARS 鎺ㄧ悊 |
+| `/visualization/events` | GET | SSE 浜嬩欢娴?|
+| `/cloud_drive/upload/{name}` | POST | 涓婁紶鏂囦欢 |
+
+---
+
+## 46. 闄勫綍
+
+### 46.1 渚濊禆娓呭崟
+
+**瀹㈡埛绔?Python 渚濊禆**锛?
+| 鍖?| 鐢ㄩ€?|
+|----|------|
+| `fastapi` | Web 妗嗘灦 |
+| `uvicorn` | ASGI 鏈嶅姟鍣?|
+| `openai` | LM Studio API 瀹㈡埛绔?|
+| `httpx` | HTTP 瀹㈡埛绔?|
+| `websockets` | WebSocket 瀹㈡埛绔?|
+| `sounddevice` | 闊抽 IO |
+| `soundfile` | 闊抽鏂囦欢璇诲啓 |
+| `numpy` | 鏁板€艰绠?|
+| `webrtcvad` | 璇煶娲诲姩妫€娴?|
+| `faster-whisper` | 璇煶璇嗗埆 |
+| `ChatTTS` | 璇煶鍚堟垚 |
+| `torch` | PyTorch锛圕hatTTS 渚濊禆锛?|
+| `torchaudio` | 闊抽澶勭悊 |
+| `chromadb` | 鍚戦噺鏁版嵁搴?|
+| `FlagEmbedding` | BGE-M3 宓屽叆妯″瀷 |
+| `psutil` | 绯荤粺鐩戞帶 |
+| `pynvml` | GPU 鐩戞帶 |
+| `pydantic` | 鏁版嵁楠岃瘉 |
+
+**鏈嶅姟鍣?Python 渚濊禆**锛?
+| 鍖?| 鐢ㄩ€?|
+|------|------|
+| `fastapi` + `uvicorn` | Web 妗嗘灦 |
+| `openai` | LM Studio API锛?=1.12.0锛?|
+| `asyncpg` | PostgreSQL 寮傛椹卞姩 |
+| `httpx` | HTTP 瀹㈡埛绔?|
+| `chromadb` | 鍚戦噺鏁版嵁搴?|
+| `FlagEmbedding` | BGE-M3 宓屽叆 |
+| `faster-whisper` | 璇煶璇嗗埆 |
+| `ChatTTS` | 璇煶鍚堟垚 |
+| `langgraph` | ReAct Agent |
+| `langgraph-checkpoint-sqlite` | 妫€鏌ョ偣鎸佷箙鍖?|
+| `playwright` | 娴忚鍣ㄨ嚜鍔ㄥ寲 |
+| `face_recognition` | 浜鸿劯璇嗗埆锛圕ompreFace Mock锛?|
+| `motor` / `pymongo` | MongoDB 椹卞姩 |
+| `elasticsearch` | ES 瀹㈡埛绔?|
+| `redis` | Redis 瀹㈡埛绔?|
+| `neo4j` | Neo4j 椹卞姩 |
+| `pymilvus` | Milvus 瀹㈡埛绔?|
+| `rapidfuzz` | 妯＄硦瀛楃涓插尮閰?|
+| `transformers` | CLIP 妯″瀷 |
+| `Pillow` | 鍥惧儚澶勭悊 |
+| `zstd` | 鍘嬬缉锛圕LI 璋冪敤锛?|
+
+### 46.2 鐜鍙橀噺
+
+**瀹㈡埛绔?*锛?
+| 鍙橀噺 | 榛樿鍊?| 璇存槑 |
 |------|--------|------|
-| 1 | `screenshot` | 桌面操作 |
-| 2 | `execute_action` | 桌面操作 |
-| 3 | `execute_command` | 桌面操作 |
-| 4 | `read_file` | 文件操作 |
-| 5 | `list_directory` | 文件操作 |
-| 6 | `create_file` | 文件操作 |
-| 7 | `edit_file` | 文件操作 |
-| 8 | `delete_file` | 文件操作 |
-| 9 | `parse_document` | 文件操作 |
-| 10 | `load_skill` | 技能系统 |
-| 11 | `web_search` | 搜索 |
-| 12 | `claude_code` | Claude Code |
+| `HF_ENDPOINT` | `https://hf-mirror.com` | HuggingFace 闀滃儚 |
+| `HF_HUB_DISABLE_TELEMETRY` | `1` | 绂佺敤閬ユ祴 |
 
-### 19.7 调试速查
+**鏈嶅姟鍣?*锛?
+| 鍙橀噺 | 榛樿鍊?| 璇存槑 |
+|------|--------|------|
+| `OPENCLAW_STATE_DIR` | 鈥?| OpenClaw 鐘舵€佺洰褰?|
+| `OPENCLAW_HOME` | 鈥?| OpenClaw 涓荤洰褰?|
+| `OPENCLAW_CONFIG_PATH` | 鈥?| OpenClaw 閰嶇疆璺緞 |
+| `OPENCLAW_GATEWAY_TOKEN` | 鈥?| Gateway 璁よ瘉 token |
+| `COMPREFACE_API_KEY` | 鈥?| CompreFace API Key |
+| `CLIP_MODEL_PATH` | `openai/clip-vit-large-patch14` | CLIP 妯″瀷璺緞 |
+| `ELASTICSEARCH_URL` | `http://localhost:9200` | ES 鍦板潃 |
+| `MONGO_URL` | `mongodb://localhost:27017` | MongoDB 鍦板潃 |
 
-**查看客户端日志**：
-```powershell
-# 实时日志
-Get-Content "C:\Users\user\Desktop\Crowl\legacy\backend\data\logs\app.log" -Wait
+### 46.3 浠ｇ爜淇敼鏃ュ織
 
-# 启动器日志
-Get-Content "C:\Users\user\Desktop\Crowl\legacy\launcher.log" -Wait
-```
+姣忔浠ｇ爜淇敼閮藉湪 `浠ｇ爜淇敼鏃ュ織/` 鐩綍涓繚瀛?`.md` 鏂囦欢锛?
+- 鏂囦欢鍚嶏細`YYYY-MM-DD-HH-MM-SS.md`
+- 鍐呭锛氳缁嗘弿杩颁慨鏀逛簡浠€涔堛€佷负浠€涔堜慨鏀广€佸奖鍝嶈寖鍥?
+### 46.4 寮€婧愪俊鎭?
+| 椤?| 鍊?|
+|----|-----|
+| 浠撳簱鍚?| `wzb_crowl` |
+| GitHub | `weiziboweizibo/wzb_crowl` |
+| 璁稿彲璇?| GPL-3.0 |
+| 鎻忚堪 | Crowl 鏄竴鍙綇鍦ㄤ綘 Windows 妗岄潰涓婄殑 3D 瀹犵墿 AI |
 
-**查看服务器日志**：
-```bash
-# 主后端日志
-journalctl -u petai -f
+**寮€婧愯寖鍥?*锛氫粎 `github/` 鏂囦欢澶逛腑鐨勬枃浠?
+**鏁忔劅淇℃伅澶勭悊**锛?- 瀵嗙爜 鈫?`password`
+- IP 鈫?`XXX.XX.XX.XX`
+- 鐢ㄦ埛鍚嶈矾寰?鈫?閫氱敤璺緞
+- `IDENTITY.md` 鈫?绌虹櫧鏂囦欢
 
-# SENTINEL Docker 日志
-docker compose -f /opt/sentinel/docker-compose.yml logs -f
-```
+### 46.5 鏂囨。鐗堟湰鍘嗗彶
 
-**检查端口占用**：
-```powershell
-# Windows
-netstat -ano | findstr "8001 8888 12345"
-```
-
-```bash
-# Linux
-ss -tlnp | grep -E "8001|8888|12345"
-```
-
-**重启服务**：
-```bash
-# 服务器主后端
-sudo systemctl restart petai
-
-# 服务器 SENTINEL
-docker compose -f /opt/sentinel/docker-compose.yml restart
-```
-
-### 19.8 协议速查表
-
-| 通信 | 协议 | 端口 | 认证 |
-|------|------|------|------|
-| 客户端 → 服务器主后端 | HTTP/SSE | 9000 | Bearer API Key |
-| 客户端 → 服务器 MCP | WebSocket | 9000 | HMAC-SHA256 + 时间戳 |
-| 客户端 → 本地后端 | HTTP | 8001 | 无 |
-| 客户端 → LM Studio | HTTP | 12345 | Bearer password |
-| 客户端 → SearXNG | HTTP | 8888 | 无 |
-| 客户端 → OpenClaw | WebSocket / HTTP | 18789 | Token |
-| 服务器 → PostgreSQL | TCP | 5432 | 用户名/密码 |
-| 服务器 → ChromaDB | HTTP | 8001 | 无 |
-| 服务器 → Redis | TCP | 6379 | 无 |
-| 服务器 → Neo4j | Bolt | 7687 | 用户名/密码 |
-| 服务器 → Milvus | gRPC | 19530 | 无 |
-| 服务器 → CompreFace | HTTP | 3300 | API Key |
+| 鐗堟湰 | 鏃ユ湡 | 璇存槑 |
+|------|------|------|
+| v1.0 | 2026-07-15 | 鍒濆鐗堟湰 |
+| v2.0 | 2026-07-25 | 娣诲姞鏈嶅姟鍣ㄧ鏋舵瀯 |
+| v3.0 | 2026-07-30 | 鍏ㄩ噺閲嶅啓锛?000+ 琛岋紝46 鑺傚畬鏁磋鐩?|
 
 ---
 
-## 20. 附录
-
-### 附录 A：完整文件清单
-
-#### A.1 客户端核心文件（行数经验证）
-
-| 文件路径 | 行数 | 用途 |
-|----------|------|------|
-| `legacy/backend/main.py` | 1533 | FastAPI 主应用（52 路由） |
-| `legacy/backend/proxy.py` | 420 | ServerProxy（httpx + 断路器） |
-| `legacy/backend/mcp_ws_client.py` | 525 | MCPWebSocketClient（HMAC + 重连） |
-| `legacy/backend/llm/ollama_client.py` | 1444 | LLM 客户端（工具调用 + 流式 + 多模态 + 上下文压缩） |
-| `legacy/backend/mcp/desktop_action_server.py` | 841 | 桌面操作 MCP 工具 |
-| `legacy/backend/config.py` | 292 | 11 个配置类 + 运行时设置 |
-| `legacy/backend/stats/code_stats.py` | 826 | 监控统计（Token/System/Task） |
-| `legacy/backend/ue_bridge.py` | ~400 | UEBridge（WebSocket 广播） |
-| `legacy/backend/safety.py` | ~300 | 安全框架（原子操作 + 断路器 + 日志） |
-| `legacy/main.js` | 1446 | Electron 主进程（IPC + TaskManager） |
-| `legacy/renderer.js` | 763 | 渲染进程主逻辑 |
-| `legacy/chat.js` | 2522 | 聊天界面（消息渲染 + 历史加载） |
-| `legacy/settings.js` | 345 | 设置面板 |
-| `legacy/intro.js` | 971 | 启动进度页 |
-| `legacy/monitor.js` | 364 | 监控面板 |
-| `legacy/launcher/launcher.cpp` | 1343 | C++ 启动器（Win32 API + 进度窗口） |
-
-#### A.2 服务器端核心文件（行数经验证）
-
-| 文件路径 | 行数 | 用途 |
-|----------|------|------|
-| `legacy/server/backend/main.py` | 403 | FastAPI 主应用 + 中间件挂载 |
-| `legacy/server/backend/config.py` | 160 | 服务器配置 |
-| `legacy/server/backend/chat/router.py` | 450 | 聊天路由（17 个） |
-| `legacy/server/backend/chat/history.py` | 333 | 聊天历史管理（PostgreSQL） |
-| `legacy/server/backend/llm/client.py` | 813 | LLM 客户端（vLLM + LM Studio） |
-| `legacy/server/backend/llm/stream_parser.py` | 155 | SSE 流解析 |
-| `legacy/server/backend/mcp_proxy/websocket_manager.py` | 292 | MCP WebSocket 管理 |
-| `legacy/server/backend/mcp_proxy/router.py` | 419 | MCP 路由（12 工具 schema） |
-| `legacy/server/backend/storage/postgres.py` | 309 | PostgreSQL 连接池 |
-| `legacy/server/backend/storage/schema.sql` | 81 | 6 张表 schema |
-| `legacy/server/backend/sentinel/supervisor.py` | 559 | SENTINEL 5 阶段编排器 |
-| `legacy/server/backend/sentinel/sub_agents.py` | 478 | 5 个 Sub-Agent |
-| `legacy/server/backend/sentinel/tool_wrappers.py` | 486 | 8 个 OSINT 工具封装 |
-| `legacy/server/backend/sentinel/router.py` | 361 | SENTINEL 13 端点 |
-| `legacy/server/backend/model_manager.py` | 276 | 模型管理器（多 LLM 实例） |
-| `legacy/server/deploy.py` | 1008 | SSH 部署脚本 |
-
-#### A.3 SENTINEL 服务层（Phase 6 新增）
-
-| 文件路径 | 用途 |
-|----------|------|
-| `legacy/server/backend/sentinel/services/__init__.py` | 服务层包初始化 |
-| `legacy/server/backend/sentinel/services/person_resolver.py` | PersonResolver（5 步聚类 + Neo4j） |
-| `legacy/server/backend/sentinel/services/gpu_mutex.py` | GPU 互斥锁（Redis） |
-| `legacy/server/backend/sentinel/services/leak_lookup.py` | 泄露库查询（DumpHub + Leaky） |
-| `legacy/server/backend/sentinel/services/compreface_client.py` | CompreFace 人脸识别客户端 |
-| `legacy/server/backend/sentinel/services/whisper_client.py` | Whisper STT 客户端 |
-| `legacy/server/backend/sentinel/services/clip_client.py` | CLIP 图像特征客户端 |
-| `legacy/server/backend/sentinel/services/llm_client.py` | 多 LLM 客户端（4 实例） |
-| `legacy/server/backend/sentinel/services/writer_service.py` | Writer 服务（Qwen3-32B GPU） |
-| `legacy/server/backend/sentinel/agents/__init__.py` | Agent 层包初始化 |
-| `legacy/server/backend/sentinel/agents/vl_agent.py` | VL Agent（视觉理解） |
-| `legacy/server/backend/sentinel/agents/vrag_agent.py` | VRAG Agent（多跳视觉搜索） |
-| `legacy/server/backend/sentinel/middleware/__init__.py` | 中间件包初始化 |
-| `legacy/server/backend/sentinel/middleware/ethical_guardrail.py` | 合规中间件 |
-| `legacy/server/backend/sentinel/mcp_tool_server.py` | SENTINEL MCP Tool Server |
-
-#### A.4 UE5 渲染后端文件（13 个）
-
-| 文件路径 | 用途 |
-|----------|------|
-| `legacy/ue_project/Source/DesktopPet/FoxCharacter.h` | 角色类声明 |
-| `legacy/ue_project/Source/DesktopPet/FoxCharacter.cpp` | 角色类实现 |
-| `legacy/ue_project/Source/DesktopPet/FoxAnimInstance.h` | 动画实例声明 |
-| `legacy/ue_project/Source/DesktopPet/FoxAnimInstance.cpp` | 动画实例实现 |
-| `legacy/ue_project/Source/DesktopPet/FoxWebSocketComponent.h` | WebSocket 组件声明 |
-| `legacy/ue_project/Source/DesktopPet/FoxWebSocketComponent.cpp` | WebSocket 组件实现 |
-| `legacy/ue_project/Source/DesktopPet/DesktopPetGameMode.h` | GameMode 声明 |
-| `legacy/ue_project/Source/DesktopPet/DesktopPetGameMode.cpp` | GameMode 实现 |
-| `legacy/ue_project/Source/DesktopPet/DesktopPet.Build.cs` | 模块构建配置 |
-| `legacy/ue_project/Source/DesktopPet/DesktopPetMode.h` | GameMode 基类 |
-| `legacy/ue_project/Source/DesktopPet/DesktopPetMode.cpp` | GameMode 基类实现 |
-| `legacy/ue_project/Source/DesktopPet/DesktopPetCharacter.h` | 角色基类 |
-| `legacy/ue_project/Source/DesktopPet/DesktopPetCharacter.cpp` | 角色基类实现 |
-
-#### A.5 前端资源文件
-
-| 文件路径 | 用途 |
-|----------|------|
-| `legacy/frontend/click-sound.js` | 按钮点击音效（Web Audio API） |
-| `legacy/frontend/titlebar.js` | 自定义标题栏 |
-| `legacy/frontend/mcp-detail.js` | MCP 详情页 |
-| `legacy/frontend/chat-styles.css` | 聊天样式（浅蓝白极简风） |
-| `legacy/frontend/common-styles.css` | 通用样式 |
-| `legacy/frontend/assets/click_button.ogg` | 点击音效音频文件 |
-
-#### A.6 配置与部署文件
-
-| 文件路径 | 用途 |
-|----------|------|
-| `legacy/backend/data/runtime_settings.json` | 运行时设置持久化 |
-| `legacy/backend/data/whisper_model/` | faster-whisper 本地模型 |
-| `legacy/backend/data/embedding_model/` | bge-m3 本地模型 |
-| `legacy/backend/data/memory_db/` | ChromaDB 持久化目录 |
-| `legacy/backend/data/logs/` | 日志目录（三文件轮转） |
-| `legacy/server/petai.service` | systemd 服务配置 |
-| `legacy/server/requirements-core.txt` | 服务器核心依赖 |
-| `legacy/server/requirements-sentinel.txt` | SENTINEL 高级依赖 |
-| `legacy/server/sentinel_deploy/docker-compose.yml` | SENTINEL Docker 编排 |
-| `legacy/server/sentinel_deploy/bootstrap.sh` | SENTINEL 启动脚本 |
-| `legacy/server/sentinel_deploy/init_db.sql` | SENTINEL 数据库初始化 |
-| `legacy/server/sentinel_deploy/frontend/dist/` | SENTINEL Web UI 静态文件 |
-
-### 附录 B：MCP 工具调用时序图
-
-```
-┌──────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐
-│  前端    │    │ 客户端后端   │    │ ServerProxy  │    │  服务器 MCP  │
-│ (chat.js)│    │  (main.py)   │    │  (proxy.py)  │    │ (router.py)  │
-└────┬─────┘    └──────┬───────┘    └──────┬───────┘    └──────┬───────┘
-     │                 │                   │                   │
-     │  1. 用户消息    │                   │                   │
-     │────────────────>│                   │                   │
-     │                 │                   │                   │
-     │                 │  2. POST /chat   │                   │
-     │                 │──────────────────>│                   │
-     │                 │                   │                   │
-     │                 │                   │  3. 转发到服务器  │
-     │                 │                   │───────────────────>│
-     │                 │                   │                   │
-     │                 │                   │                   │ 4. LLM 推理
-     │                 │                   │                   │ (工具调用)
-     │                 │                   │                   │
-     │                 │                   │  5. 工具调用请求  │
-     │                 │                   │<───────────────────│
-     │                 │                   │                   │
-     │                 │  6. MCP WS 调用  │                   │
-     │                 │<──────────────────│                   │
-     │                 │                   │                   │
-     │                 │ 7. HMAC 签名     │                   │
-     │                 │  + 时间戳         │                   │
-     │                 │  + call_id        │                   │
-     │                 │──────────────────>│                   │
-     │                 │                   │                   │
-     │                 │                   │ 8. 转发到本地 MCP │
-     │                 │                   │───────────────────>│
-     │                 │                   │                   │
-     │                 │                   │                   │ 9. 执行工具
-     │                 │                   │                   │ (截图/文件/...)
-     │                 │                   │                   │
-     │                 │                   │ 10. 工具结果      │
-     │                 │                   │<───────────────────│
-     │                 │                   │                   │
-     │                 │ 11. 结果返回      │                   │
-     │                 │<──────────────────│                   │
-     │                 │                   │                   │
-     │                 │                   │ 12. 结果返回服务器│
-     │                 │                   │───────────────────>│
-     │                 │                   │                   │
-     │                 │                   │                   │ 13. LLM 继续推理
-     │                 │                   │                   │ (可能多次工具调用)
-     │                 │                   │                   │
-     │                 │                   │ 14. SSE 流式输出  │
-     │                 │                   │<───────────────────│
-     │                 │                   │                   │
-     │                 │ 15. SSE 透传     │                   │
-     │                 │<──────────────────│                   │
-     │                 │                   │                   │
-     │ 16. SSE 流渲染 │                   │                   │
-     │<────────────────│                   │                   │
-     │                 │                   │                   │
-```
-
-### 附录 C：UE5 类关系图
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    DesktopPetGameMode                        │
-│  (继承自 AGameModeBase)                                     │
-│  - 管理 GameMode 状态                                       │
-│  - 创建 FoxCharacter 实例                                   │
-└──────────────────────────┬──────────────────────────────────┘
-                           │
-                           v
-┌─────────────────────────────────────────────────────────────┐
-│                      FoxCharacter                            │
-│  (继承自 ACharacter)                                        │
-│  - USkeletalMeshComponent (角色模型)                        │
-│  - UFoxWebSocketComponent (WebSocket 通信)                  │
-│  - UAnimInstance* (动画实例)                                │
-│                                                              │
-│  方法：                                                      │
-│  - PlayAction(FName, float)                                │
-│  - SetExpression(FName, float)                             │
-│  - UpdateLightParams(...)                                  │
-└──────────────────────────┬──────────────────────────────────┘
-                           │
-                           v
-┌─────────────────────────────────────────────────────────────┐
-│                   FoxAnimInstance                            │
-│  (继承自 UAnimInstance)                                     │
-│  - 8 个表达式 MorphTarget 曲线                              │
-│  - 12 个动作 AnimMontage 引用                              │
-│  - 光照参数曲线                                             │
-│                                                              │
-│  方法：                                                      │
-│  - UpdateExpression(FName, float)                          │
-│  - TriggerAction(int32)                                    │
-└─────────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────────┐
-│                FoxWebSocketComponent                         │
-│  (继承自 UActorComponent)                                   │
-│  - WebSocket 连接                                           │
-│  - 消息解析（JSON）                                         │
-│  - 消息分发（action/expression/light）                     │
-│                                                              │
-│  方法：                                                      │
-│  - Connect(FString URL)                                    │
-│  - OnMessage(FString)                                      │
-│  - PlayAction(FName, float)                                │
-│  - SetExpression(FName, float)                             │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### 附录 D：相关文档索引
-
-| 文档路径 | 用途 |
-|----------|------|
-| `legacy/ARCHITECTURE.md` | 本文档（架构总览） |
-| `legacy/修改文件.md` | 修改文件增量记录（按时间倒序） |
-| `legacy/IDENTITY.md` | 角色身份与人格设定 |
-| `legacy/NOTES.md` | 用户备忘录 |
-| `legacy/skill/` | 技能定义目录 |
-| `ai_websearch/计划书.md` | SENTINEL-OSINT 实施计划书 |
-| `ai_websearch/参考.md` | SENTINEL-OSINT 参考资料 |
-| `代码修改日志/` | 代码修改日志目录（YYYY-MM-DD-HH-MM-SS.md） |
-
-### 附录 E：版本历史
-
-| 版本 | 日期 | 变更 |
-|------|------|------|
-| 1.0.0 | 2026-07-01 | 初始版本（Electron + Three.js + Ollama） |
-| 1.1.0 | 2026-07-05 | 增加 LM Studio 支持 + faster-whisper + ChatTTS |
-| 1.2.0 | 2026-07-08 | 增加远程 vLLM 服务器 + ServerProxy + 断路器 |
-| 1.3.0 | 2026-07-10 | 增加 MCP WebSocket + HMAC 签名 + 17 工具 |
-| 1.4.0 | 2026-07-11 | 增加 UE5 渲染后端 + UEBridge + 8 表情 + 12 动作 |
-| 1.5.0 | 2026-07-12 | 增加 SENTINEL-OSINT Phase 1-5（Supervisor + 5 Agent + 8 工具） |
-| 2.0.0 | 2026-07-12 | SENTINEL Phase 6-8（PersonResolver + 4 LLM 实例 + 合规中间件 + VRAG + 部署） |
-| 2.1.0 | 2026-07-15 | 增加 OpenClaw 桥接 + UI-TARS 桌面操作模型 |
-| 2.2.0 | 2026-07-18 | 启动器回退原生 Win32 进度窗口 + 按钮音效零延迟优化 |
-| 2.3.0 | 2026-07-19 | 架构文档完全重写（2000+ 行，本文档） |
-
-### 附录 F：术语表
-
-| 术语 | 全称 | 含义 |
-|------|------|------|
-| MCP | Model Context Protocol | 模型上下文协议（Anthropic 提出，用于 LLM 与工具通信） |
-| SSE | Server-Sent Events | 服务器推送事件（HTTP 长连接流式输出） |
-| STT | Speech-to-Text | 语音转文字 |
-| TTS | Text-to-Speech | 文字转语音 |
-| KWS | Keyword Spotting | 唤醒词检测 |
-| VAD | Voice Activity Detection | 语音活动检测 |
-| VRAG | Visual Retrieval-Augmented Generation | 视觉检索增强生成 |
-| OSINT | Open Source Intelligence | 开源情报 |
-| UE5 | Unreal Engine 5 | 虚幻引擎 5 |
-| vLLM | Vectorized LLM | 高性能 LLM 推理服务 |
-| LM Studio | Local Model Studio | 本地大模型推理工具 |
-| UEBridge | Unreal Engine Bridge | UE 桥接（统一 Three.js 与 UE5 接口） |
-| ServerProxy | Server Proxy | 服务器代理（客户端转发请求到服务器） |
-| SENTINEL | - | OSINT 情报检索系统代号 |
-| PersonResolver | Person Resolver | 人物消解器（跨源实体消歧） |
-| GPUMutex | GPU Mutex | GPU 互斥锁（Redis 分布式锁） |
-| CodeStats | Code Statistics | 代码统计模块（Token/System/Task 监控） |
-| TaskManager | Task Manager | 任务管理器（云盘上传/下载/同步） |
-| EthicalGuardrail | Ethical Guardrail | 合规护栏中间件 |
-| HNSW | Hierarchical Navigable Small World | 分层可导航小世界图（向量检索索引） |
-| bge-m3 | BAAI General Embedding m3 | 中文通用嵌入模型（多语言 1024 维） |
-
----
-
-**文档结束**
-
-- 文档版本：2.3.0
-- 最后更新：2026-07-19
-- 文档行数：2000+（实际 4400+ 行）
-- 项目代号：Crowl（桌面宠物 AI 助手）
-- 许可证：私有项目
+> **鏂囨。缁撴潫**
+>
+> 鏈枃妗ｅ熀浜庢簮鐮侀€愯鍒嗘瀽缂栧啓锛屾兜鐩?Crowl 妗岄潰瀹犵墿 AI 鐨勫畬鏁存灦鏋勫疄鐜般€?> 鎵€鏈夎鏁般€佺鍙ｃ€侀厤缃弬鏁板潎閫氳繃鑴氭湰楠岃瘉鎴栨簮鐮佺‘璁ゃ€?>
+> 缁存姢鑰咃細鍩轰簬婧愮爜鑷姩鐢熸垚
+> 鏈€鍚庢洿鏂帮細2026-07-30

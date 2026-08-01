@@ -32,6 +32,12 @@ from llm.client import get_llm_client, LOAD_SKILL_TOOL
 from mcp_proxy.router import MCP_TOOL_SCHEMAS, normalize_tool_name
 from sub_agent.runner import SUB_AGENT_TOOL_SCHEMA as _SUB_AGENT_TOOL_SCHEMA
 import config as cfg
+
+# SSE 批策略从配置读取，支持环境变量覆盖
+SSE_BATCH_CHAR_THRESHOLD = getattr(cfg, "SSE_BATCH_CHAR_THRESHOLD", 128)
+SSE_BATCH_FLUSH_INTERVAL_SEC = getattr(cfg, "SSE_BATCH_FLUSH_INTERVAL_MS", 60) / 1000.0
+SSE_BATCH_MAX_AGE_SEC = getattr(cfg, "SSE_BATCH_MAX_AGE_MS", 120) / 1000.0
+
 from .history import (
     save_message,
     get_history,
@@ -94,21 +100,73 @@ def _sse(data: dict) -> str:
 
 
 async def _to_async_iter(sync_gen):
-    """把同步生成器包装为异步迭代器（在线程池中执行）。"""
+    """把同步生成器包装为异步迭代器（在线程池中执行）。
+
+    额外对连续的 thinking_chunk / reply_chunk 进行合并，减少 SSE 事件数量
+    与前端重渲染频率，避免高频小 chunk 导致的卡顿。
+
+    批策略（自适应，从 config.py 读取，支持环境变量覆盖）：
+      - 内容达到 CHAR_THRESHOLD 字符立即推送（默认 128，降低网络事件数量）
+      - 距上次推送 FLUSH_INTERVAL_SEC 秒推送（默认 60ms，保证 ~16 次/秒 GUI 刷新）
+      - 单个缓冲区最久保留 MAX_AGE_SEC 秒，避免低速生成时长时间无输出
+
+    使用 finally 确保底层生成器被正确关闭，使生成器内部的 finally 块
+    （如保存展示历史、记录 token usage）得以执行。
+    """
     loop = asyncio.get_event_loop()
+    buffer = None
+    buffer_created = 0.0
+    flush_interval_sec = SSE_BATCH_FLUSH_INTERVAL_SEC
+    max_buffer_age_sec = SSE_BATCH_MAX_AGE_SEC
+    char_threshold = SSE_BATCH_CHAR_THRESHOLD
+    last_flush = loop.time()
 
-    def _next(gen):
-        try:
-            return next(gen)
-        except StopIteration:
-            return None
-
-    while True:
-        event = await loop.run_in_executor(None, _next, sync_gen)
-        if event is None:
+    def _flush():
+        nonlocal buffer, last_flush
+        if buffer is None:
             return
-        yield event
-        await asyncio.sleep(0)  # 让出控制权，确保 SSE 及时发送
+        out = buffer
+        buffer = None
+        last_flush = loop.time()
+        return out
+
+    try:
+        while True:
+            event = await loop.run_in_executor(None, next, sync_gen)
+            etype = event.get("type")
+            now = loop.time()
+            # 仅合并同类型文本 chunk，其他事件直接透传
+            if etype in ("thinking_chunk", "reply_chunk"):
+                if buffer is None:
+                    buffer = event
+                    buffer_created = now
+                elif buffer.get("type") == etype:
+                    buffer["content"] = buffer.get("content", "") + event.get("content", "")
+                else:
+                    yield _flush()
+                    buffer = event
+                    buffer_created = now
+                content = buffer.get("content", "")
+                age = now - buffer_created
+                # 满足任一条件即推送：内容够多 / 距上次推送够久 / 缓冲区停留过久
+                if (len(content) >= char_threshold or
+                        (now - last_flush) >= flush_interval_sec or
+                        age >= max_buffer_age_sec):
+                    yield _flush()
+                    await asyncio.sleep(0)
+            else:
+                if buffer is not None:
+                    yield _flush()
+                yield event
+                await asyncio.sleep(0)
+    except StopIteration:
+        if buffer is not None:
+            yield _flush()
+    finally:
+        try:
+            sync_gen.close()
+        except Exception:
+            pass
 
 
 # ============================================

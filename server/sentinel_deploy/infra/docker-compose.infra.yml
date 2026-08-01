@@ -1,0 +1,116 @@
+version: "3.9"
+
+networks:
+  sentinel_net:
+    external: true
+    name: sentinel_net
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: sentinel-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: osint
+    volumes:
+      - /var/lib/postgresql:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 68G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  neo4j:
+    image: neo4j:5-community-ubi9
+    container_name: sentinel-neo4j
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      NEO4J_AUTH: neo4j/password
+      NEO4J_server_memory_heap_initial__size: 50g
+      NEO4J_server_memory_heap_max__size: 190g
+      NEO4J_server_memory_pagecache_size: 20g
+    volumes:
+      - /var/lib/neo4j:/data
+    deploy:
+      resources:
+        limits:
+          cpus: "12"
+          memory: 210G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: sentinel-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --maxmemory 30gb --save ""
+    deploy:
+      resources:
+        limits:
+          memory: 33G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  milvus:
+    image: milvusdb/milvus:v2.4.13
+    container_name: sentinel-milvus
+    ports:
+      - "19530:19530"
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      COMMON_STORAGETYPE: local
+    volumes:
+      - /opt/milvus:/var/lib/milvus
+    command: ["milvus", "run", "standalone"]
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 136G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:RELEASE.2025-06-28T00-00-00Z
+    container_name: sentinel-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    command: server /data --console-address ":9001"
+    volumes:
+      - /data/minio:/data
+    deploy:
+      resources:
+        limits:
+          memory: 10G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  searxng:
+    image: searxng/searxng:latest
+    container_name: sentinel-searxng
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 4G
+    networks:
+      - sentinel_net
+    restart: unless-stopped

@@ -2,21 +2,22 @@
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>聊天 - Crowl</title>
-  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <title>鑱婂ぉ - Crowl</title>
+  <!-- 鍏变韩鏍峰紡锛氭祬钃濈櫧鏋佺畝椋庤璁′护鐗屼笌閫氱敤缁勪欢 -->
   <link rel="stylesheet" href="frontend/styles.css">
   <link rel="stylesheet" href="frontend/titlebar.css">
-  <!-- KaTeX 数学公式渲染样式（本地化，保证项目迁移可用） -->
+  <!-- KaTeX 鏁板鍏紡娓叉煋鏍峰紡锛堟湰鍦板寲锛屼繚璇侀」鐩縼绉诲彲鐢級 -->
   <link rel="stylesheet" href="frontend/vendor/katex/katex.min.css">
+  <script src="frontend/font-scale.js"></script>
   <script src="frontend/click-sound.js"></script>
   <script src="frontend/titlebar.js"></script>
   <script src="voice.js"></script>
-  <!-- Markdown + KaTeX 渲染库（本地化） -->
+  <!-- Markdown + KaTeX 娓叉煋搴擄紙鏈湴鍖栵級 -->
   <script src="frontend/vendor/marked.min.js"></script>
   <script src="frontend/vendor/katex/katex.min.js"></script>
   <script src="frontend/vendor/katex/auto-render.min.js"></script>
   <style>
-    /* ---- 将原有变量映射到统一浅蓝白配色 ---- */
+    /* ---- 灏嗗師鏈夊彉閲忔槧灏勫埌缁熶竴娴呰摑鐧介厤鑹?---- */
     :root {
       --bg: var(--bg-secondary);
       --surface: var(--bg-main);
@@ -56,21 +57,46 @@
       overflow: hidden;
     }
 
-    /* === 左侧栏 === */
+    /* === 瑙嗚鍏滃簳锛氬己鍒惰鐩栬竟缂?resize 鍏夋爣 ===
+       Electron 鍦?Windows 涓婂 frameless + transparent 绐楀彛鐨?WM_NCHITTEST
+       澶勭悊鏈夊凡鐭?bug锛屽嵆浣?hookWindowMessage 杩斿洖 HTCLIENT锛屾煇浜涚増鏈粛鍙兘
+       鍦ㄨ竟缂樻樉绀?resize 鍏夋爣銆傛 CSS 浣滀负鏈€鍚庝竴閬撹瑙夐槻绾匡紝寮哄埗 html/body
+       浣跨敤榛樿鍏夋爣锛屽瓙鍏冪礌鐨?cursor: pointer 绛変粛鍙甯歌鐩栥€?*/
+    html { cursor: default; }
+
+    /* === 宸︿晶鏍忥細榛樿瀹屽叏闅愯棌锛岄紶鏍囨偓鍋滅獥鍙ｆ渶宸︿晶鏃跺睍寮€ === */
     .sidebar {
-      width: 64px;
+      width: 0;
+      padding: 0;
+      overflow: hidden;
       background: linear-gradient(180deg, var(--bg-main) 0%, var(--bg-secondary) 100%);
-      border-right: 1px solid var(--border-light);
+      border-right: none;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 12px 0;
       box-shadow: 2px 0 8px rgba(59, 130, 246, 0.04);
       flex-shrink: 0;
-      transition: width var(--transition-normal);
+      transition: width var(--transition-normal), padding var(--transition-normal), border-right-width var(--transition-normal);
       z-index: 100;
+      position: relative;
+      will-change: width;
+      contain: layout style;
+      transform: translateZ(0);
     }
-    .sidebar:hover { width: 180px; }
+    /* 绐楀彛鏈€宸︿晶鐨勬偓鍋滄劅搴旀潯 */
+    .sidebar::before {
+      content: '';
+      position: fixed;
+      left: 0; top: 0; bottom: 0;
+      width: 6px;
+      z-index: 101;
+      background: transparent;
+    }
+    .sidebar:hover {
+      width: 180px;
+      padding: 12px 0;
+      border-right: 1px solid var(--border-light);
+    }
     .sidebar:hover .sidebar-nav-label,
     .sidebar:hover .sidebar-logo-text { opacity: 1; visibility: visible; pointer-events: auto; }
 
@@ -124,10 +150,17 @@
       box-shadow: var(--shadow-sm);
     }
     .sidebar-nav-icon {
-      font-size: 18px;
       flex-shrink: 0;
-      width: 24px;
-      text-align: center;
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--primary);
+    }
+    .sidebar-nav-icon svg {
+      width: 100%;
+      height: 100%;
     }
     .sidebar-nav-label {
       opacity: 0;
@@ -141,7 +174,139 @@
       padding-top: 8px;
     }
 
-    /* 动态扩展软件标签 */
+    /* === 鍙充晶鏍忥細涓庡乏渚ф爮瀵圭О锛岄粯璁ゅ畬鍏ㄩ殣钘忥紝榧犳爣鎮仠绐楀彛鏈€鍙充晶鏃跺睍寮€ === */
+    .right-sidebar {
+      width: 0;
+      padding: 0;
+      overflow: hidden;
+      background: linear-gradient(180deg, var(--bg-main) 0%, var(--bg-secondary) 100%);
+      border-left: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: -2px 0 8px rgba(59, 130, 246, 0.04);
+      flex-shrink: 0;
+      transition: width var(--transition-normal), padding var(--transition-normal), border-left-width var(--transition-normal);
+      z-index: 100;
+      position: relative;
+      will-change: width;
+      contain: layout style;
+      transform: translateZ(0);
+    }
+    .right-sidebar::before {
+      content: '';
+      position: fixed;
+      right: 0; top: 0; bottom: 0;
+      width: 6px;
+      z-index: 101;
+      background: transparent;
+    }
+    .right-sidebar:hover {
+      width: 200px;
+      padding: 12px 0;
+      border-left: 1px solid var(--border-light);
+    }
+    .right-sidebar:hover .right-sidebar-label,
+    .right-sidebar:hover .right-sidebar-header-text { opacity: 1; visibility: visible; pointer-events: auto; }
+    .right-sidebar-header {
+      padding: 8px 16px 16px;
+      border-bottom: 1px solid var(--border-light);
+      margin-bottom: 8px;
+    }
+    .right-sidebar-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--primary);
+      white-space: nowrap;
+    }
+    .right-sidebar-header-text {
+      opacity: 0;
+      transition: opacity var(--transition-normal);
+      white-space: nowrap;
+    }
+    .right-sidebar-nav {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 0 8px;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+    .right-sidebar-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .right-sidebar-item:hover {
+      background: var(--primary-bg);
+      color: var(--primary);
+    }
+    .right-sidebar-item.danger:hover {
+      background: var(--error-light);
+      color: var(--error);
+    }
+    .right-sidebar-icon {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--primary);
+    }
+    .right-sidebar-icon svg {
+      width: 100%;
+      height: 100%;
+    }
+    .right-sidebar-label {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity var(--transition-normal), visibility var(--transition-normal);
+      flex: 1;
+    }
+    .right-sidebar-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 400;
+      margin-left: auto;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity var(--transition-normal);
+    }
+    .right-sidebar:hover .right-sidebar-hint { opacity: 1; }
+    .right-sidebar-separator {
+      height: 1px;
+      background: var(--border-light);
+      margin: 4px 8px;
+      opacity: 0;
+      transition: opacity var(--transition-normal);
+    }
+    .right-sidebar:hover .right-sidebar-separator { opacity: 1; }
+    .right-sidebar-sub {
+      display: none;
+      background: var(--bg);
+      border-radius: var(--radius-sm);
+      margin: 0 8px;
+    }
+    .right-sidebar-sub.show { display: flex; flex-direction: column; }
+    .right-sidebar-sub .right-sidebar-item {
+      padding-left: 20px;
+    }
+
+    /* 鍔ㄦ€佹墿灞曡蒋浠舵爣绛?*/
     .dynamic-tool-tabs {
       display: flex;
       flex-direction: column;
@@ -211,7 +376,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       color: var(--text-tertiary);
       font-size: 12px;
       line-height: 1;
@@ -226,16 +391,18 @@
       color: var(--error);
     }
 
-    /* === 主内容区 === */
+    /* === 涓诲唴瀹瑰尯 === */
     .main-content {
       flex: 1;
       display: flex;
       flex-direction: column;
       overflow: hidden;
       position: relative;
+      contain: layout style;
+      transform: translateZ(0);
     }
 
-    /* 多视图面板：聊天/可视化/检测/扩展等在同一窗口内切换 */
+    /* 澶氳鍥鹃潰鏉匡細鑱婂ぉ/鍙鍖?妫€娴?鎵╁睍绛夊湪鍚屼竴绐楀彛鍐呭垏鎹?*/
     .view-panel {
       display: none;
       flex: 1;
@@ -254,7 +421,7 @@
       background: var(--bg-main);
     }
 
-    /* 动态扩展软件面板 */
+    /* 鍔ㄦ€佹墿灞曡蒋浠堕潰鏉?*/
     .dynamic-tool-panels {
       display: none;
       flex: 1;
@@ -284,17 +451,38 @@
       background: var(--bg-main);
     }
 
-    .header {
-      padding: 12px 16px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      font-size: 15px; font-weight: 600;
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 12px;
+    /* 涓婁笅鏂囧崰鐢ㄧ巼鍦嗗湀锛堟棤鏂囧瓧锛夛紝浣跨敤鏄庢樉鍙鐨勮摑鐧芥笎鍙?*/
+    .context-btn-mini {
+      width: 32px; height: 32px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(8px);
+      cursor: pointer;
+      transition: background 0.15s, transform 0.15s;
+      position: relative;
       box-shadow: var(--shadow-sm);
     }
+    .context-btn-mini:hover { background: rgba(255, 255, 255, 0.95); }
+    .context-btn-mini:active { transform: scale(0.95); }
+    .context-ring-mini {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: conic-gradient(var(--primary) var(--pct, 0%), var(--border-light) 0);
+      position: relative;
+      flex-shrink: 0;
+      transition: background 0.3s ease;
+    }
+    .context-ring-mini::after {
+      content: '';
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      background: var(--bg-main);
+    }
 
-    /* 头部统一按钮风格 */
+    /* 澶撮儴缁熶竴鎸夐挳椋庢牸 */
     .mcp-status, .wake-status, .token-speed-btn, .context-btn, .task-btn, .clear-btn {
       display: flex; align-items: center; gap: 6px;
       font-size: 12px; font-weight: 500;
@@ -336,7 +524,7 @@
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.5; transform: scale(1.2); }
     }
-    /* 工具调用时 MCP 状态灯绿色呼吸闪烁 */
+    /* 宸ュ叿璋冪敤鏃?MCP 鐘舵€佺伅缁胯壊鍛煎惛闂儊 */
     .status-dot.mcp-tool-active {
       background: var(--success) !important;
       box-shadow: 0 0 6px var(--success);
@@ -349,7 +537,7 @@
     .mcp-progress {
       width: 60px; height: 4px;
       background: var(--border);
-      border-radius: 2px;
+      border-radius: var(--radius-sm);
       overflow: hidden;
       margin-left: 4px;
       display: none;
@@ -358,18 +546,18 @@
     .mcp-progress-bar {
       height: 100%; width: 0%;
       background: var(--accent);
-      border-radius: 2px;
+      border-radius: var(--radius-sm);
       transition: width 0.3s ease;
     }
 
-    /* 语音唤醒状态指示器 */
+    /* 璇煶鍞ら啋鐘舵€佹寚绀哄櫒 */
     .wake-dot {
       width: 8px; height: 8px; border-radius: 50%;
       background: var(--text-muted);
       flex-shrink: 0;
       transition: background 0.2s, box-shadow 0.2s;
     }
-    /* 监听中：蓝色呼吸 */
+    /* 鐩戝惉涓細钃濊壊鍛煎惛 */
     .wake-dot.listening {
       background: var(--info);
       box-shadow: 0 0 4px var(--info);
@@ -379,7 +567,7 @@
       0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 4px var(--info); }
       50% { opacity: 0.4; transform: scale(1.4); box-shadow: 0 0 12px var(--info); }
     }
-    /* 唤醒中（检测到唤醒词）：橙色脉冲 */
+    /* 鍞ら啋涓紙妫€娴嬪埌鍞ら啋璇嶏級锛氭鑹茶剦鍐?*/
     .wake-dot.waked {
       background: var(--warning);
       box-shadow: 0 0 6px var(--warning);
@@ -389,7 +577,7 @@
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.5; transform: scale(1.6); box-shadow: 0 0 16px var(--warning); }
     }
-    /* 识别中：绿色闪烁 */
+    /* 璇嗗埆涓細缁胯壊闂儊 */
     .wake-dot.recording {
       background: var(--success);
       box-shadow: 0 0 6px var(--success);
@@ -399,7 +587,7 @@
       0%, 100% { opacity: 1; }
       50% { opacity: 0.3; }
     }
-    /* 思考中：紫色脉冲 */
+    /* 鎬濊€冧腑锛氱传鑹茶剦鍐?*/
     .wake-dot.thinking {
       background: #a78bfa;
       box-shadow: 0 0 6px #a78bfa;
@@ -409,7 +597,7 @@
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.4; transform: scale(1.3); box-shadow: 0 0 10px #a78bfa; }
     }
-    /* 说话中：红色呼吸 */
+    /* 璇磋瘽涓細绾㈣壊鍛煎惛 */
     .wake-dot.speaking {
       background: #f87171;
       box-shadow: 0 0 6px #f87171;
@@ -420,7 +608,7 @@
       50% { opacity: 0.4; transform: scale(1.3); box-shadow: 0 0 12px #f87171; }
     }
 
-    /* Token 速度按钮 */
+    /* Token 閫熷害鎸夐挳 */
     .token-speed-btn {
       font-family: 'SFMono-Regular', Consolas, monospace;
     }
@@ -445,7 +633,7 @@
     }
     .token-speed-text { font-weight: 500; }
 
-    /* Token 速度详情弹窗 */
+    /* Token 閫熷害璇︽儏寮圭獥 */
     .token-modal-overlay {
       position: fixed;
       inset: 0;
@@ -486,7 +674,7 @@
       font-size: 12.5px; color: var(--text);
       background: var(--bg);
     }
-    /* 任务编排 Modal */
+    /* 浠诲姟缂栨帓 Modal */
     .task-modal-overlay {
       position: fixed;
       inset: 0;
@@ -567,7 +755,7 @@
     }
     .task-status-badge {
       font-size: 10.5px; font-weight: 600;
-      padding: 2px 8px; border-radius: 10px;
+      padding: 2px 8px; border-radius: var(--radius-md);
       white-space: nowrap; margin-left: 8px;
     }
     .task-status-badge.pending { background: rgba(59,130,246,0.12); color: var(--primary); }
@@ -666,7 +854,7 @@
     .token-model-status {
       margin-left: auto;
       padding: 2px 8px;
-      border-radius: 10px;
+      border-radius: var(--radius-md);
       font-size: 10px;
       font-weight: 600;
     }
@@ -701,7 +889,7 @@
       transition: background 0.15s;
     }
     .token-reset-btn:hover { background: var(--error-light); }
-    /* 折线图容器 */
+    /* 鎶樼嚎鍥惧鍣?*/
     .token-chart-wrap {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -721,7 +909,7 @@
       display: block;
     }
 
-    /* ===== 设置弹窗（远程模型配置） ===== */
+    /* ===== 璁剧疆寮圭獥锛堣繙绋嬫ā鍨嬮厤缃級 ===== */
     .settings-btn {
       padding: 5px 10px;
     }
@@ -785,7 +973,7 @@
     .settings-status-text { font-size: 12.5px; color: var(--text); flex: 1; }
     .settings-status-badge {
       font-size: 11px; padding: 2px 8px;
-      border-radius: 10px;
+      border-radius: var(--radius-md);
       font-weight: 600;
     }
     .settings-status-badge.remote { background: var(--success-light); color: var(--success); }
@@ -837,7 +1025,7 @@
     .settings-toggle-switch {
       width: 36px; height: 20px;
       background: var(--border-strong);
-      border-radius: 10px;
+      border-radius: var(--radius-md);
       position: relative;
       transition: background 0.2s;
       flex-shrink: 0;
@@ -893,7 +1081,7 @@
     .settings-save-msg.ok { color: var(--success); }
     .settings-save-msg.err { color: var(--error); }
 
-    /* ===== 部署区域 ===== */
+    /* ===== 閮ㄧ讲鍖哄煙 ===== */
     .deploy-section {
       margin-top: 20px;
       padding-top: 16px;
@@ -955,14 +1143,14 @@
     .deploy-progress-bar {
       width: 100%; height: 8px;
       background: var(--border);
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       overflow: hidden;
       margin-bottom: 8px;
     }
     .deploy-progress-fill {
       height: 100%;
       background: var(--accent);
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       transition: width 0.3s ease;
       width: 0%;
     }
@@ -995,7 +1183,7 @@
     .deploy-log-line.success { color: var(--success); }
     .deploy-log-line.stage { color: var(--info); font-weight: 600; }
 
-    /* 清空记忆下拉菜单 */
+    /* 娓呯┖璁板繂涓嬫媺鑿滃崟 */
     .clear-dropdown { position: relative; display: inline-block; }
     .clear-menu {
       position: absolute;
@@ -1024,7 +1212,7 @@
     .clear-menu-item.danger .clear-menu-title { color: var(--error); }
     .clear-menu-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
 
-    /* 上下文占用率按钮 */
+    /* 涓婁笅鏂囧崰鐢ㄧ巼鎸夐挳 */
     .context-btn { padding: 5px 10px; }
     .context-ring {
       width: 14px; height: 14px;
@@ -1044,43 +1232,126 @@
 
     .chat-area {
       flex: 1; overflow-y: auto;
-      padding: 14px 16px;
-      display: flex; flex-direction: column; gap: 8px;
+      padding: 64px 12% 24px;
+      display: flex; flex-direction: column;
+      gap: 16px;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      contain: layout style;
+      transform: translateZ(0);
     }
     .msg {
       max-width: 82%;
-      padding: 9px 13px;
-      border-radius: var(--radius-md);
-      font-size: 13px;
-      line-height: 1.45;
       word-wrap: break-word;
-      box-shadow: var(--shadow-sm);
+      animation: msgFadeIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+      will-change: transform, opacity;
+      transform: translateZ(0);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
     }
+    @keyframes msgFadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* 鐢ㄦ埛娑堟伅锛氬彸渚ф祬鐏板渾瑙掓皵娉★紝鏃犳弿杈?*/
     .msg-user {
       align-self: flex-end;
-      background: var(--accent);
-      color: var(--surface);
-      border-bottom-right-radius: 3px;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: none;
+      border-radius: var(--radius-lg);
+      border-bottom-right-radius: var(--radius-sm);
+      padding: 10px 16px;
+      font-size: 14px;
+      line-height: 1.5;
     }
+    /* 鍔╂墜娑堟伅锛歍rae 寮忔棤妗嗘枃妗ｆ祦锛屽噺灏戞弿杈?*/
     .msg-bot {
       align-self: flex-start;
       color: var(--text);
-      border: 1px solid var(--border);
-      border-bottom-left-radius: 3px;
+      max-width: 100%;
+      width: 100%;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    .msg-bot h1, .msg-bot h2, .msg-bot h3, .msg-bot h4 {
+      color: var(--text-primary);
+      margin: 20px 0 10px;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .msg-bot h1 { font-size: 18px; }
+    .msg-bot h2 { font-size: 16px; }
+    .msg-bot h3 { font-size: 15px; }
+    .msg-bot p { margin: 0 0 12px; }
+    .msg-bot p:last-child { margin-bottom: 0; }
+    .msg-bot code {
+      background: var(--bg-tertiary);
+      padding: 2px 5px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 0.92em;
+    }
+    .msg-bot pre {
+      background: var(--bg-secondary);
+      border: none;
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+    .msg-bot pre code {
+      background: transparent;
+      padding: 0;
+    }
+    .msg-bot blockquote {
+      border-left: 3px solid var(--primary-light);
+      padding-left: 14px;
+      margin: 12px 0;
+      color: var(--text-secondary);
+    }
+    .msg-bot table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      margin: 12px 0;
+      font-size: 13px;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .msg-bot th, .msg-bot td {
+      border-bottom: 1px solid var(--border-light);
+      padding: 10px 12px;
+      text-align: left;
+    }
+    .msg-bot tr:last-child td { border-bottom: none; }
+    .msg-bot th {
+      background: var(--bg-tertiary);
+      font-weight: 600;
+    }
+    .msg-bot .reply-section {
+      /* 鍔╂墜鏈€缁堝洖澶嶅唴瀹瑰尯鍩?*/
+    }
+    .msg-bot .process-section {
+      margin-bottom: 12px;
+      border: none;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: var(--bg-secondary);
     }
     .msg-system {
       align-self: center;
       background: transparent;
       color: var(--text-muted);
-      font-size: 11.5px;
+      font-size: 12px;
       padding: 4px 10px;
       box-shadow: none;
     }
 
-    /* 时间线排版 */
+    /* 鏃堕棿绾挎帓鐗?*/
     .timeline { display: flex; flex-direction: column; gap: 6px; }
 
-    /* 可折叠过程区 */
+    /* 鍙姌鍙犺繃绋嬪尯 */
     .process-section {
       margin-bottom: 6px;
       border: 1px solid var(--border);
@@ -1133,7 +1404,7 @@
       word-break: break-word;
     }
 
-    /* 思考块 */
+    /* 鎬濊€冨潡 */
     .tl-thinking .tl-header {
       color: var(--text-secondary);
       background: var(--surface-2);
@@ -1167,7 +1438,7 @@
       font-size: 12.5px;
     }
 
-    /* 工具调用块 - 默认折叠，点击展开 */
+    /* 宸ュ叿璋冪敤鍧?- 榛樿鎶樺彔锛岀偣鍑诲睍寮€ */
     .tl-tool {
       border: 1px solid rgba(245, 158, 11, 0.25);
       background: #fffbeb;
@@ -1213,7 +1484,7 @@
       font-size: 10.5px;
       font-weight: 500;
       padding: 1px 7px;
-      border-radius: 10px;
+      border-radius: var(--radius-md);
       flex-shrink: 0;
       display: inline-flex;
       align-items: center;
@@ -1241,11 +1512,11 @@
     .tl-tool.expanded .tl-body {
       display: block;
     }
-    /* 工具进度条 */
+    /* 宸ュ叿杩涘害鏉?*/
     .tl-tool-progress {
       height: 3px;
       background: rgba(245, 158, 11, 0.15);
-      border-radius: 2px;
+      border-radius: var(--radius-sm);
       overflow: hidden;
       margin: 4px 0 2px;
       display: none;
@@ -1255,7 +1526,7 @@
       height: 100%;
       width: 30%;
       background: linear-gradient(90deg, #fbbf24, #f59e0b);
-      border-radius: 2px;
+      border-radius: var(--radius-sm);
       animation: toolProgress 1.5s ease-in-out infinite;
     }
     @keyframes toolProgress {
@@ -1277,6 +1548,70 @@
       align-items: center;
       gap: 2px;
     }
+
+    /* ---- 姣忔潯鍥炲鏈熬鐨勫厓淇℃伅锛堟ā鍨?/ token/s / token 鏁?/ 鑰楁椂 / 鏃堕棿 / 澶嶅埗锛?---
+         榛樿闅愯棌锛岄紶鏍囬潬杩戞秷鎭椂鏄剧ず ---- */
+    .message-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+      padding: 5px 10px;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.06) 0%, rgba(59, 130, 246, 0.02) 100%);
+      border: 1px solid rgba(59, 130, 246, 0.12);
+      border-radius: var(--radius-lg);
+      width: fit-content;
+      max-width: 100%;
+      font-size: 11px;
+      color: var(--text-secondary);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(4px);
+      transition: opacity 0.2s ease, visibility 0.2s ease, transform 0.2s ease;
+    }
+    .msg-bot:hover .message-meta,
+    .message-meta:hover {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+    .message-meta .meta-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .message-meta .meta-icon {
+      width: 13px;
+      height: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--primary);
+      opacity: 0.85;
+    }
+    .message-meta .meta-icon svg {
+      width: 100%;
+      height: 100%;
+    }
+    .meta-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      margin-left: 4px;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--primary);
+      cursor: pointer;
+      transition: background 0.15s, transform 0.15s;
+    }
+    .meta-copy-btn:hover { background: var(--primary-bg); transform: scale(1.1); }
+    .meta-copy-btn svg { width: 13px; height: 13px; }
     .tl-tool-args {
       color: var(--text-muted);
       padding: 2px 0;
@@ -1299,7 +1634,7 @@
     }
     .tl-tool-result.done { color: #047857; }
 
-    /* 嵌套子对话区（工具内部模型的思考、子工具调用、回复） */
+    /* 宓屽瀛愬璇濆尯锛堝伐鍏峰唴閮ㄦā鍨嬬殑鎬濊€冦€佸瓙宸ュ叿璋冪敤銆佸洖澶嶏級 */
     .tl-nested-process {
       margin: 6px 0 4px 4px;
       padding: 5px 6px;
@@ -1349,7 +1684,7 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* 回复块 */
+    /* 鍥炲鍧?*/
     .tl-reply .tl-header {
       color: var(--text);
       background: var(--info-light);
@@ -1360,14 +1695,14 @@
       border-left: 3px solid var(--info);
     }
 
-    /* 错误显示 */
+    /* 閿欒鏄剧ず */
     .tl-error {
       color: var(--error);
       font-size: 12px;
       padding: 4px 8px;
     }
 
-    /* Markdown 渲染样式（marked + KaTeX，浅蓝白极简风） */
+    /* Markdown 娓叉煋鏍峰紡锛坢arked + KaTeX锛屾祬钃濈櫧鏋佺畝椋庯級 */
     .tl-body pre {
       background: #f1f5f9;
       color: #0f172a;
@@ -1383,7 +1718,7 @@
       background: var(--surface-2);
       color: var(--error);
       padding: 1px 5px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       font-size: 12px;
       font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
     }
@@ -1397,8 +1732,8 @@
     .tl-body strong { color: var(--text); }
     .tl-body em { color: var(--text-secondary); font-style: italic; }
 
-    /* ---- Markdown 完整渲染样式（marked + KaTeX） ---- */
-    /* 标题 */
+    /* ---- Markdown 瀹屾暣娓叉煋鏍峰紡锛坢arked + KaTeX锛?---- */
+    /* 鏍囬 */
     .tl-body h1, .tl-body h2, .tl-body h3,
     .tl-body h4, .tl-body h5, .tl-body h6 {
       color: var(--text);
@@ -1411,17 +1746,17 @@
     .tl-body h3 { font-size: 14px; }
     .tl-body h4 { font-size: 13px; }
     .tl-body h5, .tl-body h6 { font-size: 12.5px; color: var(--text-secondary); }
-    /* 段落 */
+    /* 娈佃惤 */
     .tl-body p { margin: 4px 0; line-height: 1.5; }
     .tl-body p:first-child { margin-top: 0; }
     .tl-body p:last-child { margin-bottom: 0; }
-    /* 列表 */
+    /* 鍒楄〃 */
     .tl-body ul, .tl-body ol { margin: 4px 0; padding-left: 22px; }
     .tl-body li { margin: 2px 0; line-height: 1.45; }
     .tl-body ul li { list-style: disc; }
     .tl-body ol li { list-style: decimal; }
     .tl-body li > ul, .tl-body li > ol { margin: 2px 0; }
-    /* 引用 */
+    /* 寮曠敤 */
     .tl-body blockquote {
       margin: 4px 0;
       padding: 3px 10px;
@@ -1431,13 +1766,13 @@
       font-style: normal;
     }
     .tl-body blockquote p { margin: 2px 0; }
-    /* 分隔线 */
+    /* 鍒嗛殧绾?*/
     .tl-body hr {
       border: none;
       border-top: 1px solid var(--border);
       margin: 6px 0;
     }
-    /* 表格 */
+    /* 琛ㄦ牸 */
     .tl-body table {
       border-collapse: collapse;
       width: auto;
@@ -1457,19 +1792,19 @@
       font-weight: 600;
     }
     .tl-body tr:nth-child(even) td { background: rgba(241, 245, 249, 0.5); }
-    /* 链接 */
+    /* 閾炬帴 */
     .tl-body a {
       color: var(--primary);
       text-decoration: none;
       border-bottom: 1px dashed var(--primary-light);
     }
     .tl-body a:hover { border-bottom-style: solid; }
-    /* 删除线（GFM） */
+    /* 鍒犻櫎绾匡紙GFM锛?*/
     .tl-body del { color: var(--text-muted); }
-    /* 图片 */
+    /* 鍥剧墖 */
     .tl-body img { max-width: 100%; border-radius: var(--radius-sm); margin: 4px 0; }
 
-    /* ---- KaTeX 数学公式样式 ---- */
+    /* ---- KaTeX 鏁板鍏紡鏍峰紡 ---- */
     .tl-body .katex { font-size: 1.02em; }
     .tl-body .katex-display {
       margin: 6px 0;
@@ -1484,12 +1819,12 @@
       background: var(--error-light);
       color: var(--error);
       padding: 2px 6px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       font-size: 12px;
       border: 1px solid var(--error);
     }
 
-    /* 上下文详情弹窗 */
+    /* 涓婁笅鏂囪鎯呭脊绐?*/
     .context-modal-overlay {
       position: fixed;
       inset: 0;
@@ -1553,13 +1888,13 @@
     .context-progress-bar {
       height: 8px;
       background: var(--border);
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       overflow: hidden;
     }
     .context-progress-fill {
       height: 100%;
       background: linear-gradient(90deg, var(--success), var(--info));
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       transition: width 0.3s ease;
     }
     .context-message {
@@ -1617,7 +1952,7 @@
       color: #1d4ed8;
       line-height: 1.5;
     }
-    /* 记忆详情区分区标题 */
+    /* 璁板繂璇︽儏鍖哄垎鍖烘爣棰?*/
     .memory-section-title {
       font-size: 13px;
       font-weight: 600;
@@ -1632,11 +1967,11 @@
       background: var(--surface-2);
       color: var(--text-secondary);
       padding: 1px 8px;
-      border-radius: 10px;
+      border-radius: var(--radius-md);
       font-size: 11px;
       font-weight: 500;
     }
-    /* 长期记忆统计摘要 */
+    /* 闀挎湡璁板繂缁熻鎽樿 */
     .memory-stats {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -1672,7 +2007,7 @@
     }
     .memory-type-badge {
       padding: 2px 10px;
-      border-radius: 10px;
+      border-radius: var(--radius-md);
       font-size: 11px;
       font-weight: 500;
     }
@@ -1680,7 +2015,7 @@
     .memory-type-badge.semantic { background: #faf5ff; color: #7e22ce; }
     .memory-type-badge.summary  { background: #fff7ed; color: #c2410c; }
     .memory-type-badge.unknown  { background: var(--surface-2); color: var(--text-secondary); }
-    /* 长期记忆条目 */
+    /* 闀挎湡璁板繂鏉＄洰 */
     .memory-item {
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
@@ -1715,7 +2050,7 @@
       color: #b45309;
       padding: 1px 6px;
       background: var(--warning-light);
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       white-space: nowrap;
     }
     .memory-item-source {
@@ -1723,7 +2058,7 @@
       color: var(--text-muted);
       padding: 1px 6px;
       background: var(--surface-2);
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       white-space: nowrap;
     }
     .memory-item-toggle {
@@ -1731,8 +2066,8 @@
       color: var(--text-muted);
       white-space: nowrap;
     }
-    .memory-item.expanded .memory-item-toggle::after { content: '收起'; }
-    .memory-item-toggle::after { content: '展开'; }
+    .memory-item.expanded .memory-item-toggle::after { content: '鏀惰捣'; }
+    .memory-item-toggle::after { content: '灞曞紑'; }
     .memory-item-body {
       padding: 10px 12px;
       display: none;
@@ -1765,7 +2100,7 @@
       background: var(--success-light);
       color: #047857;
       padding: 1px 8px;
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       font-size: 10.5px;
     }
     .memory-empty-state {
@@ -1775,7 +2110,7 @@
       font-size: 13px;
     }
 
-    /* MCP 详情弹窗 */
+    /* MCP 璇︽儏寮圭獥 */
     .mcp-modal-overlay {
       position: fixed;
       inset: 0;
@@ -1886,8 +2221,8 @@
       border-top: 1px solid var(--border);
     }
     .mcp-tool-item.expanded .mcp-tool-body { display: block; }
-    .mcp-tool-item.expanded .mcp-tool-toggle::after { content: '收起'; }
-    .mcp-tool-toggle::after { content: '展开'; }
+    .mcp-tool-item.expanded .mcp-tool-toggle::after { content: '鏀惰捣'; }
+    .mcp-tool-toggle::after { content: '灞曞紑'; }
     .mcp-tool-desc {
       color: var(--text-secondary); line-height: 1.55;
       margin-bottom: 10px;
@@ -1909,12 +2244,12 @@
       white-space: pre-wrap;
       word-break: break-word;
     }
-    /* 工具头部统计徽标 */
+    /* 宸ュ叿澶撮儴缁熻寰芥爣 */
     .mcp-tool-badge {
       margin-left: 8px;
       margin-right: 8px;
       padding: 2px 8px;
-      border-radius: 10px;
+      border-radius: var(--radius-md);
       font-size: 10.5px;
       font-family: 'SFMono-Regular', Consolas, monospace;
       background: var(--success-light);
@@ -1929,7 +2264,7 @@
       background: var(--surface-2);
       color: var(--text-muted);
     }
-    /* 工具统计详情区 */
+    /* 宸ュ叿缁熻璇︽儏鍖?*/
     .mcp-tool-stats {
       margin-bottom: 12px;
       padding: 10px 12px;
@@ -1950,7 +2285,7 @@
     }
     .mcp-stat-cell {
       background: var(--bg);
-      border-radius: 5px;
+      border-radius: var(--radius-sm);
       padding: 6px 8px;
       border: 1px solid var(--border);
     }
@@ -1984,13 +2319,13 @@
       color: var(--text-secondary);
       background: var(--surface);
       padding: 6px 8px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       white-space: pre-wrap;
       word-break: break-word;
       max-height: 100px;
       overflow-y: auto;
     }
-    /* 工具健康状态块 */
+    /* 宸ュ叿鍋ュ悍鐘舵€佸潡 */
     .mcp-tool-health {
       margin-bottom: 12px;
       padding: 10px 12px;
@@ -2029,7 +2364,7 @@
       color: var(--text-secondary);
       background: var(--bg);
       padding: 6px 8px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       margin-top: 6px;
       word-break: break-word;
     }
@@ -2063,36 +2398,38 @@
       font-size: 13px;
     }
 
-    /* 流式输出时消息气泡高亮 */
+    /* 娴佸紡杈撳嚭鏃舵秷鎭皵娉￠珮浜?*/
     .msg-bot.tool-active {
       background: #fffbeb;
       border-left: 3px solid var(--warning);
     }
 
-    /* 输入区域 */
+    /* 杈撳叆鍖哄煙锛氭敼涓烘偓娴崱鐗囧紡锛屼笌鑱婂ぉ鍐呭鎷夊紑宸﹀彸鐣欑櫧 */
     .input-area {
-      padding: 12px 16px;
-      border-top: 1px solid var(--border);
-      background: var(--surface);
-      display: flex; gap: 10px; align-items: flex-end;
-      flex-wrap: wrap;
+      padding: 0 14% 28px;
+      background: transparent;
+      display: flex; flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
     }
-    /* 图片预览区 */
+    .input-area > * {
+      pointer-events: auto;
+    }
+    /* 鍥剧墖棰勮鍖?*/
     .image-preview-bar {
       display: none;
-      flex: 1 1 100%;
       gap: 8px;
-      padding: 0 0 8px 0;
+      padding: 0 0 4px 0;
       flex-wrap: wrap;
     }
     .image-preview-bar.show { display: flex; }
     .image-preview-item {
       position: relative;
       width: 64px; height: 64px;
-      border-radius: var(--radius-sm);
+      border-radius: var(--radius-md);
       overflow: hidden;
-      border: 1px solid var(--border);
-      background: var(--bg);
+      border: 1px solid var(--border-light);
+      background: var(--bg-secondary);
     }
     .image-preview-item img {
       width: 100%; height: 100%;
@@ -2114,160 +2451,132 @@
       transition: background 0.15s;
     }
     .image-preview-remove:hover { background: rgba(0,0,0,0.85); }
-    /* 图片上传按钮 */
-    .image-upload-btn {
-      width: 44px; height: 44px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      background: var(--bg);
-      color: var(--text-secondary);
-      font-size: 18px;
-      cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0;
-      transition: all 0.15s;
+    /* 搴曢儴杈撳叆缁勫悎鍣細鍗＄墖寮忓ぇ鍦嗚锛屽弬鑰冨浘涓眳搴曟偓娴緭鍏ュ崱鐗?*/
+    .input-composer {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border-light);
+      border-radius: 24px;
+      padding: 16px 20px 14px;
+      box-shadow: 0 4px 24px rgba(59, 130, 246, 0.10), 0 2px 8px rgba(0, 0, 0, 0.04);
+      transition: box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      transform: translateZ(0);
+      contain: layout style;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
     }
-    .image-upload-btn:hover {
-      background: var(--surface-hover);
-      border-color: var(--border-strong);
-      color: var(--text);
+    .input-composer:hover {
+      box-shadow: 0 6px 28px rgba(59, 130, 246, 0.14), 0 2px 8px rgba(0, 0, 0, 0.04);
     }
-    /* 语音输入按钮 */
-    .voice-input-btn {
-      width: 44px; height: 44px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      background: var(--bg);
-      color: var(--text-secondary);
-      font-size: 18px;
-      cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0;
-      transition: all 0.15s;
+    .input-composer:focus-within {
+      border-color: rgba(59, 130, 246, 0.45);
+      box-shadow:
+        0 6px 32px rgba(59, 130, 246, 0.16),
+        0 0 0 3px rgba(59, 130, 246, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      transform: translateY(-1px);
     }
-    .voice-input-btn:hover {
-      background: var(--surface-hover);
-      border-color: var(--border-strong);
-      color: var(--text);
+    .input-composer textarea {
+      flex: 0 0 auto;
+      width: 100%;
+      resize: none;
+      padding: 4px 2px;
+      border: none;
+      border-radius: 0;
+      font-size: 15px;
+      outline: none;
+      font-family: inherit;
+      line-height: 1.55;
+      min-height: 26px;
+      max-height: 360px;
+      overflow-y: auto;
+      scrollbar-width: none;          /* Firefox */
+      -ms-overflow-style: none;       /* IE 10+ */
+      background: transparent;
+      color: var(--text-primary);
+      transition: height 0.12s ease;
     }
-    /* 录音中：红色脉冲动画 */
-    .voice-input-btn.recording {
-      background: #fee2e2;
-      border-color: var(--error);
-      color: var(--error);
-      animation: voiceRecording 1.2s infinite ease-in-out;
+    .input-composer textarea::-webkit-scrollbar {
+      display: none;                  /* Chrome/Safari */
     }
-    .voice-input-btn.recording:hover {
-      background: #fecaca;
+    .input-composer textarea:focus {
+      outline: none;
+      box-shadow: none;
     }
-    @keyframes voiceRecording {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
-      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    .input-composer textarea::placeholder { color: var(--text-tertiary); }
+    /* 杈撳叆鍗＄墖搴曢儴宸ュ叿鏍?*/
+    .composer-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 2px;
     }
-    /* 语音组容器（按钮 + 自动发送开关） */
-    .voice-group {
-      display: flex; flex-direction: column; align-items: center;
-      gap: 3px; flex-shrink: 0;
+    .composer-toolbar-left,
+    .composer-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
-    /* 自动发送开关（紧凑型） */
-    .voice-auto-send-toggle {
-      display: flex; align-items: center; gap: 3px;
-      cursor: pointer; user-select: none;
-      padding: 2px 5px;
-      border-radius: var(--radius-sm);
-      transition: background 0.15s;
-    }
-    .voice-auto-send-toggle:hover { background: var(--surface-hover); }
-    .voice-auto-send-switch {
-      width: 22px; height: 12px;
-      background: var(--border-strong);
-      border-radius: 6px;
-      position: relative;
-      transition: background 0.2s;
-      flex-shrink: 0;
-    }
-    .voice-auto-send-switch::after {
-      content: '';
-      position: absolute;
-      top: 1px; left: 1px;
-      width: 10px; height: 10px;
-      background: var(--surface);
+    .composer-attach {
+      width: 32px; height: 32px;
+      border: none;
       border-radius: 50%;
-      transition: transform 0.2s;
-      box-shadow: var(--shadow-sm);
-    }
-    .voice-auto-send-toggle.on .voice-auto-send-switch { background: var(--success); }
-    .voice-auto-send-toggle.on .voice-auto-send-switch::after { transform: translateX(10px); }
-    .voice-auto-send-label {
-      font-size: 9px; font-weight: 500;
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
-    .voice-auto-send-toggle.on .voice-auto-send-label { color: var(--success); }
-    /* 语音状态条 */
-    .voice-status {
-      display: none; align-items: center; gap: 8px;
-      padding: 6px 12px;
-      background: var(--surface-2);
-      border-top: 1px solid var(--border);
-      font-size: 12px; color: var(--text-secondary);
-    }
-    .voice-status-dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: var(--info);
-      animation: voiceStatusPulse 1.2s infinite ease-in-out;
-      flex-shrink: 0;
-    }
-    @keyframes voiceStatusPulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(1.3); }
-    }
-    textarea {
-      flex: 1; resize: none;
-      padding: 10px 13px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      font-size: 13.5px;
-      outline: none; transition: border-color 0.2s, box-shadow 0.2s;
-      font-family: inherit; line-height: 1.45;
-      max-height: 120px;
-      min-height: 42px;
-      background: var(--bg);
-      color: var(--text);
-    }
-    textarea:focus { border-color: var(--border-strong); box-shadow: 0 0 0 3px rgba(17,24,39,0.06); }
-    button.send-btn {
-      width: 44px; height: 44px;
-      border: none; border-radius: var(--radius-md);
-      background: var(--accent);
-      color: var(--surface);
-      font-size: 18px;
-      cursor: pointer; transition: all 0.15s;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
       display: flex; align-items: center; justify-content: center;
       flex-shrink: 0;
-      box-shadow: var(--shadow-sm);
+      transition: all 0.15s;
     }
-    button.send-btn:hover { opacity: 0.88; transform: scale(1.05); }
-    button.send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-    /* 停止模式：对话进行中点击可手动终止 */
+    .composer-attach svg {
+      width: 18px; height: 18px;
+    }
+    .composer-attach:hover {
+      background: var(--primary-bg);
+      color: var(--primary);
+    }
+    button.send-btn {
+      width: 32px; height: 32px;
+      border: none; border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s ease;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.32);
+      transform: translateZ(0);
+      will-change: transform;
+      contain: layout style;
+    }
+    button.send-btn svg {
+      width: 15px; height: 15px;
+      pointer-events: none;
+    }
+    button.send-btn:hover { transform: scale(1.08); box-shadow: 0 4px 14px rgba(59, 130, 246, 0.45); }
+    button.send-btn:active { transform: scale(0.94); }
+    button.send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+    /* 鍋滄妯″紡锛氬璇濊繘琛屼腑鐐瑰嚮鍙墜鍔ㄧ粓姝?鈥?鏀逛负钃濊壊锛屼繚鎸侀鏍肩粺涓€ */
     button.send-btn.stop-mode {
-      background: var(--error, #ef4444);
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
       animation: stopPulse 1.5s ease-in-out infinite;
     }
     @keyframes stopPulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
-      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+      0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4); }
+      50% { box-shadow: 0 0 0 8px rgba(59, 130, 246, 0); }
     }
     .typing-indicator {
       align-self: flex-start;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      border-bottom-left-radius: 3px;
+      background: var(--bg-tertiary);
+      border: none;
+      border-radius: var(--radius-lg);
+      border-bottom-left-radius: var(--radius-sm);
       padding: 12px 16px;
       display: none;
       gap: 5px;
-      box-shadow: var(--shadow-sm);
     }
     .typing-indicator.show { display: flex; }
     .dot {
@@ -2282,208 +2591,218 @@
       0%,80%,100% { transform: scale(0); }
       40% { transform: scale(1); }
     }
-    /* 滚动条 */
+    /* 婊氬姩鏉?*/
     ::-webkit-scrollbar { width: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: var(--radius-sm); }
     ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
 
   </style>
 </head>
 <body>
-  <!-- 左侧栏 -->
+  <!-- 宸︿晶鏍?-->
   <div class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <div class="sidebar-logo">
-        <span class="sidebar-logo-icon">◆</span>
+        <span class="sidebar-logo-icon">鈼?/span>
         <span class="sidebar-logo-text">Crowl</span>
       </div>
     </div>
     <div class="sidebar-nav">
-      <div class="sidebar-nav-item active" onclick="sidebarNav('chat')" title="聊天">
-        <span class="sidebar-nav-icon">💬</span>
-        <span class="sidebar-nav-label">聊天</span>
+      <div class="sidebar-nav-item active" onclick="sidebarNav('chat')" title="鑱婂ぉ">
+        <span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+        <span class="sidebar-nav-label">鑱婂ぉ</span>
       </div>
-      <div class="sidebar-nav-item" onclick="sidebarNav('visualization')" title="模型工作可视化">
-        <span class="sidebar-nav-icon">📊</span>
-        <span class="sidebar-nav-label">可视化</span>
+      <div class="sidebar-nav-item" onclick="sidebarNav('visualization')" title="妯″瀷宸ヤ綔鍙鍖?>
+        <span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
+        <span class="sidebar-nav-label">鍙鍖?/span>
       </div>
-      <div class="sidebar-nav-item" onclick="sidebarNav('monitor')" title="检测面板">
-        <span class="sidebar-nav-icon">📡</span>
-        <span class="sidebar-nav-label">检测</span>
+      <div class="sidebar-nav-item" onclick="sidebarNav('monitor')" title="妫€娴嬮潰鏉?>
+        <span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span>
+        <span class="sidebar-nav-label">妫€娴?/span>
       </div>
-      <div class="sidebar-nav-item" onclick="sidebarNav('intro')" title="简介">
-        <span class="sidebar-nav-icon">📖</span>
-        <span class="sidebar-nav-label">简介</span>
+      <div class="sidebar-nav-item" onclick="sidebarNav('intro')" title="绠€浠?>
+        <span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+        <span class="sidebar-nav-label">绠€浠?/span>
       </div>
-      <div class="sidebar-nav-item" onclick="sidebarNav('extensions')" title="扩展软件">
-        <span class="sidebar-nav-icon">🧩</span>
-        <span class="sidebar-nav-label">扩展</span>
+      <div class="sidebar-nav-item" onclick="sidebarNav('extensions')" title="鎵╁睍杞欢">
+        <span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M7 7v10"/><path d="M17 7v10"/><path d="M2 12h20"/></svg></span>
+        <span class="sidebar-nav-label">鎵╁睍</span>
       </div>
     </div>
-    <!-- 动态扩展软件标签容器 -->
+    <!-- 鍔ㄦ€佹墿灞曡蒋浠舵爣绛惧鍣?-->
     <div class="dynamic-tool-tabs" id="dynamicToolTabs"></div>
     <div class="sidebar-footer">
-      <div class="sidebar-nav-item" onclick="sidebarNav('settings')" title="设置">
-        <span class="sidebar-nav-icon">⚙</span>
-        <span class="sidebar-nav-label">设置</span>
+      <div class="sidebar-nav-item" onclick="sidebarNav('settings')" title="璁剧疆">
+        <span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+        <span class="sidebar-nav-label">璁剧疆</span>
       </div>
     </div>
   </div>
 
-  <!-- 主内容区 -->
+  <!-- 涓诲唴瀹瑰尯 -->
   <div class="main-content">
-    <!-- 聊天面板 -->
+    <!-- 鑱婂ぉ闈㈡澘 -->
     <div class="view-panel active" id="chat-panel">
-      <div class="header">
-        <span>与助手聊天</span>
-      <div style="display:flex; gap:10px; align-items:center;">
-        <div class="mcp-status" id="serverStatus" title="服务器连接状态（点击查看详情）" onclick="openSettingsModal()" style="cursor:pointer;">
-          <span class="status-dot" id="serverDot"></span>
-          <span id="serverText">服务器检测中...</span>
-        </div>
-        <div class="mcp-status" id="mcpStatus" title="MCP 桌面操作服务状态">
-          <span class="status-dot" id="mcpDot"></span>
-          <span id="mcpText">检测中...</span>
-          <div class="mcp-progress" id="mcpProgress"><div class="mcp-progress-bar" id="mcpProgressBar"></div></div>
-        </div>
-        <div class="wake-status" id="wakeStatus" title="语音唤醒（点击启动/停止）" onclick="toggleWakeWord()">
-          <span class="wake-dot" id="wakeDot"></span>
-          <span id="wakeText">语音唤醒</span>
-        </div>
-        <button class="token-speed-btn" id="tokenSpeedBtn" onclick="openTokenSpeedModal()" title="实时 Token 生成速度（所有模型）">
-          <span class="token-speed-icon" id="tokenSpeedIcon"></span>
-          <span class="token-speed-text" id="tokenSpeedText">-- tok/s</span>
-        </button>
-        <button class="context-btn" id="contextBtn" onclick="toggleContextModal()" title="上下文占用率">
-          <span class="context-ring" id="contextRing"></span>
-          <span class="context-text" id="contextText">--%</span>
-        </button>
-        <button class="task-btn" id="taskBtn" onclick="toggleTaskModal(event)" title="任务编排">
-          <span class="task-icon">📋</span>
-          <span class="task-text" id="taskCount">0</span>
-        </button>
-        <button class="settings-btn" id="settingsBtn" onclick="openSettingsModal()" title="远程模型设置">⚙</button>
-        <button class="clear-btn" id="downloadChatBtn" onclick="downloadChatHistory()" title="下载聊天记录为 Markdown">⬇ 下载</button>
-        <div class="clear-dropdown" id="clearDropdown">
-          <button class="clear-btn" onclick="toggleClearMenu()" title="清空记忆">清空记忆 ▾</button>
-          <div class="clear-menu" id="clearMenu" style="display:none;">
-            <div class="clear-menu-item" onclick="clearShortTerm()">
-              <span class="clear-menu-icon">🗑</span>
-              <div>
-                <div class="clear-menu-title">清空短期记忆</div>
-                <div class="clear-menu-desc">清空对话历史，保留长期记忆</div>
-              </div>
-            </div>
-            <div class="clear-menu-item danger" onclick="clearAllMemory()">
-              <span class="clear-menu-icon">⚠</span>
-              <div>
-                <div class="clear-menu-title">清空全部记忆</div>
-                <div class="clear-menu-desc">清空对话历史和长期记忆</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="chat-area" id="chatArea">
-      <div class="msg msg-system">助手已上线，有什么想聊的吗？</div>
+      <div class="chat-area" id="chatArea">
       <div class="typing-indicator" id="typing"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
     </div>
 
     <div class="input-area">
       <div class="image-preview-bar" id="imagePreviewBar"></div>
       <input type="file" id="imageFileInput" accept="image/*" multiple style="display:none">
-      <button class="image-upload-btn" id="imageUploadBtn" onclick="document.getElementById('imageFileInput').click()" title="上传图片">📎</button>
-      <div class="voice-group">
-        <button class="voice-input-btn" id="voiceInputBtn" onclick="toggleVoiceRecording()" title="语音输入（点击开始录音）"><span id="voiceIcon">🎤</span></button>
-        <div class="voice-auto-send-toggle" id="voiceAutoSendToggle" onclick="toggleVoiceAutoSend()" title="自动发送开关">
-          <div class="voice-auto-send-switch" id="voiceAutoSendSwitch"></div>
-          <span class="voice-auto-send-label">自动</span>
+      <div class="input-composer">
+        <textarea id="inputBox" placeholder="杈撳叆娑堟伅... (Enter鍙戦€? Shift+Enter鎹㈣锛屽彲绮樿创鍥剧墖)" autofocus></textarea>
+        <div class="composer-toolbar">
+          <div class="composer-toolbar-left">
+            <button class="composer-attach" id="imageUploadBtn" onclick="document.getElementById('imageFileInput').click()" title="涓婁紶鍥剧墖">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </button>
+            <button class="context-btn-mini" id="contextBtn" onclick="toggleContextModal()" title="涓婁笅鏂囧崰鐢ㄧ巼">
+              <span class="context-ring-mini" id="contextRing"></span>
+            </button>
+          </div>
+          <div class="composer-toolbar-right">
+            <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="鍙戦€?>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
         </div>
       </div>
-      <textarea id="inputBox" rows="1" placeholder="输入消息... (Enter发送, Shift+Enter换行，可粘贴图片)" autofocus></textarea>
-      <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="发送">➤</button>
-    </div>
-    <div class="voice-status" id="voiceStatus">
-      <span class="voice-status-dot"></span>
-      <span id="voiceStatusText">正在录音...</span>
     </div>
     </div>
 
-    <!-- 可视化面板 -->
+    <!-- 鍙鍖栭潰鏉?-->
     <div class="view-panel" id="visualization-panel">
-      <iframe src="visualization.html" data-src="visualization.html" title="模型工作可视化"></iframe>
+      <iframe src="visualization.html" data-src="visualization.html" title="妯″瀷宸ヤ綔鍙鍖?></iframe>
     </div>
 
-    <!-- 检测面板 -->
+    <!-- 妫€娴嬮潰鏉?-->
     <div class="view-panel" id="monitor-panel">
-      <iframe src="monitor.html" data-src="monitor.html" title="检测面板"></iframe>
+      <iframe src="monitor.html" data-src="monitor.html" title="妫€娴嬮潰鏉?></iframe>
     </div>
 
-    <!-- 简介面板 -->
+    <!-- 绠€浠嬮潰鏉?-->
     <div class="view-panel" id="intro-panel">
-      <iframe src="intro.html" data-src="intro.html" title="简介"></iframe>
+      <iframe src="intro.html" data-src="intro.html" title="绠€浠?></iframe>
     </div>
 
-    <!-- 扩展软件面板 -->
+    <!-- 鎵╁睍杞欢闈㈡澘 -->
     <div class="view-panel" id="extensions-panel">
-      <iframe src="extensions.html" data-src="extensions.html" title="扩展软件"></iframe>
+      <iframe src="extensions.html" data-src="extensions.html" title="鎵╁睍杞欢"></iframe>
     </div>
 
-    <!-- 动态扩展软件面板容器 -->
+    <!-- 鍔ㄦ€佹墿灞曡蒋浠堕潰鏉垮鍣?-->
     <div class="dynamic-tool-panels" id="dynamicToolPanels"></div>
 
-    <!-- 设置面板 -->
+    <!-- 璁剧疆闈㈡澘 -->
     <div class="view-panel" id="settings-panel">
-      <iframe src="settings.html" data-src="settings.html" title="设置"></iframe>
+      <iframe src="settings.html" data-src="settings.html" title="璁剧疆"></iframe>
     </div>
   </div>
 
-  <!-- 上下文详情弹窗 -->
+  <!-- 鍙充晶鏍忥細榛樿闅愯棌锛屾偓鍋滄渶鍙充晶灞曞紑 -->
+  <div class="right-sidebar" id="rightSidebar">
+    <div class="right-sidebar-header">
+      <div class="right-sidebar-title">
+        <span class="right-sidebar-icon" style="width:18px;height:18px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 6v6m4.22-10.22 4.24-4.24M6.34 6.34 2.1 2.1m17.8 17.8-4.24-4.24M6.34 17.66l-4.24 4.24M23 12h-6m-6 0H1m20.07-4.93-4.24 4.24M6.34 6.34l-4.24-4.24"/></svg></span>
+        <span class="right-sidebar-header-text">鏇村</span>
+      </div>
+    </div>
+    <div class="right-sidebar-nav">
+      <div class="right-sidebar-item" id="serverStatus" onclick="openSettingsModal()">
+        <span class="right-sidebar-icon"><span class="status-dot" id="serverDot"></span></span>
+        <span class="right-sidebar-label">鏈嶅姟鍣ㄧ姸鎬?/span>
+        <span class="right-sidebar-hint" id="serverText">妫€娴嬩腑...</span>
+      </div>
+      <div class="right-sidebar-item" id="mcpStatus" onclick="openMcpModal()">
+        <span class="right-sidebar-icon"><span class="status-dot" id="mcpDot"></span></span>
+        <span class="right-sidebar-label">MCP 鐘舵€?/span>
+        <span class="right-sidebar-hint" id="mcpText">妫€娴嬩腑...</span>
+      </div>
+      <div class="right-sidebar-item" id="wakeStatus" onclick="toggleWakeWord()">
+        <span class="right-sidebar-icon"><span class="wake-dot" id="wakeDot"></span></span>
+        <span class="right-sidebar-label">璇煶鍞ら啋</span>
+      </div>
+      <div class="right-sidebar-item" id="tokenSpeedBtn" onclick="openTokenSpeedModal()">
+        <span class="right-sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+        <span class="right-sidebar-label">Token 閫熷害</span>
+        <span class="right-sidebar-hint" id="tokenSpeedText">-- tok/s</span>
+      </div>
+      <div class="right-sidebar-item" id="taskBtn" onclick="toggleTaskModal(event)">
+        <span class="right-sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+        <span class="right-sidebar-label">浠诲姟缂栨帓</span>
+        <span class="right-sidebar-hint" id="taskCount">0</span>
+      </div>
+      <div class="right-sidebar-separator"></div>
+      <div class="right-sidebar-item" id="settingsBtn" onclick="openSettingsModal()">
+        <span class="right-sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.32.56 1.65 1.65 0 0 0 1.18-.47L8 3.21a1.65 1.65 0 0 0 .48-1.17V1.5"/></svg></span>
+        <span class="right-sidebar-label">杩滅▼妯″瀷璁剧疆</span>
+      </div>
+      <div class="right-sidebar-item" id="downloadChatBtn" onclick="downloadChatHistory()">
+        <span class="right-sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
+        <span class="right-sidebar-label">涓嬭浇鑱婂ぉ璁板綍</span>
+      </div>
+      <div class="right-sidebar-item" onclick="toggleRightSidebarClearSub()">
+        <span class="right-sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>
+        <span class="right-sidebar-label">娓呯┖璁板繂</span>
+      </div>
+      <div class="right-sidebar-sub" id="rightSidebarClearSub">
+        <div class="right-sidebar-item" onclick="clearShortTerm()">
+          <span class="right-sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>
+          <span class="right-sidebar-label">娓呯┖鐭湡璁板繂</span>
+        </div>
+        <div class="right-sidebar-item danger" onclick="clearAllMemory()">
+          <span class="right-sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+          <span class="right-sidebar-label">娓呯┖鍏ㄩ儴璁板繂</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 涓婁笅鏂囪鎯呭脊绐?-->
   <div class="context-modal-overlay" id="contextModalOverlay" onclick="closeContextModal(event)">
     <div class="context-modal" onclick="event.stopPropagation()">
       <div class="context-modal-header">
-        <div class="context-modal-title">上下文详情</div>
+        <div class="context-modal-title">涓婁笅鏂囪鎯?/div>
         <button class="context-modal-close" onclick="closeContextModal()">&times;</button>
       </div>
       <div class="context-modal-body" id="contextModalBody">
         <div class="context-summary">
           <div class="context-summary-item">
-            <div class="context-summary-label">上下文窗口</div>
+            <div class="context-summary-label">涓婁笅鏂囩獥鍙?/div>
             <div class="context-summary-value" id="ctxWindow">--</div>
           </div>
           <div class="context-summary-item">
-            <div class="context-summary-label">已用 Token</div>
+            <div class="context-summary-label">宸茬敤 Token</div>
             <div class="context-summary-value" id="ctxTokens">--</div>
           </div>
           <div class="context-summary-item">
-            <div class="context-summary-label">消息条数</div>
+            <div class="context-summary-label">娑堟伅鏉℃暟</div>
             <div class="context-summary-value" id="ctxCount">--</div>
           </div>
           <div class="context-summary-item">
-            <div class="context-summary-label">占用率</div>
+            <div class="context-summary-label">鍗犵敤鐜?/div>
             <div class="context-summary-value" id="ctxPercent">--%</div>
           </div>
           <div class="context-summary-item">
-            <div class="context-summary-label">压缩率</div>
+            <div class="context-summary-label">鍘嬬缉鐜?/div>
             <div class="context-summary-value" id="ctxCompression">--%</div>
           </div>
           <div class="context-summary-item">
-            <div class="context-summary-label">压缩后占用率</div>
+            <div class="context-summary-label">鍘嬬缉鍚庡崰鐢ㄧ巼</div>
             <div class="context-summary-value" id="ctxCompressedPercent">--%</div>
           </div>
           <div class="context-summary-item">
-            <div class="context-summary-label">真实 Prompt Tokens</div>
+            <div class="context-summary-label">鐪熷疄 Prompt Tokens</div>
             <div class="context-summary-value" id="ctxRealPromptTokens">--</div>
           </div>
           <div class="context-summary-item">
-            <div class="context-summary-label">真实 Completion Tokens</div>
+            <div class="context-summary-label">鐪熷疄 Completion Tokens</div>
             <div class="context-summary-value" id="ctxRealCompletionTokens">--</div>
           </div>
           <div class="context-summary-item">
-            <div class="context-summary-label">真实 Total Tokens</div>
+            <div class="context-summary-label">鐪熷疄 Total Tokens</div>
             <div class="context-summary-value" id="ctxRealTotalTokens">--</div>
           </div>
         </div>
@@ -2493,306 +2812,305 @@
           </div>
         </div>
         <div class="context-compress-hint" id="ctxCompressHint">
-          上下文自动压缩已开启。超过 10% 时旧工具结果只保留执行摘要；超过 60% 时旧思考过程会被删除。
-        </div>
+          涓婁笅鏂囪嚜鍔ㄥ帇缂╁凡寮€鍚€傝秴杩?10% 鏃舵棫宸ュ叿缁撴灉鍙繚鐣欐墽琛屾憳瑕侊紱瓒呰繃 60% 鏃舵棫鎬濊€冭繃绋嬩細琚垹闄ゃ€?        </div>
         <div class="memory-section-title">
-          <span>短期记忆 · 对话历史</span>
-          <span class="memory-section-count" id="ctxShortTermCount">0 条</span>
+          <span>鐭湡璁板繂 路 瀵硅瘽鍘嗗彶</span>
+          <span class="memory-section-count" id="ctxShortTermCount">0 鏉?/span>
         </div>
         <div id="ctxMessages"></div>
         <div class="memory-section-title">
-          <span>长期记忆 · 向量存储（ChromaDB）</span>
-          <span class="memory-section-count" id="ctxLongTermCount">0 条</span>
+          <span>闀挎湡璁板繂 路 鍚戦噺瀛樺偍锛圕hromaDB锛?/span>
+          <span class="memory-section-count" id="ctxLongTermCount">0 鏉?/span>
         </div>
         <div class="memory-stats" id="ctxMemoryStats">
           <div class="memory-stats-item">
-            <div class="memory-stats-label">总记忆数</div>
+            <div class="memory-stats-label">鎬昏蹇嗘暟</div>
             <div class="memory-stats-value" id="ctxMemTotal">--</div>
           </div>
           <div class="memory-stats-item">
-            <div class="memory-stats-label">启用状态</div>
+            <div class="memory-stats-label">鍚敤鐘舵€?/div>
             <div class="memory-stats-value" id="ctxMemEnabled">--</div>
           </div>
           <div class="memory-stats-item">
-            <div class="memory-stats-label">嵌入模型</div>
+            <div class="memory-stats-label">宓屽叆妯″瀷</div>
             <div class="memory-stats-value" id="ctxMemEmbedModel" style="font-size:11px;">--</div>
           </div>
           <div class="memory-stats-item">
-            <div class="memory-stats-label">嵌入维度</div>
+            <div class="memory-stats-label">宓屽叆缁村害</div>
             <div class="memory-stats-value" id="ctxMemEmbedDim">--</div>
           </div>
           <div class="memory-type-breakdown" id="ctxMemTypeBreakdown">
-            <span class="memory-type-breakdown-label">按类型分组：</span>
-            <span style="color:#aaa;font-size:11px;">加载中...</span>
+            <span class="memory-type-breakdown-label">鎸夌被鍨嬪垎缁勶細</span>
+            <span style="color:#aaa;font-size:11px;">鍔犺浇涓?..</span>
           </div>
         </div>
         <div id="ctxMemErrorBox" class="mcp-error-box" style="display:none; margin-bottom:12px;"></div>
-        <div id="ctxLongTermList">正在加载长期记忆...</div>
+        <div id="ctxLongTermList">姝ｅ湪鍔犺浇闀挎湡璁板繂...</div>
       </div>
     </div>
   </div>
 
-  <!-- MCP 详情弹窗 -->
+  <!-- MCP 璇︽儏寮圭獥 -->
   <div class="mcp-modal-overlay" id="mcpModalOverlay" onclick="closeMcpModal(event)">
     <div class="mcp-modal" onclick="event.stopPropagation()">
       <div class="mcp-modal-header">
-        <div class="mcp-modal-title">MCP 桌面操作服务详情</div>
+        <div class="mcp-modal-title">MCP 妗岄潰鎿嶄綔鏈嶅姟璇︽儏</div>
         <button class="mcp-modal-close" onclick="closeMcpModal()">&times;</button>
       </div>
       <div class="mcp-modal-body" id="mcpModalBody">
         <div class="mcp-summary">
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">服务状态</div>
+            <div class="mcp-summary-label">鏈嶅姟鐘舵€?/div>
             <div class="mcp-summary-value" id="mcpDetailStatus">--</div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">初始化阶段</div>
+            <div class="mcp-summary-label">鍒濆鍖栭樁娈?/div>
             <div class="mcp-summary-value" id="mcpDetailStage">--</div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">工具数量</div>
+            <div class="mcp-summary-label">宸ュ叿鏁伴噺</div>
             <div class="mcp-summary-value" id="mcpDetailToolCount">--</div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">初始化进度</div>
+            <div class="mcp-summary-label">鍒濆鍖栬繘搴?/div>
             <div class="mcp-summary-value" id="mcpDetailProgress">--</div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">已耗时</div>
+            <div class="mcp-summary-label">宸茶€楁椂</div>
             <div class="mcp-summary-value" id="mcpDetailElapsed">--</div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">最后更新</div>
+            <div class="mcp-summary-label">鏈€鍚庢洿鏂?/div>
             <div class="mcp-summary-value" id="mcpDetailUpdated">--</div>
           </div>
         </div>
-        <div class="mcp-section-title">工具健康状态</div>
+        <div class="mcp-section-title">宸ュ叿鍋ュ悍鐘舵€?/div>
         <div class="mcp-summary">
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">正常</div>
+            <div class="mcp-summary-label">姝ｅ父</div>
             <div class="mcp-summary-value ok" id="mcpHealthOk">0</div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">异常</div>
+            <div class="mcp-summary-label">寮傚父</div>
             <div class="mcp-summary-value error" id="mcpHealthError">0</div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">跳过</div>
+            <div class="mcp-summary-label">璺宠繃</div>
             <div class="mcp-summary-value" id="mcpHealthSkipped">0</div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">未检查</div>
+            <div class="mcp-summary-label">鏈鏌?/div>
             <div class="mcp-summary-value" id="mcpHealthUnknown">0</div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">检查时间</div>
+            <div class="mcp-summary-label">妫€鏌ユ椂闂?/div>
             <div class="mcp-summary-value" id="mcpHealthCheckedAt">--</div>
           </div>
         </div>
-        <div class="mcp-section-title">工具调用频率统计</div>
+        <div class="mcp-section-title">宸ュ叿璋冪敤棰戠巼缁熻</div>
         <div class="mcp-summary">
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">总调用次数</div>
-            <div class="mcp-summary-value" id="mcpDetailTotalCalls">0 次</div>
+            <div class="mcp-summary-label">鎬昏皟鐢ㄦ鏁?/div>
+            <div class="mcp-summary-value" id="mcpDetailTotalCalls">0 娆?/div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">已调用工具数</div>
+            <div class="mcp-summary-label">宸茶皟鐢ㄥ伐鍏锋暟</div>
             <div class="mcp-summary-value" id="mcpDetailActiveTools">0 / 0</div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">错误次数</div>
-            <div class="mcp-summary-value" id="mcpDetailErrors">0 次</div>
+            <div class="mcp-summary-label">閿欒娆℃暟</div>
+            <div class="mcp-summary-value" id="mcpDetailErrors">0 娆?/div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">统计运行时长</div>
+            <div class="mcp-summary-label">缁熻杩愯鏃堕暱</div>
             <div class="mcp-summary-value" id="mcpDetailUptime">--</div>
           </div>
           <div class="mcp-summary-item">
-            <div class="mcp-summary-label">平均调用频率</div>
-            <div class="mcp-summary-value" id="mcpDetailRate">0 次/分</div>
+            <div class="mcp-summary-label">骞冲潎璋冪敤棰戠巼</div>
+            <div class="mcp-summary-value" id="mcpDetailRate">0 娆?鍒?/div>
           </div>
         </div>
         <div id="mcpDetailErrorBox" class="mcp-error-box" style="display:none;"></div>
-        <div class="mcp-section-title">可用工具列表</div>
-        <div id="mcpDetailTools">正在加载...</div>
-        <div class="mcp-section-title">初始化日志</div>
-        <div class="mcp-init-log" id="mcpDetailInitLog">暂无日志</div>
+        <div class="mcp-section-title">鍙敤宸ュ叿鍒楄〃</div>
+        <div id="mcpDetailTools">姝ｅ湪鍔犺浇...</div>
+        <div class="mcp-section-title">鍒濆鍖栨棩蹇?/div>
+        <div class="mcp-init-log" id="mcpDetailInitLog">鏆傛棤鏃ュ織</div>
       </div>
     </div>
   </div>
 
-  <!-- 任务编排弹窗 -->
+  <!-- 浠诲姟缂栨帓寮圭獥 -->
   <div class="task-modal-overlay" id="taskModalOverlay" onclick="closeTaskModal(event)">
     <div class="task-modal" onclick="event.stopPropagation()">
       <div class="task-modal-header">
-        <div class="task-modal-title">任务编排</div>
+        <div class="task-modal-title">浠诲姟缂栨帓</div>
         <button class="task-modal-close" onclick="closeTaskModal()">&times;</button>
       </div>
       <div class="task-modal-body" id="taskModalBody">
         <div class="task-summary" id="taskSummary"></div>
         <div class="task-list" id="taskList">
-          <div class="task-empty">加载中...</div>
+          <div class="task-empty">鍔犺浇涓?..</div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Token 速度详情弹窗 -->
+  <!-- Token 閫熷害璇︽儏寮圭獥 -->
   <div class="token-modal-overlay" id="tokenModalOverlay" onclick="closeTokenSpeedModal(event)">
     <div class="token-modal" onclick="event.stopPropagation()">
       <div class="token-modal-header">
-        <div class="token-modal-title">实时 Token 生成速度</div>
+        <div class="token-modal-title">瀹炴椂 Token 鐢熸垚閫熷害</div>
         <button class="token-modal-close" onclick="closeTokenSpeedModal()">&times;</button>
       </div>
       <div class="token-modal-body" id="tokenModalBody">
         <div class="token-global-card" id="tokenGlobalCard">
           <div class="token-global-item">
-            <div class="token-global-label">全局实时速度</div>
+            <div class="token-global-label">鍏ㄥ眬瀹炴椂閫熷害</div>
             <div class="token-global-value" id="tokenGlobalSpeed">-- <span class="token-global-unit">tok/s</span></div>
           </div>
           <div class="token-global-item">
-            <div class="token-global-label">全局平均速度</div>
+            <div class="token-global-label">鍏ㄥ眬骞冲潎閫熷害</div>
             <div class="token-global-value" id="tokenGlobalAvgSpeed">-- <span class="token-global-unit">tok/s</span></div>
           </div>
           <div class="token-global-item">
-            <div class="token-global-label">平均输入速度</div>
+            <div class="token-global-label">骞冲潎杈撳叆閫熷害</div>
             <div class="token-global-value" id="tokenGlobalInputSpeed">-- <span class="token-global-unit">tok/s</span></div>
           </div>
           <div class="token-global-item">
-            <div class="token-global-label">状态</div>
+            <div class="token-global-label">鐘舵€?/div>
             <div class="token-global-value" id="tokenGlobalStatus">--</div>
           </div>
           <div class="token-global-item">
-            <div class="token-global-label">活跃流数</div>
+            <div class="token-global-label">娲昏穬娴佹暟</div>
             <div class="token-global-value" id="tokenGlobalActiveStreams">0</div>
           </div>
           <div class="token-global-item">
-            <div class="token-global-label">总调用次数</div>
+            <div class="token-global-label">鎬昏皟鐢ㄦ鏁?/div>
             <div class="token-global-value" id="tokenGlobalCalls">0</div>
           </div>
           <div class="token-global-item">
-            <div class="token-global-label">总生成 Token</div>
+            <div class="token-global-label">鎬荤敓鎴?Token</div>
             <div class="token-global-value" id="tokenGlobalTokens">0</div>
           </div>
           <div class="token-global-item">
-            <div class="token-global-label">总输入 Token</div>
+            <div class="token-global-label">鎬昏緭鍏?Token</div>
             <div class="token-global-value" id="tokenGlobalPromptTokens">0</div>
           </div>
           <div class="token-global-item">
-            <div class="token-global-label">总耗时</div>
-            <div class="token-global-value" id="tokenGlobalElapsed">0 <span class="token-global-unit">秒</span></div>
+            <div class="token-global-label">鎬昏€楁椂</div>
+            <div class="token-global-value" id="tokenGlobalElapsed">0 <span class="token-global-unit">绉?/span></div>
           </div>
         </div>
         <div class="token-chart-wrap">
-          <div class="token-chart-title">生成速度折线图（最近 20 秒）</div>
+          <div class="token-chart-title">鐢熸垚閫熷害鎶樼嚎鍥撅紙鏈€杩?20 绉掞級</div>
           <canvas class="token-chart-canvas" id="tokenSpeedChart"></canvas>
         </div>
-        <div class="token-section-title">各模型详情</div>
+        <div class="token-section-title">鍚勬ā鍨嬭鎯?/div>
         <div id="tokenModelsList">
-          <div style="text-align:center; color:#888; padding:20px;">暂无数据，发送消息后开始统计</div>
+          <div style="text-align:center; color:#888; padding:20px;">鏆傛棤鏁版嵁锛屽彂閫佹秷鎭悗寮€濮嬬粺璁?/div>
         </div>
-        <button class="token-reset-btn" onclick="resetTokenSpeedStats()">重置统计</button>
+        <button class="token-reset-btn" onclick="resetTokenSpeedStats()">閲嶇疆缁熻</button>
       </div>
     </div>
   </div>
 
-  <!-- 远程模型设置弹窗 -->
+  <!-- 杩滅▼妯″瀷璁剧疆寮圭獥 -->
   <div class="settings-modal-overlay" id="settingsModalOverlay" onclick="closeSettingsModal(event)">
     <div class="settings-modal" onclick="event.stopPropagation()">
       <div class="settings-modal-header">
-        <div class="settings-modal-title">远程模型设置</div>
+        <div class="settings-modal-title">杩滅▼妯″瀷璁剧疆</div>
         <button class="settings-modal-close" onclick="closeSettingsModal()">&times;</button>
       </div>
       <div class="settings-modal-body">
         <div class="settings-status-bar">
           <span class="settings-status-dot" id="settingsStatusDot"></span>
-          <span class="settings-status-text" id="settingsStatusText">检测中...</span>
+          <span class="settings-status-text" id="settingsStatusText">妫€娴嬩腑...</span>
           <span class="settings-status-badge" id="settingsStatusBadge">--</span>
         </div>
 
         <div class="settings-toggle" id="settingsEnabledToggle" onclick="toggleSettingsEnabled()">
           <div class="settings-toggle-switch" id="settingsToggleSwitch"></div>
-          <span class="settings-toggle-label" id="settingsToggleLabel">启用远程模型（默认开启，连不上时自动回退本地）</span>
+          <span class="settings-toggle-label" id="settingsToggleLabel">鍚敤杩滅▼妯″瀷锛堥粯璁ゅ紑鍚紝杩炰笉涓婃椂鑷姩鍥為€€鏈湴锛?/span>
         </div>
 
         <div style="margin-top:16px;">
           <div class="settings-form-row">
             <div class="settings-form-group">
-              <label class="settings-form-label">服务器 IP</label>
+              <label class="settings-form-label">鏈嶅姟鍣?IP</label>
               <input type="text" class="settings-form-input" id="settingsHost" placeholder="XXX.XX.XX.XX" autocomplete="off">
             </div>
             <div class="settings-form-group">
-              <label class="settings-form-label">端口</label>
+              <label class="settings-form-label">绔彛</label>
               <input type="number" class="settings-form-input" id="settingsPort" placeholder="9000" min="1" max="65535">
             </div>
           </div>
 
           <div class="settings-form-group">
-            <label class="settings-form-label">模型名称</label>
+            <label class="settings-form-label">妯″瀷鍚嶇О</label>
             <input type="text" class="settings-form-input" id="settingsModel" placeholder="qwen3.6" autocomplete="off">
-            <div class="settings-form-hint">远程后端部署的模型名（需与 server/backend/config.py 中的 served_name 一致）</div>
+            <div class="settings-form-hint">杩滅▼鍚庣閮ㄧ讲鐨勬ā鍨嬪悕锛堥渶涓?server/backend/config.py 涓殑 served_name 涓€鑷达級</div>
           </div>
 
           <div class="settings-form-group">
             <label class="settings-form-label">API Key</label>
             <input type="text" class="settings-form-input" id="settingsApiKey" placeholder="password" autocomplete="off">
-            <div class="settings-form-hint">统一后端配置的 API Key</div>
+            <div class="settings-form-hint">缁熶竴鍚庣閰嶇疆鐨?API Key</div>
           </div>
 
           <div class="settings-form-row">
             <div class="settings-form-group">
-              <label class="settings-form-label">温度 Temperature</label>
+              <label class="settings-form-label">娓╁害 Temperature</label>
               <input type="number" class="settings-form-input" id="settingsTemp" placeholder="0.7" step="0.1" min="0" max="2">
             </div>
             <div class="settings-form-group">
-              <label class="settings-form-label">最大 Token</label>
+              <label class="settings-form-label">鏈€澶?Token</label>
               <input type="number" class="settings-form-input" id="settingsMaxTokens" placeholder="2048" min="1">
             </div>
           </div>
 
           <div class="settings-form-row">
             <div class="settings-form-group">
-              <label class="settings-form-label">上下文窗口</label>
+              <label class="settings-form-label">涓婁笅鏂囩獥鍙?/label>
               <input type="number" class="settings-form-input" id="settingsCtxWindow" placeholder="32768" min="1024">
             </div>
             <div class="settings-form-group">
-              <label class="settings-form-label">请求超时（秒）</label>
+              <label class="settings-form-label">璇锋眰瓒呮椂锛堢锛?/label>
               <input type="number" class="settings-form-input" id="settingsTimeout" placeholder="300" min="10">
             </div>
           </div>
 
           <div class="settings-form-row">
             <div class="settings-form-group">
-              <label class="settings-form-label">重试间隔（秒）</label>
+              <label class="settings-form-label">閲嶈瘯闂撮殧锛堢锛?/label>
               <input type="number" class="settings-form-input" id="settingsRetry" placeholder="30" min="5">
-              <div class="settings-form-hint">远程不可用时多久后再次尝试连接</div>
+              <div class="settings-form-hint">杩滅▼涓嶅彲鐢ㄦ椂澶氫箙鍚庡啀娆″皾璇曡繛鎺?/div>
             </div>
             <div class="settings-form-group">
-              <label class="settings-form-label">思考过程</label>
+              <label class="settings-form-label">鎬濊€冭繃绋?/label>
               <div class="settings-toggle" id="settingsThinkingToggle" onclick="toggleSettingsThinking()" style="padding:8px 10px;">
                 <div class="settings-toggle-switch" id="settingsThinkingSwitch"></div>
-                <span class="settings-toggle-label" id="settingsThinkingLabel">启用 thinking</span>
+                <span class="settings-toggle-label" id="settingsThinkingLabel">鍚敤 thinking</span>
               </div>
             </div>
           </div>
         </div>
 
         <div class="settings-actions">
-          <button class="settings-test-btn" id="settingsTestBtn" onclick="testRemoteConnection()">测试连接</button>
-          <button class="settings-save-btn" id="settingsSaveBtn" onclick="saveSettings()">保存设置</button>
+          <button class="settings-test-btn" id="settingsTestBtn" onclick="testRemoteConnection()">娴嬭瘯杩炴帴</button>
+          <button class="settings-save-btn" id="settingsSaveBtn" onclick="saveSettings()">淇濆瓨璁剧疆</button>
         </div>
 
-        <!-- 服务器部署区域 -->
+        <!-- 鏈嶅姟鍣ㄩ儴缃插尯鍩?-->
         <div class="deploy-section">
-          <div class="deploy-section-title">服务器部署状态</div>
+          <div class="deploy-section-title">鏈嶅姟鍣ㄩ儴缃茬姸鎬?/div>
           <div class="deploy-status-grid" id="deployStatusGrid">
             <div class="deploy-status-item">
               <span class="deploy-status-icon loading" id="deployIconBackend">...</span>
-              <span id="deployTextBackend">检测中...</span>
+              <span id="deployTextBackend">妫€娴嬩腑...</span>
             </div>
             <div class="deploy-status-item">
               <span class="deploy-status-icon loading" id="deployIconCode">...</span>
-              <span id="deployTextCode">代码</span>
+              <span id="deployTextCode">浠ｇ爜</span>
             </div>
             <div class="deploy-status-item">
               <span class="deploy-status-icon loading" id="deployIconVllm">...</span>
@@ -2800,16 +3118,15 @@
             </div>
             <div class="deploy-status-item">
               <span class="deploy-status-icon loading" id="deployIconModels">...</span>
-              <span id="deployTextModels">模型文件</span>
+              <span id="deployTextModels">妯″瀷鏂囦欢</span>
             </div>
           </div>
 
           <button class="deploy-btn" id="deployBtn" onclick="startDeploy()" disabled>
-            一键部署后端（含模型文件，并行上传）
-          </button>
+            涓€閿儴缃插悗绔紙鍚ā鍨嬫枃浠讹紝骞惰涓婁紶锛?          </button>
 
           <div class="deploy-progress-container" id="deployProgressContainer">
-            <div class="deploy-progress-text" id="deployProgressText">准备中...</div>
+            <div class="deploy-progress-text" id="deployProgressText">鍑嗗涓?..</div>
             <div class="deploy-progress-bar">
               <div class="deploy-progress-fill" id="deployProgressFill"></div>
             </div>

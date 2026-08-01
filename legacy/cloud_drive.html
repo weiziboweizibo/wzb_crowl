@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>网盘 - Crowl</title>
+  <!-- 共享样式：浅蓝白极简风设计令牌与通用组件 -->
+  <link rel="stylesheet" href="frontend/styles.css">
+  <link rel="stylesheet" href="frontend/titlebar.css">
+  <script src="frontend/click-sound.js"></script>
+  <script src="frontend/titlebar.js"></script>
+  <style>
+    /* ---- 本窗口特有样式（基于共享设计令牌） ---- */
+    body {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 主容器：保留 titlebar 高度后占满剩余空间 */
+    .app {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ============ 顶部工具栏 ============ */
+    .toolbar {
+      padding: 12px 16px;
+      background: var(--bg-main);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+    .toolbar-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toolbar-title::before {
+      content: '';
+      width: 4px;
+      height: 16px;
+      background: linear-gradient(180deg, var(--primary-light), var(--primary-dark));
+      border-radius: 2px;
+    }
+    .toolbar-spacer { flex: 1; }
+    .toolbar-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* 服务器状态徽标 */
+    .server-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      transition: all 0.2s;
+    }
+    .server-pill.online {
+      background: var(--success-light);
+      color: var(--success);
+      border-color: rgba(16, 185, 129, 0.25);
+    }
+    .server-pill.offline {
+      background: var(--error-light);
+      color: var(--error);
+      border-color: rgba(239, 68, 68, 0.25);
+    }
+    .server-pill .status-dot {
+      width: 6px;
+      height: 6px;
+    }
+    .server-pill.online .status-dot {
+      animation: crowl-status-pulse 1.5s infinite ease-in-out;
+    }
+
+    /* ============ 上传区 ============ */
+    .upload-zone {
+      margin: 16px;
+      padding: 24px;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-main);
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .upload-zone:hover {
+      border-color: var(--primary-light);
+      background: var(--primary-bg);
+    }
+    .upload-zone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-bg);
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+    }
+    .upload-zone.disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+    .upload-icon {
+      width: 36px;
+      height: 36px;
+      margin: 0 auto 8px;
+      color: var(--primary);
+      opacity: 0.7;
+    }
+    .upload-text {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+    .upload-text strong {
+      color: var(--primary-dark);
+      font-weight: 600;
+    }
+
+    /* ============ 文件列表 ============ */
+    .file-list-container {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      margin: 0 16px 16px;
+      background: var(--bg-main);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+    }
+    .file-list-header {
+      padding: 10px 14px;
+      background: var(--bg-tertiary);
+      border-bottom: 1px solid var(--border-light);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .file-list-header::before {
+      content: '文件列表';
+    }
+    .file-count-badge {
+      padding: 2px 8px;
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    .file-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+    .file-row {
+      display: grid;
+      grid-template-columns: 28px 1fr 100px 110px 90px 80px;
+      gap: 10px;
+      padding: 10px 14px;
+      align-items: center;
+      font-size: 13px;
+      border-bottom: 1px solid var(--border-light);
+      transition: background 0.15s;
+    }
+    .file-row:hover {
+      background: var(--bg-tertiary);
+    }
+    .file-row:last-child {
+      border-bottom: none;
+    }
+    .file-row.processing {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+    .file-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      color: var(--primary);
+      background: var(--primary-bg);
+      border-radius: 6px;
+    }
+    .file-icon svg {
+      width: 14px;
+      height: 14px;
+    }
+    .file-name {
+      font-weight: 500;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .file-meta {
+      color: var(--text-tertiary);
+      font-size: 11px;
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .file-cell {
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .file-cell.size {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+    .file-actions {
+      display: flex;
+      gap: 4px;
+      justify-content: flex-end;
+    }
+    .action-btn {
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--text-tertiary);
+      transition: all 0.15s;
+    }
+    .action-btn:hover {
+      background: var(--primary-bg);
+      color: var(--primary);
+      border-color: var(--primary-light);
+    }
+    .action-btn:active {
+      transform: scale(0.95);
+    }
+    .action-btn.danger:hover {
+      background: var(--error-light);
+      color: var(--error);
+      border-color: rgba(239, 68, 68, 0.25);
+    }
+    .action-btn svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* ============ 空状态 ============ */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+      color: var(--text-tertiary);
+      text-align: center;
+    }
+    .empty-state svg {
+      width: 56px;
+      height: 56px;
+      margin-bottom: 12px;
+      opacity: 0.4;
+    }
+    .empty-state-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+    .empty-state-desc {
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+
+    /* ============ 任务面板（上传/下载任务列表） ============ */
+    .task-panel {
+      padding: 10px 16px;
+      background: var(--bg-main);
+      border-top: 1px solid var(--border-light);
+      flex-shrink: 0;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .task-panel.hidden {
+      display: none;
+    }
+    .task-item {
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.2s;
+    }
+    .task-item:last-child {
+      margin-bottom: 0;
+    }
+    .task-item:hover {
+      border-color: var(--primary-light);
+    }
+    .task-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .task-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-primary);
+      flex: 1;
+      overflow: hidden;
+      min-width: 0;
+    }
+    .task-type-icon {
+      width: 18px;
+      height: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+    .task-type-icon.upload {
+      color: var(--primary);
+      background: var(--primary-bg);
+    }
+    .task-type-icon.download {
+      color: var(--success);
+      background: var(--success-light);
+    }
+    .task-type-icon svg {
+      width: 12px;
+      height: 12px;
+    }
+    .task-filename {
+      font-weight: 500;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .task-type-badge,
+    .task-status-badge {
+      padding: 1px 6px;
+      font-size: 10px;
+      font-weight: 600;
+      border-radius: 8px;
+      letter-spacing: 0;
+      flex-shrink: 0;
+    }
+    .task-type-badge.upload {
+      color: var(--primary-dark);
+      background: var(--primary-bg);
+    }
+    .task-type-badge.download {
+      color: var(--success);
+      background: var(--success-light);
+    }
+    .task-status-badge.status-pending,
+    .task-status-badge.status-running {
+      color: var(--primary-dark);
+      background: var(--primary-bg);
+    }
+    .task-status-badge.status-running::before {
+      content: '';
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      background: var(--primary);
+      border-radius: 50%;
+      margin-right: 4px;
+      animation: crowl-task-pulse 1.5s infinite ease-in-out;
+    }
+    .task-status-badge.status-paused {
+      color: var(--warning);
+      background: var(--warning-light);
+    }
+    .task-status-badge.status-completed {
+      color: var(--success);
+      background: var(--success-light);
+    }
+    .task-status-badge.status-failed,
+    .task-status-badge.status-stopped {
+      color: var(--error);
+      background: var(--error-light);
+    }
+    @keyframes crowl-task-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    .task-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .task-btn {
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      transition: all 0.15s;
+      padding: 0;
+    }
+    .task-btn:hover {
+      background: var(--primary-bg);
+      color: var(--primary);
+      border-color: var(--primary-light);
+    }
+    .task-btn:active {
+      transform: scale(0.95);
+    }
+    .task-btn.danger:hover {
+      background: var(--error-light);
+      color: var(--error);
+      border-color: rgba(239, 68, 68, 0.25);
+    }
+    .task-btn svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    /* ============ 任务统计信息 ============ */
+    .task-stats {
+      display: flex;
+      gap: 12px;
+      font-size: 11px;
+      color: var(--text-tertiary);
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .task-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+    .task-stat strong {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+    .bottleneck-compression {
+      color: var(--warning);
+      font-weight: 600;
+    }
+    .bottleneck-network {
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .bottleneck-disk {
+      color: var(--info);
+      font-weight: 600;
+    }
+    .bottleneck-none {
+      color: var(--text-tertiary);
+      font-weight: 600;
+    }
+
+    /* ============ 任务进度条 ============ */
+    .task-progress {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .task-progress-bar {
+      flex: 1;
+      height: 5px;
+      background: var(--bg-tertiary);
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+    }
+    .task-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary) 0%, var(--primary-light) 100%);
+      border-radius: 3px;
+      transition: width 0.2s ease;
+      position: relative;
+    }
+    .task-progress-fill::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 30%, rgba(255,255,255,0.4) 50%, transparent 70%);
+      animation: crowl-progress-shine 1.5s infinite;
+    }
+    .task-progress-bar.upload .task-progress-fill {
+      background: linear-gradient(90deg, var(--primary) 0%, var(--accent) 100%);
+    }
+    .task-progress-bar.download .task-progress-fill {
+      background: linear-gradient(90deg, var(--success) 0%, #34D399 100%);
+    }
+    .task-progress-bar.error .task-progress-fill {
+      background: linear-gradient(90deg, var(--error) 0%, #F87171 100%);
+    }
+    .task-progress-bar.error .task-progress-fill::after {
+      display: none;
+    }
+    .task-progress-bar.status-paused .task-progress-fill,
+    .task-progress-bar.status-stopped .task-progress-fill {
+      opacity: 0.5;
+    }
+    .task-progress-bar.status-paused .task-progress-fill::after,
+    .task-progress-bar.status-stopped .task-progress-fill::after,
+    .task-progress-bar.status-completed .task-progress-fill::after {
+      display: none;
+    }
+    .task-progress-text {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+      min-width: 140px;
+      text-align: right;
+    }
+    @keyframes crowl-progress-shine {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    /* ============ 任务错误显示 ============ */
+    .task-error {
+      margin-top: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      color: var(--error);
+      background: var(--error-light);
+      border-radius: 4px;
+      border-left: 2px solid var(--error);
+      word-break: break-all;
+    }
+
+    /* ============ Toast 通知 ============ */
+    .toast-container {
+      position: fixed;
+      top: 50px;
+      right: 16px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 10px 14px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      font-size: 13px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 240px;
+      max-width: 360px;
+      pointer-events: auto;
+      animation: crowl-toast-in 0.25s ease;
+      backdrop-filter: blur(8px);
+    }
+    .toast.success {
+      border-left: 3px solid var(--success);
+      background: var(--success-light);
+    }
+    .toast.error {
+      border-left: 3px solid var(--error);
+      background: var(--error-light);
+    }
+    .toast.warning {
+      border-left: 3px solid var(--warning);
+      background: var(--warning-light);
+    }
+    .toast.info {
+      border-left: 3px solid var(--info);
+      background: var(--info-light);
+    }
+    .toast .toast-icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+    .toast.success .toast-icon { color: var(--success); }
+    .toast.error .toast-icon { color: var(--error); }
+    .toast.warning .toast-icon { color: var(--warning); }
+    .toast.info .toast-icon { color: var(--info); }
+    .toast-text {
+      flex: 1;
+      line-height: 1.4;
+    }
+    .toast.removing {
+      animation: crowl-toast-out 0.2s ease forwards;
+    }
+    @keyframes crowl-toast-in {
+      from { transform: translateX(120%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes crowl-toast-out {
+      to { transform: translateX(120%); opacity: 0; }
+    }
+
+    /* ============ 信息栏 ============ */
+    .info-bar {
+      display: flex;
+      gap: 12px;
+      padding: 8px 16px;
+      background: var(--bg-tertiary);
+      border-top: 1px solid var(--border-light);
+      font-size: 11px;
+      color: var(--text-tertiary);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .info-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .info-item strong {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    /* ============ 按钮 ============ */
+    .btn-icon {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    /* ============ 重命名输入框 ============ */
+    .rename-input {
+      width: 100%;
+      padding: 4px 8px;
+      font-size: 13px;
+      border: 1px solid var(--primary);
+      border-radius: 4px;
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+
+    /* ============ 选中状态 ============ */
+    .file-row.selected {
+      background: var(--primary-bg);
+      border-left: 3px solid var(--primary);
+      padding-left: 11px;
+    }
+
+    /* ============ 响应式 ============ */
+    @media (max-width: 720px) {
+      .file-row {
+        grid-template-columns: 24px 1fr 80px 70px 60px;
+      }
+      .file-cell.date { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 顶部工具栏 -->
+    <div class="toolbar">
+      <div class="toolbar-title">网盘</div>
+      <span id="server-pill" class="server-pill offline">
+        <span class="status-dot status-offline"></span>
+        <span id="server-pill-text">未连接</span>
+      </span>
+      <div class="toolbar-spacer"></div>
+      <div class="toolbar-actions">
+        <button id="refresh-btn" class="btn btn-secondary btn-icon" title="刷新文件列表">
+          <svg viewBox="0 0 16 16" fill="none" width="14" height="14">
+            <path d="M14 8a6 6 0 1 1-1.76-4.24M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          </svg>
+          刷新
+        </button>
+        <button id="clear-btn" class="btn btn-danger btn-icon" title="一键清空网盘（停止任务/清理缓存/删除服务端文件）">
+          <svg viewBox="0 0 16 16" fill="none" width="14" height="14">
+            <path d="M3 4h10M6 4V2h4v2M5 4l1 10h4l1-10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          清空
+        </button>
+        <button id="upload-btn" class="btn btn-primary btn-icon" title="选择文件上传">
+          <svg viewBox="0 0 16 16" fill="none" width="14" height="14">
+            <path d="M8 11V3M4 7l4-4 4 4M3 13h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          上传
+        </button>
+        <input type="file" id="file-input" multiple style="display:none">
+      </div>
+    </div>
+
+    <!-- 上传拖拽区 -->
+    <div id="upload-zone" class="upload-zone">
+      <svg class="upload-icon" viewBox="0 0 24 24" fill="none">
+        <path d="M12 16V4M7 9l5-5 5 5M5 20h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="upload-text">
+        <strong>点击此处</strong> 或拖拽文件/文件夹到此处上传
+        <br>
+        <span style="font-size: 11px; color: var(--text-tertiary);">
+          上传使用 zstd-15 实时压缩 · 24 线程并行 · 服务端转 zstd-22 存储
+        </span>
+      </div>
+    </div>
+
+    <!-- 文件列表 -->
+    <div class="file-list-container">
+      <div class="file-list-header">
+        <span class="file-count-badge" id="file-count">0 个文件</span>
+      </div>
+      <div id="file-list" class="file-list">
+        <!-- 文件项动态生成 -->
+      </div>
+      <div id="empty-state" class="empty-state" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="empty-state-title">暂无文件</div>
+        <div class="empty-state-desc">上传文件后会显示在这里</div>
+      </div>
+    </div>
+
+    <!-- 任务面板（上传/下载任务列表） -->
+    <div id="task-panel" class="task-panel hidden">
+      <!-- 任务项动态生成 -->
+    </div>
+
+    <!-- 底部信息栏 -->
+    <div class="info-bar">
+      <span class="info-item">客户端：<strong>zstd-15 / 24 线程</strong></span>
+      <span class="info-item">服务端：<strong>zstd-22 --ultra / 128 线程</strong></span>
+      <span class="info-item" id="quota-info">已用：<strong>--</strong></span>
+      <span class="info-item" id="server-info" style="margin-left:auto">服务器：<strong>--</strong></span>
+    </div>
+  </div>
+
+  <!-- Toast 通知容器 -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="cloud_drive.js"></script>
+</body>
+</html>

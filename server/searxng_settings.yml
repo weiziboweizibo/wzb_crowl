@@ -1,0 +1,40 @@
+use_default_settings: true
+
+server:
+    secret_key: "password"
+    bind_address: "127.0.0.1"
+    port: 8888
+    image_proxy: true
+    limiter: false
+    public_instance: false
+
+general:
+    instance_name: "PetFox SearXNG"
+    debug: false
+
+search:
+    safe_search: 0
+    autocomplete: ""
+    default_lang: "zh-CN"
+    formats:
+        - html
+        - json
+
+engines:
+    - name: sogou
+      disabled: true
+    - name: 360search
+      disabled: true
+    - name: ahmia
+      disabled: true
+    - name: torch
+      disabled: true
+    - name: bing
+      disabled: false
+      allow_redirects: true
+    - name: wikipedia
+      disabled: false
+
+outgoing:
+    request_timeout: 10
+    max_request_timeout: 15

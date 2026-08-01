@@ -11,9 +11,13 @@ const path = require('path');
 const container = document.getElementById('canvas-container');
 const loadingEl = document.getElementById('loading');
 
+// 容器尺寸（主窗口 800×1000，动态读取以便后续调整）
+const VIEW_WIDTH = container ? container.clientWidth : 800;
+const VIEW_HEIGHT = container ? container.clientHeight : 1000;
+
 // ---- Three.js 场景初始化 ----
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(45, 400 / 500, 0.1, 2000);
+const camera = new THREE.PerspectiveCamera(45, VIEW_WIDTH / VIEW_HEIGHT, 0.1, 2000);
 camera.position.set(0, 16, 52);
 camera.lookAt(0, 12, 0);
 
@@ -33,17 +37,17 @@ function updateMSAASettings() {
   const maxSamples = ctx.getParameter(ctx.MAX_SAMPLES) || 8;
   const samples = Math.min(msaaSamples, maxSamples);
   // 限制像素比，避免高分辨率屏幕渲染超大 framebuffer 造成无意义资源浪费
-  // 在保持画质的前提下将 DPR 上限设为 1.5，兼顾 MSAA 8x 效果与性能
+  // 窗口放大到 800×1000 后仍保持 DPR 上限 1.5，兼顾画质与性能
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
   renderer.setPixelRatio(pixelRatio);
   // setSize 会触发 framebuffer 重建；样本数通过创建时的 attributes 控制
-  renderer.setSize(400, 500, false);
-  renderer.domElement.style.width = '400px';
-  renderer.domElement.style.height = '500px';
+  renderer.setSize(VIEW_WIDTH, VIEW_HEIGHT, false);
+  renderer.domElement.style.width = VIEW_WIDTH + 'px';
+  renderer.domElement.style.height = VIEW_HEIGHT + 'px';
   // 注：antialias 属性在 createContext 时生效，这里记录实际使用的样本数
   renderer.userData = renderer.userData || {};
   renderer.userData.msaaSamples = samples;
-  console.log(`[renderer] MSAA=${samples}x, DPR=${pixelRatio.toFixed(2)}, framebuffer≈${Math.round(400*pixelRatio)}x${Math.round(500*pixelRatio)}`);
+  console.log(`[renderer] MSAA=${samples}x, DPR=${pixelRatio.toFixed(2)}, framebuffer≈${Math.round(VIEW_WIDTH*pixelRatio)}x${Math.round(VIEW_HEIGHT*pixelRatio)}`);
 }
 
 updateMSAASettings();
@@ -111,9 +115,27 @@ let isDraggingWindow = false;
 let dragStartScreen = { x: 0, y: 0 };
 let contextMenuOpen = false;
 
+// 拖拽优化：使用 rAF 批处理，避免高频 mousemove 导致 IPC 过载
+let pendingDragDX = 0;
+let pendingDragDY = 0;
+let dragRAFPending = false;
+
+function flushDragMove() {
+  dragRAFPending = false;
+  if (pendingDragDX !== 0 || pendingDragDY !== 0) {
+    ipcRenderer.send('move-window', pendingDragDX, pendingDragDY);
+    pendingDragDX = 0;
+    pendingDragDY = 0;
+  }
+}
+
 const raycaster = new THREE.Raycaster();
 raycaster.params.Mesh = { threshold: 0.1 };
 const mouseVector = new THREE.Vector2();
+
+// 鼠标穿透检测节流：非拖拽时最多每帧检测一次
+let passthroughRAFPending = false;
+let passthroughLastClient = { x: 0, y: 0 };
 
 function updateMousePassthrough(clientX, clientY) {
   if (contextMenuOpen) return;
@@ -122,15 +144,22 @@ function updateMousePassthrough(clientX, clientY) {
     ipcRenderer.send('set-ignore-mouse-events', false);
     return;
   }
-  const rect = renderer.domElement.getBoundingClientRect();
-  mouseVector.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-  mouseVector.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-  raycaster.setFromCamera(mouseVector, camera);
-  const intersects = raycaster.intersectObjects(modelGroup.children, true);
-  if (intersects.length > 0) {
-    ipcRenderer.send('set-ignore-mouse-events', false);
-  } else {
-    ipcRenderer.send('set-ignore-mouse-events', true, { forward: true });
+  passthroughLastClient = { x: clientX, y: clientY };
+  if (!passthroughRAFPending) {
+    passthroughRAFPending = true;
+    requestAnimationFrame(() => {
+      passthroughRAFPending = false;
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouseVector.x = ((passthroughLastClient.x - rect.left) / rect.width) * 2 - 1;
+      mouseVector.y = -((passthroughLastClient.y - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouseVector, camera);
+      const intersects = raycaster.intersectObjects(modelGroup.children, true);
+      if (intersects.length > 0) {
+        ipcRenderer.send('set-ignore-mouse-events', false);
+      } else {
+        ipcRenderer.send('set-ignore-mouse-events', true, { forward: true });
+      }
+    });
   }
 }
 
@@ -147,12 +176,27 @@ window.addEventListener('mousemove', (e) => {
     const dx = e.screenX - dragStartScreen.x;
     const dy = e.screenY - dragStartScreen.y;
     dragStartScreen = { x: e.screenX, y: e.screenY };
-    ipcRenderer.send('move-window', dx, dy);
+    // 累积位移，通过 rAF 批量发送，减少 IPC 调用次数
+    pendingDragDX += dx;
+    pendingDragDY += dy;
+    if (!dragRAFPending) {
+      dragRAFPending = true;
+      requestAnimationFrame(flushDragMove);
+    }
+  } else {
+    updateMousePassthrough(e.clientX, e.clientY);
   }
-  updateMousePassthrough(e.clientX, e.clientY);
 });
 
-window.addEventListener('mouseup', () => { isDraggingWindow = false; });
+window.addEventListener('mouseup', () => {
+  isDraggingWindow = false;
+  // 拖拽结束时立即刷新残留位移
+  if (dragRAFPending) {
+    cancelAnimationFrame(dragRAFPending);
+    dragRAFPending = false;
+  }
+  flushDragMove();
+});
 
 renderer.domElement.addEventListener('contextmenu', (e) => {
   e.preventDefault();
@@ -365,8 +409,16 @@ async function init() {
 
     loadingEl.style.display='none';
 
-    // 监听设置变化
+    // 通知启动动画：3D 角色已准备就绪
+    if (typeof window.onCharacterReady === 'function') {
+      window.onCharacterReady();
+    } else {
+      window._characterReady = true;
+    }
+
+    // 监听设置变化与实时预览
     ipcRenderer.on('settings-changed', (event, s) => onSettingsChanged(s));
+    ipcRenderer.on('settings-preview', (event, s) => onSettingsChanged(s));
 
     animate();
   } catch(err) {
@@ -788,7 +840,7 @@ function scheduleReconnect() {
 
 function connectBackend() {
   try {
-    backendWs = new WebSocket('ws://XXX.XX.XX.XX:8001/ws/ue');
+    backendWs = new WebSocket('ws://127.0.0.1:8001/ws/ue');
   } catch (e) {
     console.warn('[ws] WebSocket 创建失败:', e.message);
     scheduleReconnect();

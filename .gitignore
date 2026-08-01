@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+venv/
+.venv/
+.doc_parser_venv/
+
+# Node
+node_modules/
+
+# Logs / runtime data
+*.log
+logs/
+data/
+*.db
+*.sqlite3
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Private/runtime files
+*.bin
+*.exe
+*.pyc

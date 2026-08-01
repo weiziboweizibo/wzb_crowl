@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SENTINEL-OSINT 情报检索系统</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- xyflow CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xyflow/react@12/dist/style.css" />
+  <!-- React 18 UMD -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- jsxRuntime shim: xyflow UMD 依赖 window.jsxRuntime，标准 React UMD 不提供，此处基于 React.createElement 构造兼容层。
+       createElement 会自动从 config 中提取 key/ref 并保留 children 属性，故直接透传 config 即可。 -->
+  <script>
+    window.jsxRuntime = (function (React) {
+      var hasOwn = Object.prototype.hasOwnProperty;
+      function jsxProd(type, config, maybeKey) {
+        var props = {};
+        if (config != null) {
+          for (var k in config) {
+            if (hasOwn.call(config, k)) {
+              props[k] = config[k];
+            }
+          }
+        }
+        if (maybeKey !== undefined && maybeKey !== null) {
+          props.key = '' + maybeKey;
+        }
+        return React.createElement(type, props);
+      }
+      return {
+        Fragment: React.Fragment,
+        jsx: jsxProd,
+        jsxs: jsxProd,
+        jsxDEV: jsxProd,
+        createElement: React.createElement
+      };
+    })(window.React);
+  </script>
+  <!-- xyflow UMD（依赖 window.jsxRuntime / window.React / window.ReactDOM） -->
+  <script src="https://cdn.jsdelivr.net/npm/@xyflow/react@12/dist/umd/index.min.js"></script>
+  <!-- Babel Standalone（浏览器内转译 JSX） -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel" data-presets="react" src="app.js"></script>
+</body>
+</html>

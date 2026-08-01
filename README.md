@@ -1,6 +1,6 @@
 # Crowl 桌面宠物 AI — 开源核心版
 
-> **说明**：本仓库为 Crowl 桌面宠物 AI 项目的**开源核心部分**，仅包含客户端 Electron 前端与 Python 后端的核心实现，不包含私有模型权重、商业资源、身份提示词（`IDENTITY.md`）及个人配置。
+> **说明**：本仓库为 Crowl 桌面宠物（名字由来："crow"+"owl"） AI 项目的**开源核心部分**，仅包含客户端 Electron 前端与 Python 后端的核心实现，不包含私有模型权重、商业资源、身份提示词（`IDENTITY.md`）及个人配置。
 
 ---
 
@@ -37,8 +37,12 @@
 
 | 模块 | 路径 | 说明 |
 |------|------|------|
-| Electron 客户端 | `legacy/` | 桌面宠物渲染、系统托盘、窗口管理、前端 UI |
-| Python 统一后端 | `server/backend/` | FastAPI 服务、LLM 客户端、记忆、搜索、任务调度、MCP 工具代理 |
+| Electron 客户端 | `legacy/` | 桌面宠物渲染、系统托盘、窗口管理、前端 UI、云盘页面（`cloud_drive.html/js`） |
+| Python 统一后端 | `server/backend/` | FastAPI 服务、LLM 客户端、记忆、搜索、任务调度、MCP 工具代理、SENTINEL 子系统、测试 |
+| 服务端部署与运维脚本 | `server/` 顶层 | vLLM/LM Studio 启动、模型加载调试、GGUF 补丁、健康检查、SearXNG 配置等脚本 |
+| 一键部署脚本 | `server/deploy/` | Linux 远程部署、SearXNG 安装、DocParser 上传、OpenClaw Gateway 服务 |
+| 网络通道 | `server/net_channel/` | 反向隧道 / 穿透通道脚本 |
+| SENTINEL 部署与 OSINT | `server/sentinel_deploy/`、`server/sentinel_osint/` | 情报子系统部署编排、OSINT 工具链 |
 | 架构与部署文档 | `legacy/ARCHITECTURE.md`、`legacy/docs/` | 系统架构、部署指南、改造计划 |
 | 技能提示词模板 | `legacy/skill/`、`server/backend/data/prompts/skill/` | 工具调用与任务技能说明（开源版已脱敏） |
 
@@ -46,7 +50,8 @@
 
 - `legacy/IDENTITY.md` 已替换为空白文件（涉及角色人设与私有提示词）。
 - 所有真实密码、API Token、IP 地址已脱敏为 `password` / `XXX.XX.XX.XX`。
-- 原始角色模型文件（`.bbmodel` / UE5 资源）未包含在本仓库中。
+- 原始角色模型文件（`.bbmodel` / UE5 资源）已替换为空白文件。
+- 大型二进制工具（`music-dl.exe`、`yt-dlp.exe`）与缓存数据（`legacy/data/`）未包含在本仓库中。
 - 个人桌面路径、私有账号信息已移除或泛化。
 
 ---
@@ -73,14 +78,22 @@ github/
 │   ├── renderer.js              # 宠物渲染（Three.js）
 │   ├── chat.html / chat.js      # 聊天窗口
 │   ├── extensions.html          # 扩展软件面板
-│   ├── frontend/                # 共享 UI 组件、样式、音效
+│   ├── cloud_drive.html / js    # 云盘页面
+│   ├── frontend/                # 共享 UI 组件、样式、音效、字体缩放
 │   ├── launcher/                # C++ 启动器源码
 │   ├── new_studio/              # 内置扩展工具页面
 │   ├── skill/                   # 客户端技能提示词
+│   ├── tools/                   # 客户端工具（音频/视频下载器配置）
 │   ├── docs/                    # 部署与架构文档
 │   └── ARCHITECTURE.md          # 完整系统架构文档
 │
 ├── server/
+│   ├── *.py / *.sh              # 服务端运维脚本（vLLM 启动、GGUF 补丁、健康检查等）
+│   ├── deploy.py                # 一键部署入口（已脱敏路径）
+│   ├── deploy/                  # Linux 远程部署与 SearXNG 安装脚本
+│   ├── net_channel/             # 网络通道 / 反向隧道脚本
+│   ├── sentinel_deploy/         # SENTINEL 情报子系统部署编排
+│   ├── sentinel_osint/          # OSINT 工具链
 │   └── backend/                 # Python 统一后端
 │       ├── main.py              # FastAPI 入口
 │       ├── config.py            # 服务端配置（已脱敏）
@@ -93,6 +106,8 @@ github/
 │       ├── tasks/               # 任务调度与编排
 │       ├── safety/              # 熔断、降级、重试、日志
 │       ├── sentinel/            # SENTINEL-OSINT 情报子系统
+│       ├── sub_agent/           # 子代理测试与调试脚本
+│       ├── tests/               # 后端单元与集成测试
 │       └── data/prompts/        # 服务端系统提示词与技能
 │
 └── README.md                    # 本文件

@@ -1,0 +1,19 @@
+version: "3.9"
+
+networks:
+  sentinel_net:
+    external: true
+    name: sentinel_net
+
+services:
+  nginx:
+    image: nginx:alpine
+    container_name: sentinel-frontend
+    ports:
+      - "3000:80"
+    volumes:
+      - ./dist:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - sentinel_net
+    restart: unless-stopped

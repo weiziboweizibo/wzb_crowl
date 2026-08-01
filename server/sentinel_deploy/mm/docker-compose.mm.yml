@@ -1,0 +1,98 @@
+version: "3.9"
+
+networks:
+  sentinel_net:
+    external: true
+    name: sentinel_net
+
+services:
+  compreface-api:
+    image: exadel/compreface-api:1.2.0
+    container_name: sentinel-compreface-api
+    ports:
+      - "3300:3300"
+    environment:
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/frs
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 8G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  compreface-admin:
+    image: exadel/compreface-admin:1.2.0
+    container_name: sentinel-compreface-admin
+    ports:
+      - "3301:3301"
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 2G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  compreface-core:
+    image: exadel/compreface-core:1.2.0
+    container_name: sentinel-compreface-core
+    ports:
+      - "3302:3302"
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 8G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  whisper:
+    build:
+      context: .
+      dockerfile: Dockerfile.whisper
+    container_name: sentinel-whisper
+    ports:
+      - "8100:8100"
+    environment:
+      WHISPER_MODEL_PATH: /models/whisper-large-v3-turbo
+    volumes:
+      - /opt/llm_models:/models:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "8"
+          memory: 16G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  clip:
+    build:
+      context: .
+      dockerfile: Dockerfile.clip
+    container_name: sentinel-clip
+    ports:
+      - "8101:8101"
+    environment:
+      CLIP_MODEL_PATH: /models/clip-vit-large-patch14
+    volumes:
+      - /opt/llm_models:/models:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 8G
+    networks:
+      - sentinel_net
+    restart: unless-stopped

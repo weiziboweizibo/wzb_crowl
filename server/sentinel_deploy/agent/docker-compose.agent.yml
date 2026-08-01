@@ -1,0 +1,142 @@
+version: "3.9"
+
+networks:
+  sentinel_net:
+    external: true
+    name: sentinel_net
+
+services:
+  supervisor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sentinel-supervisor
+    ports:
+      - "8000:8000"
+    deploy:
+      resources:
+        limits:
+          cpus: "8"
+          memory: 32G
+    networks:
+      - sentinel_net
+    depends_on:
+      - postgres
+      - neo4j
+      - redis
+      - milvus
+    restart: unless-stopped
+
+  mcp-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sentinel-mcp-server
+    ports:
+      - "8003:8003"
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 4G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  person-resolver:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sentinel-person-resolver
+    ports:
+      - "8004:8004"
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 8G
+    networks:
+      - sentinel_net
+    depends_on:
+      - neo4j
+      - milvus
+      - compreface-api
+    restart: unless-stopped
+
+  llama-32b:
+    image: ghcr.io/ggerganov/llama.cpp:server-cuda
+    container_name: sentinel-llama-32b
+    ports:
+      - "8005:8005"
+    volumes:
+      - /opt/llm_models:/models:ro
+    command: -m /models/qwen3-32b.gguf --host 0.0.0.0 --port 8005 --n-gpu-layers 99 --ctx-size 16384
+    deploy:
+      resources:
+        limits:
+          cpus: "8"
+          memory: 32G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  llama-14b:
+    image: ghcr.io/ggerganov/llama.cpp:server-cuda
+    container_name: sentinel-llama-14b
+    ports:
+      - "8006:8006"
+    volumes:
+      - /opt/llm_models:/models:ro
+    command: -m /models/qwen3-14b.gguf --host 0.0.0.0 --port 8006 --n-gpu-layers 0 --ctx-size 32768
+    deploy:
+      resources:
+        limits:
+          cpus: "8"
+          memory: 32G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  llama-8b:
+    image: ghcr.io/ggerganov/llama.cpp:server-cuda
+    container_name: sentinel-llama-8b
+    ports:
+      - "8007:8007"
+    volumes:
+      - /opt/llm_models:/models:ro
+    command: -m /models/qwen3-8b.gguf --host 0.0.0.0 --port 8007 --n-gpu-layers 0 --ctx-size 32768
+    deploy:
+      resources:
+        limits:
+          cpus: "8"
+          memory: 16G
+    networks:
+      - sentinel_net
+    restart: unless-stopped
+
+  llama-vl:
+    image: ghcr.io/ggerganov/llama.cpp:server-cuda
+    container_name: sentinel-llama-vl
+    ports:
+      - "8008:8008"
+    volumes:
+      - /opt/llm_models:/models:ro
+    command: -m /models/qwen3-vl-8b.gguf --host 0.0.0.0 --port 8008 --n-gpu-layers 35 --ctx-size 16384 --mmproj /models/qwen3-vl-8b-mmproj.gguf
+    deploy:
+      resources:
+        limits:
+          cpus: "8"
+          memory: 16G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - sentinel_net
+    restart: unless-stopped
